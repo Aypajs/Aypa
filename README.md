@@ -1,3 +1,42 @@
 # Aypa
 
-test 1 لعيون كرز
+# About
+
+# Installation
+
+**You will need NodeJS 10.4+.**
+
+```sh
+yarn add aypa
+npm install aypa
+```
+
+# Example usage
+
+```js
+const { Client } = require("aypa");
+
+const client = new Client("BOT-TOKEN", {
+  intents: ["guildMessages"],
+});
+
+client.on("ready", () => {
+  console.log(`${client.user.tag} Login Successful!`);
+});
+
+client.connect();
+```
+
+# Useful Links
+
+- [Website](https://google.com)
+- [Repository](https://github.com/Aypajs/Aypa)
+- [NPM](https://npmjs.com)
+- [Discord](https://discord.gg/)
+- [Changelog](https://github.com/Aypajs/Aypa/releases)
+
+# Contributing
+
+# License
+
+Refer to the [LICENSE](LICENSE) file.
