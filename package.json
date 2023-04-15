@@ -1,0 +1,27 @@
+{
+  "name": "aypa",
+  "version": "0.0.1",
+  "description": "A NodeJS Discord library",
+  "main": "./src/index.js",
+  "types": "./src/index.d.ts",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Aypajs/Aypa.git"
+  },
+  "keywords": [
+    "api",
+    "discord",
+    "discordapp",
+    "aypa",
+    "aypajs",
+    "node",
+    "client",
+    "wrapper"
+  ],
+  "author": "iAutistic",
+  "license": "MIT",
+  "bugs": {
+    "url": "https://github.com/Aypajs/Aypa/issues"
+  },
+  "homepage": "https://google.com"
+}
