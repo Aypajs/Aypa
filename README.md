@@ -1,6 +1,6 @@
 # Aypa
 
-# About
+<!-- # About -->
 
 # Installation
 
@@ -29,13 +29,13 @@ client.connect();
 
 # Useful Links
 
-- [Website](https://google.com)
+- [Website](https://github.com/Aypajs/Aypa)
 - [Repository](https://github.com/Aypajs/Aypa)
-- [NPM](https://npmjs.com)
+- [Npm](https://npmjs.com)
 - [Discord](https://discord.gg/)
 - [Changelog](https://github.com/Aypajs/Aypa/releases)
 
-# Contributing
+<!-- # Contributing -->
 
 # License
 
