@@ -1,6 +1,7 @@
 <div align="center">
 
 <!-- # Aypa -->
+<br />
 
 ![Aypa](docs/logo.svg)
 <br />
