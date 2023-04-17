@@ -2,7 +2,7 @@
 
 <!-- # Aypa -->
 
-![Aypa](https://media.discordapp.net/attachments/715511027688538152/1097382907141705789/Frame_3.png?width=1319&height=562)
+![Aypa](docs/logo.svg)
 <br />
 
 [![Discord](https://img.shields.io/discord/947181191289786399?color=5865F2&logo=discord&logoColor=white)](https://discord.gg/)
