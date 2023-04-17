@@ -1,6 +1,6 @@
 {
   "name": "aypa",
-  "version": "0.0.1",
+  "version": "0.0.1-beta",
   "description": "A NodeJS Discord library",
   "main": "./src/index.js",
   "types": "./src/index.d.ts",
@@ -14,7 +14,6 @@
     "discordapp",
     "aypa",
     "aypajs",
-    "node",
     "client",
     "wrapper"
   ],
