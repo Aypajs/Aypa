@@ -110,8 +110,54 @@ module.exports.UserFlags = {
     ACTIVE_DEVELOPER: 1 << 22, // User is an Active Developer
 };
 
+module.exports.VisibilityTypes = {
+    NONE: 0,
+    EVERYONE: 1
+};
+
 
 // GUILD
+
+module.exports.MFALevels = {
+    NONE: 0, //	guild has no MFA/ 2FA requirement for moderation actions
+    ELEVATED: 1, //	guild has a 2FA requirement for moderation actions
+};
+
+module.exports.ExplicitContentFilterLevels = {
+    DISABLED: 0, //	media content will not be scanned
+    MEMBERS_WITHOUT_ROLES: 1, //	media content sent by members without roles will be scanned
+    ALL_MEMBERS: 2, //	media content sent by all members will be scanned
+};
+
+module.exports.DefaultMessageNotificationLevels = {
+    ALL_MESSAGES: 0, //	members will receive notifications for all messages by default
+    ONLY_MENTIONS: 1, //	members will receive notifications only for messages that @mention them by default
+};
+
+module.exports.GuildNSFWLevels = {
+    DEFAULT: 0,
+    EXPLICIT: 1,
+    SAFE: 2,
+    AGE_RESTRICTED: 3,
+};
+
+module.exports.PremiumTiers = {
+    NONE: 0, //	guild has not unlocked any Server Boost perks
+    TIER_1: 1, //	guild has unlocked Server Boost level 1 perks
+    TIER_2: 2, //	guild has unlocked Server Boost level 2 perks
+    TIER_3: 3, //	guild has unlocked Server Boost level 3 perks
+};
+
+module.exports.SystemChannelFlags = {
+    SUPPRESS_JOIN_NOTIFICATIONS: 1 << 0, //	Suppress member join notifications
+    SUPPRESS_PREMIUM_SUBSCRIPTIONS: 1 << 1, //	Suppress server boost notifications
+    SUPPRESS_GUILD_REMINDER_NOTIFICATIONS: 1 << 2, //	Suppress server setup tips
+    SUPPRESS_JOIN_NOTIFICATION_REPLIES: 1 << 3, //	Hide member join sticker reply buttons
+
+    SUPPRESS_ROLE_SUBSCRIPTION_PURCHASE_NOTIFICATIONS: 1 << 4, //	Suppress role subscription purchase and renewal notifications
+    SUPPRESS_ROLE_SUBSCRIPTION_PURCHASE_NOTIFICATION_REPLIES: 1 << 5, //	Hide role subscription sticker reply buttons
+};
+
 module.exports.GuildFeatures = [
     "ANIMATED_BANNER", //	guild has access to set an animated guild banner image
     "ANIMATED_ICON", //	guild has access to set an animated guild icon
