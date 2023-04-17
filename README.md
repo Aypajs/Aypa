@@ -31,7 +31,7 @@ client.connect();
 
 - [Website](https://github.com/Aypajs/Aypa)
 - [Repository](https://github.com/Aypajs/Aypa)
-- [Npm](https://npmjs.com)
+- [Npm](https://www.npmjs.com/package/aypa)
 - [Discord](https://discord.gg/)
 - [Changelog](https://github.com/Aypajs/Aypa/releases)
 
