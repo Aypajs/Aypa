@@ -2,14 +2,16 @@
 
 <!-- # Aypa -->
 <br />
+
 <p>
-<a herf="https://www.npmjs.com/package/aypa"><img src="docs/logo.svg" width="546" alt="Aypa" /> </a>
+<a herf="https://www.npmjs.com/package/aypa"><img src="docs/logo.svg" width="546" alt="Aypa" /></a>
 <p>
+
 <br />
 
 <p>
-<a href="https://discord.gg/"><img src="https://img.shields.io/discord/947181191289786399?color=5865F2&logo=discord&logoColor=white" alt="Discord Server"> </a>
-<a href="https://www.npmjs.com/package/aypa"><img src="https://img.shields.io/npm/dt/aypa" alt="npm downloads"> </a>
+<a href="https://discord.gg/"><img src="https://img.shields.io/discord/947181191289786399?color=5865F2&logo=discord&logoColor=white" alt="Discord Server"></a>
+<a href="https://www.npmjs.com/package/aypa"><img src="https://img.shields.io/npm/dt/aypa" alt="npm downloads"></a>
 <a href="https://github.com/Aypajs/Aypa/releases"><img src="https://img.shields.io/npm/v/aypa" alt="npm version"> </a>
 </p>
 
