@@ -4,6 +4,7 @@
   "description": "A NodeJS Discord library",
   "main": "./src/index.js",
   "types": "./src/index.d.ts",
+  "scripts": {},
   "repository": {
     "type": "git",
     "url": "https://github.com/Aypajs/Aypa.git"
@@ -22,5 +23,7 @@
   "bugs": {
     "url": "https://github.com/Aypajs/Aypa/issues"
   },
-  "homepage": "https://github.com/Aypajs/Aypa"
+  "homepage": "https://github.com/Aypajs/Aypa",
+  "dependencies": {},
+  "devDependencies": {}
 }
