@@ -1,10 +1,10 @@
-import { createRequire } from "node:module";
 import { setTimeout as sleep } from "node:timers/promises";
 import { AypaError, DiscordAPIError, RateLimitError } from "./errors.js";
 
-const { version } = createRequire(import.meta.url)("../package.json") as { version: string };
+/** Keep in sync with package.json. */
+const VERSION = "0.1.0";
 
-const USER_AGENT = `DiscordBot (https://github.com/Aypajs/Aypa, ${version})`;
+const USER_AGENT = `DiscordBot (https://github.com/Aypajs/Aypa, ${VERSION})`;
 const GLOBAL_LIMIT = 50;
 const MAX_TIMER = 2 ** 31 - 1;
 
