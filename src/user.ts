@@ -1,0 +1,48 @@
+import type { APIUser } from "discord-api-types/v10";
+
+const CDN = "https://cdn.discordapp.com";
+
+/** A Discord user or bot. */
+export class User {
+  constructor(
+    /** The data exactly as Discord sent it. */
+    readonly raw: APIUser,
+  ) {}
+
+  get id(): string {
+    return this.raw.id;
+  }
+
+  get username(): string {
+    return this.raw.username;
+  }
+
+  /** The name shown in Discord: the display name if there is one, otherwise the username. */
+  get displayName(): string {
+    return this.raw.global_name ?? this.raw.username;
+  }
+
+  /** `name#1234` for bots and other accounts with a discriminator, otherwise the username. */
+  get tag(): string {
+    const { username, discriminator } = this.raw;
+    return discriminator && discriminator !== "0" ? `${username}#${discriminator}` : username;
+  }
+
+  get bot(): boolean {
+    return this.raw.bot ?? false;
+  }
+
+  /** Avatar image URL, falling back to the default avatar. */
+  get avatarURL(): string {
+    const { id, avatar, discriminator } = this.raw;
+    if (avatar) return `${CDN}/avatars/${id}/${avatar}.${avatar.startsWith("a_") ? "gif" : "png"}`;
+    const index =
+      discriminator && discriminator !== "0" ? Number(discriminator) % 5 : Number((BigInt(id) >> 22n) % 6n);
+    return `${CDN}/embed/avatars/${index}.png`;
+  }
+
+  /** Mentions the user when put in a message. */
+  toString(): string {
+    return `<@${this.id}>`;
+  }
+}
