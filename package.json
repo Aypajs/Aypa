@@ -1,18 +1,40 @@
 {
   "name": "aypa",
-  "version": "0.0.1-beta",
-  "description": "A NodeJS Discord library",
-  "main": "./src/index.js",
-  "types": "./src/index.d.ts",
-  "scripts": {},
+  "version": "0.1.0",
+  "description": "A fast, lightweight and fully typed Discord API library for Node.js",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=22.12"
+  },
+  "packageManager": "yarn@1.22.22",
+  "scripts": {
+    "clean": "node -e \"require('fs').rmSync('dist', { recursive: true, force: true })\"",
+    "build": "node --run clean && tsc",
+    "prepack": "node --run build"
+  },
   "repository": {
     "type": "git",
-    "url": "https://github.com/Aypajs/Aypa.git"
+    "url": "git+https://github.com/Aypajs/Aypa.git"
   },
   "keywords": [
     "api",
     "discord",
     "discordapp",
+    "discord-bot",
+    "typescript",
     "aypa",
     "aypajs",
     "client",
@@ -24,6 +46,11 @@
     "url": "https://github.com/Aypajs/Aypa/issues"
   },
   "homepage": "https://github.com/Aypajs/Aypa",
-  "dependencies": {},
-  "devDependencies": {}
+  "dependencies": {
+    "discord-api-types": "^0.38.65"
+  },
+  "devDependencies": {
+    "@types/node": "22",
+    "typescript": "^7.1.2"
+  }
 }
