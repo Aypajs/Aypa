@@ -1,0 +1,328 @@
+import { createRequire } from "node:module";
+import { setTimeout as sleep } from "node:timers/promises";
+import { AypaError, DiscordAPIError, RateLimitError } from "./errors.js";
+
+const { version } = createRequire(import.meta.url)("../package.json") as { version: string };
+
+const USER_AGENT = `DiscordBot (https://github.com/Aypajs/Aypa, ${version})`;
+const GLOBAL_LIMIT = 50;
+const MAX_TIMER = 2 ** 31 - 1;
+
+export interface FileUpload {
+  name: string;
+  data: Uint8Array | Blob | string;
+}
+
+export interface RequestOptions {
+  /** JSON body. */
+  body?: unknown;
+  query?: Record<string, string | number | boolean | undefined>;
+  files?: readonly FileUpload[];
+  /** Shown in the server's audit log. */
+  reason?: string;
+}
+
+export interface RestOptions {
+  /** API root. Change it to go through a proxy. */
+  baseURL?: string;
+  /** Milliseconds before a request attempt is abandoned. Default: 15000. */
+  timeout?: number;
+  /** Extra attempts after a network or server error. POST requests are never repeated. Default: 3. */
+  retries?: number;
+  /** Longest rate limit, in milliseconds, to wait out before failing with a RateLimitError. Default: 60000. */
+  maxWait?: number;
+}
+
+export type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+
+interface Job {
+  method: Method;
+  url: string;
+  route: string;
+  major: string;
+  /** Whether the request counts towards the bot-wide limit. */
+  global: boolean;
+  init: RequestInit;
+  failures: number;
+  resolve(value: unknown): void;
+  reject(error: Error): void;
+}
+
+/** One rate limit bucket and the requests waiting for it. */
+interface Lane {
+  key: string;
+  queue: Job[];
+  inflight: number;
+  limit: number;
+  remaining: number;
+  /** When the current window ends; Infinity until Discord has told us. */
+  resetAt: number;
+  /** True until the first response of the current window arrives. */
+  fresh: boolean;
+  timer?: NodeJS.Timeout;
+}
+
+/** Sends requests to Discord's HTTP API, staying within its rate limits. */
+export class Rest {
+  readonly #headers: Record<string, string>;
+  readonly #baseURL: string;
+  readonly #timeout: number;
+  readonly #retries: number;
+  readonly #maxWait: number;
+  readonly #lanes = new Map<string, Lane>();
+  /** Route -> the bucket ID Discord reported for it. */
+  readonly #buckets = new Map<string, string>();
+  #sweepAt = 1000;
+  #globalRemaining = GLOBAL_LIMIT;
+  #globalResetAt = 0;
+  #globalBlockedUntil = 0;
+
+  constructor(token: string, options: RestOptions = {}) {
+    this.#headers = { authorization: `Bot ${token}`, "user-agent": USER_AGENT };
+    this.#baseURL = (options.baseURL ?? "https://discord.com/api/v10").replace(/\/+$/, "");
+    this.#timeout = options.timeout ?? 15_000;
+    this.#retries = options.retries ?? 3;
+    this.#maxWait = options.maxWait ?? 60_000;
+  }
+
+  get<T = unknown>(path: string, options?: RequestOptions): Promise<T> {
+    return this.request<T>("GET", path, options);
+  }
+
+  post<T = unknown>(path: string, options?: RequestOptions): Promise<T> {
+    return this.request<T>("POST", path, options);
+  }
+
+  put<T = unknown>(path: string, options?: RequestOptions): Promise<T> {
+    return this.request<T>("PUT", path, options);
+  }
+
+  patch<T = unknown>(path: string, options?: RequestOptions): Promise<T> {
+    return this.request<T>("PATCH", path, options);
+  }
+
+  delete<T = unknown>(path: string, options?: RequestOptions): Promise<T> {
+    return this.request<T>("DELETE", path, options);
+  }
+
+  /** Calls any endpoint, e.g. `request("GET", "/users/@me")`. Resolves to undefined for empty responses. */
+  async request<T = unknown>(method: Method, path: string, options: RequestOptions = {}): Promise<T> {
+    if (!path.startsWith("/")) throw new AypaError(`API paths must start with "/", got "${path}"`);
+
+    const url = new URL(this.#baseURL + path);
+    for (const [key, value] of Object.entries(options.query ?? {})) {
+      if (value !== undefined) url.searchParams.set(key, String(value));
+    }
+
+    const headers = { ...this.#headers };
+    if (options.reason) headers["x-audit-log-reason"] = encodeURIComponent(options.reason);
+    let body: string | FormData | undefined;
+    if (options.files?.length) {
+      const form = new FormData();
+      if (options.body !== undefined) form.set("payload_json", JSON.stringify(options.body));
+      options.files.forEach((file, i) => {
+        form.set(`files[${i}]`, file.data instanceof Blob ? file.data : new Blob([file.data]), file.name);
+      });
+      body = form;
+    } else if (options.body !== undefined) {
+      headers["content-type"] = "application/json";
+      body = JSON.stringify(options.body);
+    }
+
+    const { route, major } = parseRoute(path);
+    return new Promise<unknown>((resolve, reject) => {
+      const lane = this.#lane(`${method} ${route}`, major);
+      lane.queue.push({
+        method,
+        url: url.href,
+        route,
+        major,
+        global: !path.startsWith("/interactions/"),
+        init: { method, headers, body },
+        failures: 0,
+        resolve,
+        reject,
+      });
+      this.#drain(lane);
+    }) as Promise<T>;
+  }
+
+  #lane(route: string, major: string): Lane {
+    const key = `${this.#buckets.get(route) ?? route}:${major}`;
+    let lane = this.#lanes.get(key);
+    if (!lane) {
+      if (this.#lanes.size >= this.#sweepAt) {
+        const now = performance.now();
+        for (const [k, l] of this.#lanes) {
+          const limited = l.resetAt !== Infinity && l.resetAt > now;
+          if (!l.queue.length && !l.inflight && !limited) this.#lanes.delete(k);
+        }
+        this.#sweepAt = Math.max(1000, this.#lanes.size * 2);
+      }
+      // The limit is unknown until the first response, so start with a single request.
+      lane = { key, queue: [], inflight: 0, limit: 1, remaining: 1, resetAt: Infinity, fresh: true };
+      this.#lanes.set(key, lane);
+    }
+    return lane;
+  }
+
+  /** Sends as many queued requests as the limits allow, then schedules itself for the rest. */
+  #drain(lane: Lane): void {
+    if (lane.timer) return;
+    while (lane.queue.length) {
+      const job = lane.queue[0]!;
+      const now = performance.now();
+      if (now >= lane.resetAt) {
+        lane.remaining = lane.limit - lane.inflight;
+        lane.resetAt = Infinity;
+        lane.fresh = true;
+      }
+
+      let wait = job.global ? this.#globalWait(now) : 0;
+      if (lane.remaining <= 0) {
+        if (lane.resetAt !== Infinity) wait = Math.max(wait, lane.resetAt - now);
+        else if (lane.inflight > 0) return; // The pending response drains the lane again.
+      }
+      if (wait > this.#maxWait) {
+        for (const j of lane.queue.splice(0)) j.reject(new RateLimitError(j.method, j.route, wait));
+        return;
+      }
+      if (wait > 0) {
+        lane.timer = setTimeout(() => {
+          lane.timer = undefined;
+          this.#drain(lane);
+        }, Math.min(Math.ceil(wait), MAX_TIMER));
+        return;
+      }
+
+      lane.queue.shift();
+      lane.remaining--;
+      lane.inflight++;
+      if (job.global) this.#globalRemaining--;
+      void this.#send(lane, job);
+    }
+  }
+
+  #globalWait(now: number): number {
+    if (now < this.#globalBlockedUntil) return this.#globalBlockedUntil - now;
+    if (now >= this.#globalResetAt) {
+      this.#globalRemaining = GLOBAL_LIMIT;
+      this.#globalResetAt = now + 1000;
+    }
+    return this.#globalRemaining > 0 ? 0 : this.#globalResetAt - now;
+  }
+
+  async #send(lane: Lane, job: Job): Promise<void> {
+    let response: Response | undefined;
+    let data: unknown;
+    let failure: unknown;
+    try {
+      response = await fetch(job.url, { ...job.init, signal: AbortSignal.timeout(this.#timeout) });
+      data = await parseBody(response);
+    } catch (error) {
+      failure = error;
+    }
+
+    lane.inflight--;
+    if (response) lane = this.#sync(lane, job, response.headers);
+
+    if (response?.status === 429) {
+      const body = data as { retry_after?: number; global?: boolean } | string | undefined;
+      const json = typeof body === "object" ? body : undefined;
+      const seconds = json?.retry_after ?? Number(response.headers.get("retry-after") ?? 1);
+      const until = performance.now() + (Number.isFinite(seconds) ? seconds : 1) * 1000;
+      // A 429 without Discord's JSON body comes from Cloudflare and covers everything.
+      if (json?.global || !json) {
+        this.#globalBlockedUntil = Math.max(this.#globalBlockedUntil, until);
+      } else {
+        lane.remaining = 0;
+        lane.resetAt = until;
+        lane.fresh = false;
+      }
+      lane.queue.unshift(job);
+    } else if (failure !== undefined || response!.status >= 500) {
+      if (job.method !== "POST" && job.failures < this.#retries) {
+        this.#drain(lane);
+        await sleep(500 * 2 ** job.failures++);
+        lane.queue.unshift(job);
+      } else if (failure !== undefined) {
+        const reason = failure instanceof Error ? failure.message : String(failure);
+        job.reject(new AypaError(`${job.method} ${job.route} failed: ${reason}`, { cause: failure }));
+      } else {
+        job.reject(apiError(job, response!.status, data));
+      }
+    } else if (response!.ok) {
+      job.resolve(data);
+    } else {
+      job.reject(apiError(job, response!.status, data));
+    }
+    this.#drain(lane);
+  }
+
+  /** Applies rate limit headers, moving the lane if Discord reports a different bucket. */
+  #sync(lane: Lane, job: Job, headers: Headers): Lane {
+    const bucket = headers.get("x-ratelimit-bucket");
+    if (!bucket) return lane;
+
+    this.#buckets.set(`${job.method} ${job.route}`, bucket);
+    const key = `${bucket}:${job.major}`;
+    if (lane.key !== key) {
+      if (this.#lanes.get(lane.key) === lane) this.#lanes.delete(lane.key);
+      const existing = this.#lanes.get(key);
+      if (existing) {
+        existing.queue.push(...lane.queue.splice(0));
+        lane = existing;
+      } else {
+        lane.key = key;
+        this.#lanes.set(key, lane);
+      }
+    }
+
+    const remaining = Number(headers.get("x-ratelimit-remaining"));
+    const resetAt = performance.now() + Number(headers.get("x-ratelimit-reset-after")) * 1000;
+    lane.limit = Number(headers.get("x-ratelimit-limit")) || 1;
+    if (lane.fresh) {
+      // Requests still in flight may not be counted in this response yet.
+      lane.remaining = remaining - lane.inflight;
+      lane.resetAt = resetAt;
+      lane.fresh = false;
+    } else {
+      // Responses can arrive out of order, so only ever tighten within a window.
+      lane.remaining = Math.min(lane.remaining, remaining);
+      lane.resetAt = Math.max(lane.resetAt, resetAt);
+    }
+    return lane;
+  }
+}
+
+/**
+ * Splits a path into the route Discord groups limits by and the top-level resource
+ * (channel, guild or webhook) that gets its own copy of the limit.
+ */
+function parseRoute(path: string): { route: string; major: string } {
+  const clean = path.split("?", 1)[0]!;
+  const major = /^\/(?:(?:channels|guilds)\/\d+|(?:webhooks|interactions)\/\d+(?:\/[^/]+)?)/.exec(clean)?.[0] ?? "";
+  const route = clean
+    .replace(/^\/(webhooks|interactions)\/\d+\/[^/]+/, "/$1/:id/:token")
+    .replace(/\/reactions\/.+/, "/reactions/:emoji")
+    .replace(/^\/invites\/[^/]+/, "/invites/:code")
+    .replace(/\/\d{16,20}(?=\/|$)/g, "/:id");
+  return { route, major };
+}
+
+async function parseBody(response: Response): Promise<unknown> {
+  const text = await response.text();
+  if (!text) return undefined;
+  try {
+    return JSON.parse(text);
+  } catch {
+    return text;
+  }
+}
+
+function apiError(job: Job, status: number, data: unknown): DiscordAPIError {
+  const body = (typeof data === "object" ? data : undefined) as
+    | { code?: number; message?: string; errors?: unknown }
+    | undefined;
+  return new DiscordAPIError(status, body?.code ?? 0, job.method, job.route, body?.message ?? "Unknown error", body?.errors);
+}
