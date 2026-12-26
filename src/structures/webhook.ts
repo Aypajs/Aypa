@@ -138,7 +138,7 @@ export class Webhook {
       body: { name, avatar: avatar && imageData(avatar), channel_id: channelId },
       reason,
     });
-    return this.#client ? new Webhook(raw, this.#client) : this;
+    return this.#client ? new Webhook({ ...raw, token: raw.token ?? this.#token }, this.#client) : this;
   }
 
   async delete(reason?: string): Promise<void> {

@@ -13,13 +13,20 @@ export interface GatewayInfo {
 const IDENTIFY_INTERVAL = 5_000;
 const INFO_LIFETIME = 5_000;
 
+/** Connections that have to log in one after another. */
+interface Group {
+  waiting: Set<() => void>;
+  /** When the next one may log in. */
+  next: number;
+  timer: NodeJS.Timeout | undefined;
+}
+
 /** Keeps the logins of all connections within Discord's limits. */
 export class Logins {
   readonly #rest: Rest;
   #info: { value: Promise<GatewayInfo>; at: number } | undefined;
   #concurrency = 1;
-  /** When the next identify of each group is allowed. */
-  readonly #next = new Map<number, number>();
+  readonly #groups = new Map<number, Group>();
 
   constructor(rest: Rest) {
     this.#rest = rest;
@@ -38,14 +45,41 @@ export class Logins {
     return this.#info.value;
   }
 
-  /** Reserves the next identify for a connection. Returns how many milliseconds it has to wait. */
-  reserve(shard: number): number {
+  /**
+   * Calls `identify` as soon as Discord allows this connection to log in, in the order they asked.
+   * Returns a function that gives up the place in the queue.
+   */
+  queue(shard: number, identify: () => void): () => void {
+    const id = shard % this.#concurrency;
+    const group = this.#groups.get(id) ?? { waiting: new Set(), next: 0, timer: undefined };
+    this.#groups.set(id, group);
+    group.waiting.add(identify);
+    this.#advance(group);
+    return () => {
+      group.waiting.delete(identify);
+      if (group.waiting.size) return;
+      clearTimeout(group.timer);
+      group.timer = undefined;
+    };
+  }
+
+  #advance(group: Group): void {
+    const [first] = group.waiting;
+    if (!first || group.timer) return;
+    const wait = group.next - performance.now();
+    if (wait > 0) {
+      group.timer = setTimeout(() => {
+        group.timer = undefined;
+        this.#advance(group);
+      }, wait);
+      return;
+    }
+    group.waiting.delete(first);
+    group.next = performance.now() + IDENTIFY_INTERVAL;
+    // The number of logins that are left has changed.
     this.#info = undefined;
-    const group = shard % this.#concurrency;
-    const now = performance.now();
-    const at = Math.max(now, this.#next.get(group) ?? 0);
-    this.#next.set(group, at + IDENTIFY_INTERVAL);
-    return at - now;
+    first();
+    this.#advance(group);
   }
 
   async #fetch(): Promise<GatewayInfo> {

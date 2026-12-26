@@ -73,7 +73,8 @@ export class Gateway {
   #presenceTimer: NodeJS.Timeout | undefined;
   #heartbeat: NodeJS.Timeout | undefined;
   #handshake: NodeJS.Timeout | undefined;
-  #identify: NodeJS.Timeout | undefined;
+  /** Leaves the login queue. */
+  #leaveQueue: (() => void) | undefined;
   #reopen: NodeJS.Timeout | undefined;
   /** Settles the promise returned by connect(); undefined once settled. */
   #pending: { resolve(): void; reject(error: Error): void } | undefined;
@@ -135,7 +136,8 @@ export class Gateway {
     this.#attemptId++;
     clearTimeout(this.#heartbeat);
     clearTimeout(this.#handshake);
-    clearTimeout(this.#identify);
+    this.#leaveQueue?.();
+    this.#leaveQueue = undefined;
     clearTimeout(this.#reopen);
     clearTimeout(this.#presenceTimer);
     this.#presenceTimer = undefined;
@@ -318,11 +320,9 @@ export class Gateway {
         shard: this.#shard.total > 1 ? [this.#shard.id, this.#shard.total] : undefined,
       });
     };
-    const wait = this.#logins.reserve(this.#shard.id);
-    if (wait <= 0) return identify();
     // Many connections may be in line, which is not Discord's fault.
     clearTimeout(this.#handshake);
-    this.#identify = setTimeout(identify, wait);
+    this.#leaveQueue = this.#logins.queue(this.#shard.id, identify);
   }
 
   #dispatch(packet: GatewayPacket): void {

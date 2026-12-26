@@ -19,6 +19,9 @@ await client.sendMessage("CHANNEL_ID", {
 
 `data` can be a string, a `Buffer` or a `Blob`.
 
+To arrange text, images and buttons yourself, use a [layout](./layouts) instead of `content` and
+`embeds`.
+
 ## Working with a message
 
 ```ts
