@@ -81,6 +81,63 @@ await client.sendMessage("CHANNEL_ID", {
 });
 ```
 
+## Slash commands
+
+```ts
+client.command({
+  name: "roll",
+  description: "Roll a dice",
+  options: {
+    sides: { type: "integer", description: "How many sides", required: true, min: 2 },
+  },
+  async run(interaction, { sides }) {
+    await interaction.reply(`You rolled ${1 + Math.floor(Math.random() * sides)}`);
+  },
+});
+
+await client.syncCommands({ guildId: "SERVER_ID" });
+```
+
+The option values are typed for you: `sides` is a `number` here, and would be `number | undefined`
+if it were not required.
+
+`syncCommands()` replaces the bot's command list on Discord with the commands you registered, for one
+server or, without `guildId`, for all of them. Call it when your commands change, not on every start.
+
+- **Subcommands:** put a space in the name, like `"tag add"`.
+- **Right-click commands:** set `type` to `"user"` or `"message"`.
+- **Suggestions:** give an option an `autocomplete` function that returns them.
+
+Discord expects an answer within 3 seconds. If you need longer, call `await interaction.defer()` first
+and `await interaction.editReply(...)` when you are done. Add `ephemeral: true` to a reply to show it
+only to the user.
+
+## Buttons, menus and forms
+
+```ts
+import { button, row } from "aypa";
+
+await client.sendMessage("CHANNEL_ID", {
+  content: "Need help?",
+  components: [row(button({ id: "ticket:open", label: "Open a ticket", style: "primary" }))],
+});
+
+client.component("ticket:open", async (interaction) => {
+  await interaction.showModal({
+    id: "ticket:form",
+    title: "New ticket",
+    fields: { problem: { label: "What is wrong?", style: "paragraph" } },
+  });
+});
+
+client.modal("ticket:form", async (interaction) => {
+  await interaction.reply({ content: `Thanks! You wrote: ${interaction.fields.problem}`, ephemeral: true });
+});
+```
+
+Handlers are matched by ID, so buttons on old messages keep working after a restart. End an ID with
+`*` to match everything that starts with it: `client.component("vote:*", (interaction, choice) => ...)`.
+
 ## Events
 
 | Event           | Arguments                              | When                                                           |
@@ -89,6 +146,7 @@ await client.sendMessage("CHANNEL_ID", {
 | `messageCreate` | `Message`                              | A message was sent                                             |
 | `messageUpdate` | `Message`                              | A message was edited                                           |
 | `messageDelete` | `{ id, channelId, guildId }`           | A message was deleted, once per message for bulk deletes       |
+| `interactionCreate` | `Interaction`                      | A command, button, menu or form was used, before its handler   |
 | `disconnect`    | `{ code, reason, reconnecting }`       | The connection was lost                                        |
 | `error`         | `Error`                                | The connection failed for good, or one of your handlers threw  |
 | `raw`           | Discord's packet                       | Any gateway event, exactly as Discord sent it                  |
