@@ -14,7 +14,7 @@ client.on("messageCreate", async (message) => {
 | `messageUpdate` | `Message` | A message was edited |
 | `messageDelete` | `{ id, channelId, guildId }` | A message was deleted, once per message for bulk deletes |
 | `interactionCreate` | `Interaction` | A command, button, menu or form was used, before its handler |
-| `disconnect` | `{ code, reason, reconnecting }` | The connection was lost |
+| `disconnect` | `{ code, reason, reconnecting, shard }` | The connection was lost |
 | `error` | `Error` | The connection failed for good, or one of your handlers threw |
 | `raw` | Discord's packet | Any gateway event, exactly as Discord sent it |
 

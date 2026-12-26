@@ -22,6 +22,7 @@ export default defineConfig({
         items: [
           { text: "Getting started", link: "/guide/getting-started" },
           { text: "Messages", link: "/guide/messages" },
+          { text: "Message layouts", link: "/guide/layouts" },
           { text: "Events and intents", link: "/guide/events" },
           { text: "Bot status", link: "/guide/status" },
         ],
@@ -41,11 +42,13 @@ export default defineConfig({
         items: [
           { text: "Members and moderation", link: "/guide/moderation" },
           { text: "Channels and roles", link: "/guide/servers" },
+          { text: "Webhooks", link: "/guide/webhooks" },
         ],
       },
       {
         text: "Going further",
         items: [
+          { text: "Large bots", link: "/guide/sharding" },
           { text: "Errors and rate limits", link: "/guide/errors" },
           { text: "Any Discord endpoint", link: "/guide/rest" },
           { text: "Reference", link: "/reference" },

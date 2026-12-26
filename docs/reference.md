@@ -11,6 +11,7 @@ Your editor shows a description for everything below as you type.
 | `intents` | Which events to receive. Required. |
 | `allowedMentions` | Default mention rules for every message |
 | `cache` | Whether to [remember](./guide/servers#what-aypa-remembers) servers, channels and roles. Default: `true`. |
+| `shards` | How many [connections](./guide/sharding) to use. Default: `"auto"`. |
 | `rest` | `baseURL`, `timeout` (15 s), `retries` (3) and `maxWait` (60 s), in milliseconds |
 
 | Member | Purpose |
@@ -46,13 +47,13 @@ Your editor shows a description for everything below as you type.
 
 `id`, `name`, `description`, `ownerId`, `iconURL`, `memberCount`, `roles`, `channels`, `raw`,
 `edit()`, `leave()`, `fetchMember()`, `fetchChannels()`, `fetchBans()`, `ban()`, `unban()`,
-`createChannel()`, `createRole()`
+`createChannel()`, `createRole()`, `fetchWebhooks()`
 
 ## Channel
 
 `id`, `name`, `type`, `topic`, `position`, `nsfw`, `isThread`, `parentId`, `guildId`, `guild`, `raw`,
 `send()`, `fetchMessage()`, `fetchMessages()`, `deleteMessages()`, `createThread()`, `edit()`,
-`delete()`, `waitForMessage()`
+`delete()`, `waitForMessage()`, `createWebhook()`, `fetchWebhooks()`
 
 ## Member
 
@@ -66,6 +67,15 @@ Your editor shows a description for everything below as you type.
 `edit()`, `delete()`
 
 Put a member, channel or role in a string to mention it.
+
+## Webhook
+
+`new Webhook(url, { allowedMentions, rest })`
+
+`id`, `name`, `channelId`, `url`, `raw`, `send()`, `fetchMessage()`, `editMessage()`,
+`deleteMessage()`, `edit()`, `delete()`
+
+`send()` returns a `WebhookMessage` with `id`, `channelId`, `content`, `raw`, `edit()` and `delete()`.
 
 ## User
 
@@ -93,6 +103,7 @@ The first three also have `reply()`, `defer()`, `editReply()`, `followUp()`, `de
 | `row(...components)` | A line of up to five buttons, or one menu |
 | `button(options)` | A button |
 | `select(options)` | A select menu |
+| `text()`, `section()`, `thumbnail()`, `gallery()`, `file()`, `separator()`, `container()` | The parts of a [layout](./guide/layouts) |
 
 ## Raw types
 

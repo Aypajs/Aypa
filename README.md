@@ -81,6 +81,37 @@ await client.sendMessage("CHANNEL_ID", {
 });
 ```
 
+### Layouts
+
+Arrange text, images and buttons yourself instead of using `content` and `embeds`:
+
+```ts
+import { container, section, separator, text, thumbnail } from "aypa";
+
+await client.sendMessage("CHANNEL_ID", {
+  layout: [
+    container({ color: 0x439cfb }, [
+      text("# Weekly report"),
+      separator(),
+      section("**120** new members", thumbnail("https://example.com/chart.png")),
+    ]),
+  ],
+});
+```
+
+See the [layout guide](https://aypajs.github.io/Aypa/guide/layouts).
+
+### Webhooks
+
+Post without a running bot:
+
+```ts
+import { Webhook } from "aypa";
+
+const webhook = new Webhook(process.env.WEBHOOK_URL);
+await webhook.send({ username: "Releases", content: "Version 2 is out!" });
+```
+
 ## Slash commands
 
 ```ts
@@ -207,7 +238,7 @@ Aypa restores it when the bot reconnects.
 | `messageUpdate` | `Message`                              | A message was edited                                           |
 | `messageDelete` | `{ id, channelId, guildId }`           | A message was deleted, once per message for bulk deletes       |
 | `interactionCreate` | `Interaction`                      | A command, button, menu or form was used, before its handler   |
-| `disconnect`    | `{ code, reason, reconnecting }`       | The connection was lost                                        |
+| `disconnect`    | `{ code, reason, reconnecting, shard }` | The connection was lost                                        |
 | `error`         | `Error`                                | The connection failed for good, or one of your handlers threw  |
 | `raw`           | Discord's packet                       | Any gateway event, exactly as Discord sent it                  |
 
@@ -216,6 +247,12 @@ There are also events for servers, members, bans, channels, roles and reactions.
 
 Always listen to `error`. As with any Node.js event emitter, an `error` event without a listener
 stops the process.
+
+## Large bots
+
+Bots in more than 2,500 servers need several connections to Discord, called shards. Aypa opens as
+many as Discord recommends, and your code stays the same. See the
+[guide](https://aypajs.github.io/Aypa/guide/sharding).
 
 ## Any Discord endpoint
 
