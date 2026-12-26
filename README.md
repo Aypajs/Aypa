@@ -15,7 +15,7 @@
 
 </div>
 
-- **Lightweight:** zero dependencies, only Node.js built-ins.
+- **Lightweight:** a small package built on what Node.js already includes.
 - **Reliable:** handles rate limits, reconnects and session resuming for you.
 - **Typed:** written in TypeScript, with types for every option and event.
 - **Flexible:** reach any Discord endpoint or event, even ones Aypa has no helper for.
