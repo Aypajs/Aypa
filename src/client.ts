@@ -385,7 +385,7 @@ export class Client extends EventEmitter<ClientEvents> {
       }
 
       case "GUILD_CREATE": {
-        if (packet.d.unavailable) return undefined;
+        if (packet.d.unavailable) return () => this.#arrived(packet.d.id);
         const guild = cache.addGuild(packet.d);
         // Discord also sends this for every server at the start, and after an outage.
         const added = !this.#guildIds.has(guild.id);

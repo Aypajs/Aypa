@@ -4,6 +4,7 @@ import type { RawChannel, RawGuild, RawMember, RawRole, RawUser } from "../types
 import { Channel, channelBody, type CreateChannelOptions } from "./channel.js";
 import { type BanOptions, banUser, Member } from "./member.js";
 import { Role, roleBody, type RoleOptions } from "./role.js";
+import { User } from "./user.js";
 
 export interface EditGuildOptions {
   name?: string;
@@ -95,8 +96,11 @@ export class Guild {
   }
 
   /** Banned users with the reason they were banned for, up to 1000 at a time in order of user ID. */
-  async fetchBans(options: { limit?: number; after?: string } = {}): Promise<{ user: RawUser; reason: string | null }[]> {
-    return this.#client.rest.get(`/guilds/${this.id}/bans`, { query: { ...options } });
+  async fetchBans(options: { limit?: number; after?: string } = {}): Promise<{ user: User; reason: string | null }[]> {
+    const bans = await this.#client.rest.get<{ user: RawUser; reason: string | null }[]>(`/guilds/${this.id}/bans`, {
+      query: { ...options },
+    });
+    return bans.map(({ user, reason }) => ({ user: new User(user), reason }));
   }
 
   async createChannel(options: CreateChannelOptions): Promise<Channel> {
