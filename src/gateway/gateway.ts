@@ -1,7 +1,7 @@
-import { AypaError, DiscordAPIError, GatewayError } from "./errors.js";
-import { Intents, type IntentName } from "./intents.js";
-import type { Rest } from "./rest.js";
-import type { GatewayPacket } from "./types.js";
+import { AypaError, DiscordAPIError, GatewayError } from "../errors.js";
+import type { Rest } from "../rest/rest.js";
+import type { GatewayPacket } from "../types/index.js";
+import { type IntentName, Intents } from "./intents.js";
 
 /** What `GET /gateway/bot` returns. */
 interface GatewayInfo {
@@ -29,10 +29,11 @@ const FATAL: Record<number, string> = {
 
 /** Close codes after which the old session cannot be resumed. */
 const SESSION_LOST = new Set([4003, 4007, 4009]);
-
 const HANDSHAKE_TIMEOUT = 30_000;
+
 /** Discord allows one identify per 5 seconds. */
 const IDENTIFY_INTERVAL = 5_000;
+
 /** Failed attempts before `connect()` gives up, or before a session is abandoned for a new one. */
 const MAX_ATTEMPTS = 5;
 

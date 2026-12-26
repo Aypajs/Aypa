@@ -1,86 +1,9 @@
-import { AypaError } from "./errors.js";
-import { choiceBody, type AutocompleteInteraction, type Choice, type CommandInteraction } from "./interaction.js";
-import type { Message } from "./message.js";
-import type { RawAttachment, RawResolvedChannel, RawRole } from "./types.js";
-import type { User } from "./user.js";
-
-const OPTION_TYPES = {
-  string: 3,
-  integer: 4,
-  boolean: 5,
-  user: 6,
-  channel: 7,
-  role: 8,
-  mentionable: 9,
-  number: 10,
-  attachment: 11,
-} as const;
-
-/** Returns suggestions for what the user has typed so far. */
-export type Autocomplete<T> = (
-  text: string,
-  interaction: AutocompleteInteraction,
-) => readonly Choice<T>[] | Promise<readonly Choice<T>[]>;
-
-interface OptionBase {
-  description: string;
-  /** Default: false. */
-  required?: boolean;
-}
-
-export interface StringOption extends OptionBase {
-  type: "string";
-  /** The only values the user can pick, up to 25. */
-  choices?: readonly Choice<string>[];
-  autocomplete?: Autocomplete<string>;
-  minLength?: number;
-  maxLength?: number;
-}
-
-export interface NumberOption extends OptionBase {
-  /** "integer" only accepts whole numbers. */
-  type: "integer" | "number";
-  /** The only values the user can pick, up to 25. */
-  choices?: readonly Choice<number>[];
-  autocomplete?: Autocomplete<number>;
-  min?: number;
-  max?: number;
-}
-
-export interface ChannelOption extends OptionBase {
-  type: "channel";
-  /** Discord's channel type numbers, e.g. `[0]` for text channels. */
-  channelTypes?: readonly number[];
-}
-
-export interface OtherOption extends OptionBase {
-  type: "boolean" | "user" | "role" | "mentionable" | "attachment";
-}
-
-export type CommandOption = StringOption | NumberOption | ChannelOption | OtherOption;
-
-interface OptionTypes {
-  string: string;
-  integer: number;
-  number: number;
-  boolean: boolean;
-  user: User;
-  channel: RawResolvedChannel;
-  role: RawRole;
-  mentionable: User | RawRole;
-  attachment: RawAttachment;
-}
-
-type ValueOf<O extends CommandOption> = O extends { choices: readonly (infer C)[] }
-  ? C extends { value: infer V }
-    ? V
-    : C
-  : OptionTypes[O["type"]];
-
-/** The values a command handler receives for its options. */
-export type OptionValues<O extends Record<string, CommandOption>> = {
-  [K in keyof O]: O[K] extends { required: true } ? ValueOf<O[K]> : ValueOf<O[K]> | undefined;
-};
+import { AypaError } from "../errors.js";
+import type { AutocompleteInteraction } from "../interactions/autocomplete.js";
+import type { CommandInteraction } from "../interactions/command.js";
+import type { Message } from "../structures/message.js";
+import type { User } from "../structures/user.js";
+import { type CommandOption, type OptionBody, optionsBody, type OptionValues } from "./options.js";
 
 interface CommandSettings {
   /** Who sees the command at first, as a permission bitfield. Server admins can change this. */
@@ -122,13 +45,6 @@ type StoredCommand =
   | MessageCommand;
 
 const TYPE_NUMBERS = { slash: 1, user: 2, message: 3 } as const;
-
-interface OptionBody {
-  type: number;
-  name: string;
-  description: string;
-  options?: OptionBody[];
-}
 
 interface CommandBody extends Partial<OptionBody> {
   type: number;
@@ -217,20 +133,4 @@ function settingsBody({ defaultMemberPermissions, guildOnly = false, nsfw = fals
     contexts: guildOnly ? [0] : undefined,
     nsfw,
   };
-}
-
-function optionsBody(options: Record<string, CommandOption> = {}): OptionBody[] {
-  return Object.entries(options)
-    .map(([name, option]) => ({
-      type: OPTION_TYPES[option.type],
-      name,
-      description: option.description,
-      required: option.required ?? false,
-      ...("choices" in option && { choices: option.choices?.map(choiceBody) }),
-      ...("autocomplete" in option && { autocomplete: option.autocomplete !== undefined }),
-      ...(option.type === "string" && { min_length: option.minLength, max_length: option.maxLength }),
-      ...((option.type === "integer" || option.type === "number") && { min_value: option.min, max_value: option.max }),
-      ...(option.type === "channel" && { channel_types: option.channelTypes }),
-    }))
-    .sort((a, b) => Number(b.required) - Number(a.required));
 }

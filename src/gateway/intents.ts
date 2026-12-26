@@ -1,4 +1,4 @@
-import { AypaError } from "./errors.js";
+import { AypaError } from "../errors.js";
 
 /** Gateway intents: which groups of events Discord sends to the bot. */
 export const Intents = {

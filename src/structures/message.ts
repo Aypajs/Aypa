@@ -1,6 +1,13 @@
-import type { Client } from "./client.js";
-import type { FileUpload } from "./rest.js";
-import type { RawAllowedMentions, RawAttachment, RawEmbed, RawMessage, RawMessageBody, RawMessageComponent } from "./types.js";
+import type { Client } from "../client.js";
+import type { FileUpload } from "../rest/rest.js";
+import type {
+  RawAllowedMentions,
+  RawAttachment,
+  RawEmbed,
+  RawMessage,
+  RawMessageBody,
+  RawMessageComponent,
+} from "../types/index.js";
 import { User } from "./user.js";
 
 const DISCORD_EPOCH = 1420070400000n;

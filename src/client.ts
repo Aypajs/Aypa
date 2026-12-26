@@ -1,19 +1,18 @@
 import { EventEmitter } from "node:events";
-import { Commands, type CommandOption, type MessageCommand, type SlashCommand, type UserCommand } from "./commands.js";
+import type { CommandOption } from "./commands/options.js";
+import { Commands, type MessageCommand, type SlashCommand, type UserCommand } from "./commands/registry.js";
 import { AypaError } from "./errors.js";
-import { Gateway, type DisconnectInfo } from "./gateway.js";
-import { resolveIntents, type IntentName } from "./intents.js";
-import {
-  AutocompleteInteraction,
-  CommandInteraction,
-  ComponentInteraction,
-  ModalInteraction,
-  type Interaction,
-} from "./interaction.js";
-import { Message, messageBody, type AllowedMentions, type MessageOptions } from "./message.js";
-import { Rest, type RestOptions } from "./rest.js";
-import type { GatewayPacket, RawInteraction, RawMessage } from "./types.js";
-import { User } from "./user.js";
+import { type DisconnectInfo, Gateway } from "./gateway/gateway.js";
+import { type IntentName, resolveIntents } from "./gateway/intents.js";
+import { AutocompleteInteraction } from "./interactions/autocomplete.js";
+import { CommandInteraction } from "./interactions/command.js";
+import { ComponentInteraction } from "./interactions/component.js";
+import type { Interaction } from "./interactions/index.js";
+import { ModalInteraction } from "./interactions/modal.js";
+import { Rest, type RestOptions } from "./rest/rest.js";
+import { type AllowedMentions, Message, messageBody, type MessageOptions } from "./structures/message.js";
+import { User } from "./structures/user.js";
+import type { GatewayPacket, RawInteraction, RawMessage } from "./types/index.js";
 
 export interface ClientOptions {
   /** Which events to receive: intent names, or a raw bitfield. */

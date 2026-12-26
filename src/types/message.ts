@@ -1,0 +1,121 @@
+import type { RawChannel } from "./channel.js";
+import type { RawMessageComponent } from "./component.js";
+import type { RawEmoji } from "./guild.js";
+import type { RawPartialMember, RawUser } from "./user.js";
+
+export interface RawEmbed {
+  title?: string;
+  description?: string;
+  url?: string;
+  /** ISO 8601 date. */
+  timestamp?: string;
+  /** For example `0x5865f2`. */
+  color?: number;
+  footer?: { text: string; icon_url?: string };
+  image?: { url: string; width?: number; height?: number };
+  thumbnail?: { url: string; width?: number; height?: number };
+  author?: { name: string; url?: string; icon_url?: string };
+  fields?: { name: string; value: string; inline?: boolean }[];
+  /** Only on received embeds. */
+  video?: { url?: string; width?: number; height?: number };
+  /** Only on received embeds. */
+  provider?: { name?: string; url?: string };
+}
+
+export interface RawAttachment {
+  id: string;
+  filename: string;
+  title?: string;
+  description?: string;
+  content_type?: string;
+  /** In bytes. */
+  size: number;
+  url: string;
+  proxy_url: string;
+  width?: number | null;
+  height?: number | null;
+  ephemeral?: boolean;
+  duration_secs?: number;
+  waveform?: string;
+  flags?: number;
+}
+
+export interface RawReaction {
+  count: number;
+  count_details: { burst: number; normal: number };
+  me: boolean;
+  me_burst: boolean;
+  emoji: RawEmoji;
+  burst_colors: string[];
+}
+
+export interface RawPoll {
+  question: { text?: string };
+  answers: { answer_id: number; poll_media: { text?: string; emoji?: RawEmoji } }[];
+  expiry: string | null;
+  allow_multiselect: boolean;
+  layout_type: number;
+  results?: {
+    is_finalized: boolean;
+    answer_counts: { id: number; count: number; me_voted: boolean }[];
+  };
+}
+
+export interface RawMessageReference {
+  type?: number;
+  message_id?: string;
+  channel_id?: string;
+  guild_id?: string;
+}
+
+export interface RawMessage {
+  id: string;
+  channel_id: string;
+  /** Only in gateway events, for messages in a server. */
+  guild_id?: string;
+  /** Only in gateway events, for messages in a server. */
+  member?: RawPartialMember;
+  author: RawUser;
+  content: string;
+  timestamp: string;
+  edited_timestamp: string | null;
+  tts: boolean;
+  mention_everyone: boolean;
+  mentions: RawUser[];
+  mention_roles: string[];
+  attachments: RawAttachment[];
+  embeds: RawEmbed[];
+  components?: RawMessageComponent[];
+  reactions?: RawReaction[];
+  sticker_items?: { id: string; name: string; format_type: number }[];
+  poll?: RawPoll;
+  pinned: boolean;
+  webhook_id?: string;
+  /** 0 for a normal message, 19 for a reply. */
+  type: number;
+  application_id?: string;
+  flags?: number;
+  message_reference?: RawMessageReference;
+  /** The message this one replies to. Null if it was deleted. */
+  referenced_message?: RawMessage | null;
+  thread?: RawChannel;
+  position?: number;
+}
+
+/** The body for sending or editing a message. */
+export interface RawMessageBody {
+  content?: string;
+  embeds?: RawEmbed[];
+  components?: RawMessageComponent[];
+  flags?: number;
+  allowed_mentions?: RawAllowedMentions;
+  message_reference?: { message_id: string };
+  attachments?: { id: number; filename: string }[];
+}
+
+export interface RawAllowedMentions {
+  parse?: ("everyone" | "roles" | "users")[];
+  roles?: string[];
+  users?: string[];
+  replied_user?: boolean;
+}

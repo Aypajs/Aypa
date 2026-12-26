@@ -1,4 +1,4 @@
-import type { RawUser } from "./types.js";
+import type { RawUser } from "../types/index.js";
 
 const CDN = "https://cdn.discordapp.com";
 

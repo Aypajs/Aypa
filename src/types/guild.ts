@@ -1,0 +1,138 @@
+import type { RawMember, RawRole, RawUser } from "./user.js";
+
+export interface RawEmoji {
+  /** Null for unicode emoji. */
+  id: string | null;
+  name: string | null;
+  animated?: boolean;
+  roles?: string[];
+  user?: RawUser;
+  require_colons?: boolean;
+  managed?: boolean;
+  available?: boolean;
+}
+
+export interface RawSticker {
+  id: string;
+  name: string;
+  description: string | null;
+  tags: string;
+  type: number;
+  format_type: number;
+  pack_id?: string;
+  available?: boolean;
+  guild_id?: string;
+  user?: RawUser;
+}
+
+export interface RawGuild {
+  id: string;
+  name: string;
+  icon: string | null;
+  splash: string | null;
+  discovery_splash: string | null;
+  banner: string | null;
+  description: string | null;
+  owner_id: string;
+  features: string[];
+  roles: RawRole[];
+  emojis: RawEmoji[];
+  stickers?: RawSticker[];
+  afk_channel_id: string | null;
+  afk_timeout: number;
+  system_channel_id: string | null;
+  system_channel_flags: number;
+  rules_channel_id: string | null;
+  public_updates_channel_id: string | null;
+  safety_alerts_channel_id: string | null;
+  widget_enabled?: boolean;
+  widget_channel_id?: string | null;
+  verification_level: number;
+  default_message_notifications: number;
+  explicit_content_filter: number;
+  mfa_level: number;
+  nsfw_level: number;
+  application_id: string | null;
+  max_members?: number;
+  max_presences?: number | null;
+  vanity_url_code: string | null;
+  premium_tier: number;
+  premium_subscription_count?: number;
+  premium_progress_bar_enabled: boolean;
+  preferred_locale: string;
+}
+
+export interface RawVoiceState {
+  guild_id?: string;
+  /** Null when the user left. */
+  channel_id: string | null;
+  user_id: string;
+  member?: RawMember;
+  session_id: string;
+  deaf: boolean;
+  mute: boolean;
+  self_deaf: boolean;
+  self_mute: boolean;
+  self_stream?: boolean;
+  self_video: boolean;
+  suppress: boolean;
+  request_to_speak_timestamp: string | null;
+}
+
+export interface RawActivity {
+  name: string;
+  /** 0 playing, 1 streaming, 2 listening, 3 watching, 4 custom, 5 competing. */
+  type: number;
+  url?: string | null;
+  state?: string | null;
+  details?: string | null;
+  created_at: number;
+  timestamps?: { start?: number; end?: number };
+}
+
+export interface RawPresence {
+  user: { id: string };
+  guild_id: string;
+  status?: string;
+  activities?: RawActivity[];
+  client_status?: { desktop?: string; mobile?: string; web?: string };
+}
+
+export interface RawScheduledEvent {
+  id: string;
+  guild_id: string;
+  channel_id: string | null;
+  creator_id?: string | null;
+  creator?: RawUser;
+  name: string;
+  description?: string | null;
+  scheduled_start_time: string;
+  scheduled_end_time: string | null;
+  /** 1 scheduled, 2 active, 3 completed, 4 canceled. */
+  status: number;
+  /** 1 stage, 2 voice, 3 external. */
+  entity_type: number;
+  entity_id: string | null;
+  entity_metadata: { location?: string } | null;
+  user_count?: number;
+  image?: string | null;
+}
+
+export interface RawStageInstance {
+  id: string;
+  guild_id: string;
+  channel_id: string;
+  topic: string;
+  privacy_level: number;
+  guild_scheduled_event_id?: string | null;
+}
+
+export interface RawAuditLogEntry {
+  id: string;
+  target_id: string | null;
+  user_id: string | null;
+  action_type: number;
+  reason?: string;
+  changes?: { key: string; new_value?: unknown; old_value?: unknown }[];
+  options?: unknown;
+}
