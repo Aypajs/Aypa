@@ -1,8 +1,16 @@
 import { EventEmitter } from "node:events";
-import type { APIMessage, GatewayDispatchPayload } from "discord-api-types/v10";
+import type { APIInteraction, APIMessage, GatewayDispatchPayload } from "discord-api-types/v10";
+import { Commands, type CommandOption, type MessageCommand, type SlashCommand, type UserCommand } from "./commands.js";
 import { AypaError } from "./errors.js";
 import { Gateway, type DisconnectInfo } from "./gateway.js";
 import { resolveIntents, type IntentName } from "./intents.js";
+import {
+  AutocompleteInteraction,
+  CommandInteraction,
+  ComponentInteraction,
+  ModalInteraction,
+  type Interaction,
+} from "./interaction.js";
 import { Message, messageBody, type AllowedMentions, type MessageOptions } from "./message.js";
 import { Rest, type RestOptions } from "./rest.js";
 import { User } from "./user.js";
@@ -29,6 +37,8 @@ export interface ClientEvents {
   messageUpdate: [message: Message];
   /** Emitted once per message, also for bulk deletes. */
   messageDelete: [message: DeletedMessage];
+  /** Any interaction, before its registered handler runs. Useful for logging or handling everything yourself. */
+  interactionCreate: [interaction: Interaction];
   /** Every gateway event exactly as Discord sent it, including ones Aypa has no event for. */
   raw: [packet: GatewayDispatchPayload];
   /** The connection was lost. Aypa reconnects by itself when `reconnecting` is true. */
@@ -37,12 +47,18 @@ export interface ClientEvents {
   error: [error: Error];
 }
 
+/** Receives an interaction and, for IDs registered with a "*", the part the "*" stands for. */
+export type InteractionHandler<T> = (interaction: T, rest: string) => unknown;
+
 /** A Discord bot. */
 export class Client extends EventEmitter<ClientEvents> {
   /** Direct access to every Discord API endpoint. */
   readonly rest: Rest;
   readonly #gateway: Gateway;
   readonly #allowedMentions: AllowedMentions | undefined;
+  readonly #commands = new Commands();
+  readonly #components = new Map<string, InteractionHandler<ComponentInteraction>>();
+  readonly #modals = new Map<string, InteractionHandler<ModalInteraction>>();
   #user: User | undefined;
 
   constructor(token: string | undefined, options: ClientOptions) {
@@ -74,6 +90,41 @@ export class Client extends EventEmitter<ClientEvents> {
   /** Disconnects and stops reconnecting. */
   close(): void {
     this.#gateway.close();
+  }
+
+  /** Registers a command. Discord only shows it to users after `syncCommands()`. */
+  command<const O extends Record<string, CommandOption> = {}>(command: SlashCommand<O>): this;
+  command(command: UserCommand | MessageCommand): this;
+  command(command: SlashCommand<{}> | UserCommand | MessageCommand): this {
+    this.#commands.add(command);
+    return this;
+  }
+
+  /**
+   * Handles buttons and select menus with this ID. End the ID with "*" to match everything that
+   * starts with it: `"vote:*"` handles `"vote:yes"` and passes `"yes"` as the second argument.
+   */
+  component(id: string, handler: InteractionHandler<ComponentInteraction>): this {
+    register(this.#components, id, handler);
+    return this;
+  }
+
+  /** Handles submitted forms with this ID. Supports "*" like `component()`. */
+  modal(id: string, handler: InteractionHandler<ModalInteraction>): this {
+    register(this.#modals, id, handler);
+    return this;
+  }
+
+  /**
+   * Replaces the bot's command list on Discord with the registered commands. Commands that are not
+   * registered are removed. Works without connecting.
+   */
+  async syncCommands(options: { guildId?: string } = {}): Promise<void> {
+    const body = this.#commands.body();
+    if (!body.length) throw new AypaError("There are no commands to sync. Register them with client.command() first");
+    const scope = options.guildId === undefined ? "" : `/guilds/${segment(options.guildId)}`;
+    const { id } = await this.rest.get<{ id: string }>("/applications/@me");
+    await this.rest.put(`/applications/${id}${scope}/commands`, { body });
   }
 
   async sendMessage(channelId: string, message: string | MessageOptions): Promise<Message> {
@@ -113,6 +164,45 @@ export class Client extends EventEmitter<ClientEvents> {
     }
   }
 
+  #interaction(raw: APIInteraction): void {
+    const context = { client: this, allowedMentions: this.#allowedMentions };
+    switch (raw.type as number) {
+      case 2: {
+        const interaction = new CommandInteraction(context, raw as CommandInteraction["raw"]);
+        this.#emit("interactionCreate", interaction);
+        this.#run(() => this.#commands.run(interaction));
+        break;
+      }
+      case 3: {
+        const interaction = new ComponentInteraction(context, raw as ComponentInteraction["raw"]);
+        this.#emit("interactionCreate", interaction);
+        this.#run(() => route(this.#components, interaction));
+        break;
+      }
+      case 4: {
+        const interaction = new AutocompleteInteraction(context, raw as AutocompleteInteraction["raw"]);
+        this.#emit("interactionCreate", interaction);
+        this.#run(() => this.#commands.autocomplete(interaction));
+        break;
+      }
+      case 5: {
+        const interaction = new ModalInteraction(context, raw as ModalInteraction["raw"]);
+        this.#emit("interactionCreate", interaction);
+        this.#run(() => route(this.#modals, interaction));
+        break;
+      }
+    }
+  }
+
+  /** Runs a handler, sending anything it throws to "error". */
+  async #run(handler: () => unknown): Promise<void> {
+    try {
+      await handler();
+    } catch (error) {
+      this.emit("error", error instanceof Error ? error : new AypaError(String(error), { cause: error }));
+    }
+  }
+
   #dispatch(packet: GatewayDispatchPayload): void {
     if (packet.t === "READY") this.#user = new User(packet.d.user);
     this.#emit("raw", packet);
@@ -126,6 +216,9 @@ export class Client extends EventEmitter<ClientEvents> {
       case "MESSAGE_UPDATE":
         this.#emit("messageUpdate", new Message(this, packet.d));
         break;
+      case "INTERACTION_CREATE":
+        this.#interaction(packet.d);
+        break;
       case "MESSAGE_DELETE":
       case "MESSAGE_DELETE_BULK": {
         const ids = "ids" in packet.d ? packet.d.ids : [packet.d.id];
@@ -136,6 +229,23 @@ export class Client extends EventEmitter<ClientEvents> {
       }
     }
   }
+}
+
+function register<T>(handlers: Map<string, InteractionHandler<T>>, id: string, handler: InteractionHandler<T>): void {
+  if (handlers.has(id)) throw new AypaError(`"${id}" already has a handler`);
+  handlers.set(id, handler);
+}
+
+/** Calls the handler for an exact ID, or else the one with the longest matching "*" pattern. */
+function route<T extends { customId: string }>(handlers: Map<string, InteractionHandler<T>>, interaction: T): unknown {
+  const id = interaction.customId;
+  const exact = handlers.get(id);
+  if (exact) return exact(interaction, "");
+  for (let end = id.length; end >= 0; end--) {
+    const handler = handlers.get(`${id.slice(0, end)}*`);
+    if (handler) return handler(interaction, id.slice(end));
+  }
+  return undefined;
 }
 
 /** Escapes a value for use as one URL path segment. */
