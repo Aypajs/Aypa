@@ -43,4 +43,5 @@ export {
 } from "./interaction.js";
 export { Message, type AllowedMentions, type MessageOptions } from "./message.js";
 export type { FileUpload, Method, RequestOptions, Rest, RestOptions } from "./rest.js";
+export type * from "./types.js";
 export { User } from "./user.js";

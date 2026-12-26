@@ -1,20 +1,22 @@
-import type {
-  APIApplicationCommandAutocompleteInteraction,
-  APIApplicationCommandInteraction,
-  APIApplicationCommandInteractionDataBasicOption,
-  APIAttachment,
-  APIInteractionDataResolved,
-  APIInteractionDataResolvedChannel,
-  APIInteractionGuildMember,
-  APIMessage,
-  APIMessageComponentInteraction,
-  APIModalSubmitInteraction,
-  APIRole,
-} from "discord-api-types/v10";
 import type { Client } from "./client.js";
 import { modalBody, type ModalOptions } from "./components.js";
 import { AypaError } from "./errors.js";
 import { Message, messageBody, type AllowedMentions, type MessageOptions } from "./message.js";
+import type {
+  RawAttachment,
+  RawAutocompleteInteraction,
+  RawCommandData,
+  RawCommandInteraction,
+  RawCommandOption,
+  RawComponentInteraction,
+  RawInteraction,
+  RawInteractionMember,
+  RawMessage,
+  RawModalInteraction,
+  RawResolved,
+  RawResolvedChannel,
+  RawRole,
+} from "./types.js";
 import { User } from "./user.js";
 
 const EPHEMERAL = 1 << 6;
@@ -34,9 +36,9 @@ export type OptionValue =
   | number
   | boolean
   | User
-  | APIRole
-  | APIInteractionDataResolvedChannel
-  | APIAttachment
+  | RawRole
+  | RawResolvedChannel
+  | RawAttachment
   | undefined;
 
 /** A value to choose from, with a different name to show if you want one. */
@@ -47,12 +49,6 @@ export interface InteractionContext {
   client: Client;
   allowedMentions: AllowedMentions | undefined;
 }
-
-type RawInteraction =
-  | APIApplicationCommandInteraction
-  | APIApplicationCommandAutocompleteInteraction
-  | APIMessageComponentInteraction
-  | APIModalSubmitInteraction;
 
 /** What every interaction has in common. */
 export abstract class BaseInteraction<Raw extends RawInteraction = RawInteraction> {
@@ -89,7 +85,7 @@ export abstract class BaseInteraction<Raw extends RawInteraction = RawInteractio
   }
 
   /** The user's server profile, including their roles and permissions. Null in direct messages. */
-  get member(): APIInteractionGuildMember | null {
+  get member(): RawInteractionMember | null {
     return this.raw.member ?? null;
   }
 
@@ -146,7 +142,7 @@ export abstract class ReplyableInteraction<Raw extends RawInteraction = RawInter
   /** Changes the reply, or fills it in after `defer()`. */
   async editReply(message: string | EditOptions): Promise<Message> {
     this.requireResponse();
-    const raw = await this.context.client.rest.patch<APIMessage>(`${this.webhook}/messages/@original`, {
+    const raw = await this.context.client.rest.patch<RawMessage>(`${this.webhook}/messages/@original`, {
       body: this.body(message),
       files: filesOf(message),
     });
@@ -162,7 +158,7 @@ export abstract class ReplyableInteraction<Raw extends RawInteraction = RawInter
   /** Sends another message after the first reply. Works for 15 minutes. */
   async followUp(message: string | ReplyOptions): Promise<Message> {
     this.requireResponse();
-    const raw = await this.context.client.rest.post<APIMessage>(this.webhook, {
+    const raw = await this.context.client.rest.post<RawMessage>(this.webhook, {
       body: this.body(message),
       files: filesOf(message),
     });
@@ -182,13 +178,13 @@ export abstract class ReplyableInteraction<Raw extends RawInteraction = RawInter
   }
 
   /** @internal */
-  protected wrap(raw: APIMessage): Message {
+  protected wrap(raw: RawMessage): Message {
     return new Message(this.context.client, { ...raw, guild_id: this.raw.guild_id });
   }
 }
 
 /** Someone used a slash command, or a user or message command. */
-export class CommandInteraction extends ReplyableInteraction<APIApplicationCommandInteraction> {
+export class CommandInteraction extends ReplyableInteraction<RawCommandInteraction> {
   #options: Record<string, OptionValue> | undefined;
 
   /** The command's name, including subcommands: `"roll"` or `"tag add"`. */
@@ -199,7 +195,7 @@ export class CommandInteraction extends ReplyableInteraction<APIApplicationComma
   /** The values the user filled in, by option name. */
   get options(): Record<string, OptionValue> {
     if (!this.#options) {
-      const { resolved } = this.raw.data as { resolved?: APIInteractionDataResolved };
+      const { resolved } = this.raw.data;
       this.#options = Object.fromEntries(
         commandPath(this.raw.data).options.map((option) => [option.name, optionValue(option, resolved)]),
       );
@@ -209,10 +205,11 @@ export class CommandInteraction extends ReplyableInteraction<APIApplicationComma
 
   /** The user or message that a user or message command was used on. */
   get target(): User | Message | undefined {
-    const { data } = this.raw;
-    if (data.type === 2) return new User(data.resolved.users[data.target_id]!);
-    if (data.type === 3) return this.wrap(data.resolved.messages[data.target_id]!);
-    return undefined;
+    const { type, target_id: id = "", resolved } = this.raw.data;
+    const user = type === 2 && resolved?.users?.[id];
+    const message = type === 3 && resolved?.messages?.[id];
+    if (user) return new User(user);
+    return message ? this.wrap(message) : undefined;
   }
 
   /** Opens a form. This has to be the first response. Handle the result with `client.modal()`. */
@@ -222,14 +219,14 @@ export class CommandInteraction extends ReplyableInteraction<APIApplicationComma
 }
 
 /** Someone pressed a button or used a select menu. */
-export class ComponentInteraction extends ReplyableInteraction<APIMessageComponentInteraction> {
+export class ComponentInteraction extends ReplyableInteraction<RawComponentInteraction> {
   get customId(): string {
     return this.raw.data.custom_id;
   }
 
   /** What was picked in a select menu: the option values, or IDs for user, role and channel menus. */
   get values(): string[] {
-    return "values" in this.raw.data ? this.raw.data.values : [];
+    return this.raw.data.values ?? [];
   }
 
   /** The message the component is on. */
@@ -254,7 +251,7 @@ export class ComponentInteraction extends ReplyableInteraction<APIMessageCompone
 }
 
 /** Someone submitted a form. */
-export class ModalInteraction extends ReplyableInteraction<APIModalSubmitInteraction> {
+export class ModalInteraction extends ReplyableInteraction<RawModalInteraction> {
   get customId(): string {
     return this.raw.data.custom_id;
   }
@@ -263,9 +260,8 @@ export class ModalInteraction extends ReplyableInteraction<APIModalSubmitInterac
   get fields(): Record<string, string> {
     const fields: Record<string, string> = {};
     for (const item of this.raw.data.components) {
-      const inputs = "component" in item ? [item.component] : "components" in item ? item.components : [];
-      for (const input of inputs) {
-        if ("value" in input && typeof input.value === "string") fields[input.custom_id] = input.value;
+      for (const input of item.component ? [item.component] : (item.components ?? [])) {
+        if (typeof input.value === "string") fields[input.custom_id] = input.value;
       }
     }
     return fields;
@@ -273,14 +269,14 @@ export class ModalInteraction extends ReplyableInteraction<APIModalSubmitInterac
 }
 
 /** Someone is typing in an option that has autocomplete. */
-export class AutocompleteInteraction extends BaseInteraction<APIApplicationCommandAutocompleteInteraction> {
+export class AutocompleteInteraction extends BaseInteraction<RawAutocompleteInteraction> {
   get commandName(): string {
     return commandPath(this.raw.data).name;
   }
 
   /** The option being typed in, and its text so far. */
   get focused(): { name: string; value: string } {
-    const option = commandPath(this.raw.data).options.find((o) => "focused" in o && o.focused);
+    const option = commandPath(this.raw.data).options.find((o) => o.focused);
     return { name: option?.name ?? "", value: String(option?.value ?? "") };
   }
 
@@ -302,31 +298,22 @@ function filesOf(message: string | ReplyOptions): MessageOptions["files"] {
   return typeof message === "string" ? undefined : message.files;
 }
 
-type BasicOption = APIApplicationCommandInteractionDataBasicOption;
-interface CommandData {
-  name: string;
-  type: number;
-  options?: unknown[];
-}
-
 /** Follows subcommands down to the full command name and the options that were filled in. */
-function commandPath(data: object): { name: string; options: BasicOption[] } {
-  let level = data as CommandData;
-  const names = [level.name];
-  for (;;) {
-    const options = (level.options ?? []) as CommandData[];
-    const first = options[0];
-    // 1 is a subcommand, 2 is a group of them.
-    if (first?.type !== 1 && first?.type !== 2) return { name: names.join(" "), options: options as unknown as BasicOption[] };
-    names.push(first.name);
-    level = first;
+function commandPath(data: RawCommandData): { name: string; options: RawCommandOption[] } {
+  const names = [data.name];
+  let options = data.options ?? [];
+  // 1 is a subcommand, 2 is a group of them.
+  while (options[0]?.type === 1 || options[0]?.type === 2) {
+    names.push(options[0].name);
+    options = options[0].options ?? [];
   }
+  return { name: names.join(" "), options };
 }
 
-function optionValue(option: BasicOption, resolved: APIInteractionDataResolved | undefined): OptionValue {
+function optionValue(option: RawCommandOption, resolved: RawResolved | undefined): OptionValue {
   const id = String(option.value);
   const user = resolved?.users?.[id];
-  switch (option.type as number) {
+  switch (option.type) {
     case 6:
       return user && new User(user);
     case 7:

@@ -46,9 +46,6 @@
     "url": "https://github.com/Aypajs/Aypa/issues"
   },
   "homepage": "https://github.com/Aypajs/Aypa",
-  "dependencies": {
-    "discord-api-types": "^0.38.65"
-  },
   "devDependencies": {
     "@types/node": "22",
     "typescript": "^7.1.2"

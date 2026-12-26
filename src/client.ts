@@ -1,5 +1,4 @@
 import { EventEmitter } from "node:events";
-import type { APIInteraction, APIMessage, GatewayDispatchPayload } from "discord-api-types/v10";
 import { Commands, type CommandOption, type MessageCommand, type SlashCommand, type UserCommand } from "./commands.js";
 import { AypaError } from "./errors.js";
 import { Gateway, type DisconnectInfo } from "./gateway.js";
@@ -13,6 +12,7 @@ import {
 } from "./interaction.js";
 import { Message, messageBody, type AllowedMentions, type MessageOptions } from "./message.js";
 import { Rest, type RestOptions } from "./rest.js";
+import type { GatewayPacket, RawInteraction, RawMessage } from "./types.js";
 import { User } from "./user.js";
 
 export interface ClientOptions {
@@ -40,7 +40,7 @@ export interface ClientEvents {
   /** Any interaction, before its registered handler runs. Useful for logging or handling everything yourself. */
   interactionCreate: [interaction: Interaction];
   /** Every gateway event exactly as Discord sent it, including ones Aypa has no event for. */
-  raw: [packet: GatewayDispatchPayload];
+  raw: [packet: GatewayPacket];
   /** The connection was lost. Aypa reconnects by itself when `reconnecting` is true. */
   disconnect: [info: DisconnectInfo];
   /** A fatal connection error, or anything thrown by one of your event handlers. */
@@ -128,7 +128,7 @@ export class Client extends EventEmitter<ClientEvents> {
   }
 
   async sendMessage(channelId: string, message: string | MessageOptions): Promise<Message> {
-    const raw = await this.rest.post<APIMessage>(`/channels/${segment(channelId)}/messages`, {
+    const raw = await this.rest.post<RawMessage>(`/channels/${segment(channelId)}/messages`, {
       body: messageBody(message, this.#allowedMentions),
       files: typeof message === "string" ? undefined : message.files,
     });
@@ -137,7 +137,7 @@ export class Client extends EventEmitter<ClientEvents> {
 
   /** Only works on the bot's own messages. */
   async editMessage(channelId: string, messageId: string, message: string | MessageOptions): Promise<Message> {
-    const raw = await this.rest.patch<APIMessage>(`/channels/${segment(channelId)}/messages/${segment(messageId)}`, {
+    const raw = await this.rest.patch<RawMessage>(`/channels/${segment(channelId)}/messages/${segment(messageId)}`, {
       body: messageBody(message, this.#allowedMentions),
       files: typeof message === "string" ? undefined : message.files,
     });
@@ -164,29 +164,29 @@ export class Client extends EventEmitter<ClientEvents> {
     }
   }
 
-  #interaction(raw: APIInteraction): void {
+  #interaction(raw: RawInteraction): void {
     const context = { client: this, allowedMentions: this.#allowedMentions };
-    switch (raw.type as number) {
+    switch (raw.type) {
       case 2: {
-        const interaction = new CommandInteraction(context, raw as CommandInteraction["raw"]);
+        const interaction = new CommandInteraction(context, raw);
         this.#emit("interactionCreate", interaction);
         this.#run(() => this.#commands.run(interaction));
         break;
       }
       case 3: {
-        const interaction = new ComponentInteraction(context, raw as ComponentInteraction["raw"]);
+        const interaction = new ComponentInteraction(context, raw);
         this.#emit("interactionCreate", interaction);
         this.#run(() => route(this.#components, interaction));
         break;
       }
       case 4: {
-        const interaction = new AutocompleteInteraction(context, raw as AutocompleteInteraction["raw"]);
+        const interaction = new AutocompleteInteraction(context, raw);
         this.#emit("interactionCreate", interaction);
         this.#run(() => this.#commands.autocomplete(interaction));
         break;
       }
       case 5: {
-        const interaction = new ModalInteraction(context, raw as ModalInteraction["raw"]);
+        const interaction = new ModalInteraction(context, raw);
         this.#emit("interactionCreate", interaction);
         this.#run(() => route(this.#modals, interaction));
         break;
@@ -203,7 +203,7 @@ export class Client extends EventEmitter<ClientEvents> {
     }
   }
 
-  #dispatch(packet: GatewayDispatchPayload): void {
+  #dispatch(packet: GatewayPacket): void {
     if (packet.t === "READY") this.#user = new User(packet.d.user);
     this.#emit("raw", packet);
     switch (packet.t) {

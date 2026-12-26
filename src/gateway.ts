@@ -1,7 +1,21 @@
-import type { APIGatewayBotInfo, GatewayDispatchPayload, GatewayReceivePayload } from "discord-api-types/v10";
 import { AypaError, DiscordAPIError, GatewayError } from "./errors.js";
 import { Intents, type IntentName } from "./intents.js";
 import type { Rest } from "./rest.js";
+import type { GatewayPacket } from "./types.js";
+
+/** What `GET /gateway/bot` returns. */
+interface GatewayInfo {
+  url: string;
+  session_start_limit: { remaining: number; reset_after: number };
+}
+
+/** Everything Discord sends over the connection. */
+type ReceivedPacket =
+  | GatewayPacket
+  | { op: 1 | 7 | 11; s?: null }
+  /** `d` tells whether the session can be resumed. */
+  | { op: 9; s?: null; d: boolean }
+  | { op: 10; s?: null; d: { heartbeat_interval: number } };
 
 /** Close codes that reconnecting cannot fix. */
 const FATAL: Record<number, string> = {
@@ -31,7 +45,7 @@ export interface DisconnectInfo {
 }
 
 export interface GatewayHandlers {
-  dispatch(packet: GatewayDispatchPayload): void;
+  dispatch(packet: GatewayPacket): void;
   disconnect(info: DisconnectInfo): void;
   error(error: Error): void;
 }
@@ -149,7 +163,7 @@ export class Gateway {
     let url = this.#session?.url;
     if (!url) {
       try {
-        const info = await this.#rest.get<APIGatewayBotInfo>("/gateway/bot");
+        const info = await this.#rest.get<GatewayInfo>("/gateway/bot");
         if (id !== this.#attemptId) return;
         const { remaining, reset_after } = info.session_start_limit;
         if (remaining < 1) {
@@ -181,7 +195,7 @@ export class Gateway {
     this.#acked = true;
     this.#handshake = setTimeout(() => this.#reconnect(null, "Discord did not respond in time"), HANDSHAKE_TIMEOUT);
     ws.onmessage = (event) => {
-      if (ws === this.#ws) this.#receive(JSON.parse(event.data as string) as GatewayReceivePayload);
+      if (ws === this.#ws) this.#receive(JSON.parse(event.data as string) as ReceivedPacket);
     };
     ws.onclose = (event) => {
       if (ws === this.#ws) this.#closed(event.code, event.reason);
@@ -213,11 +227,11 @@ export class Gateway {
     if (this.#ws?.readyState === WebSocket.OPEN) this.#ws.send(JSON.stringify({ op, d }));
   }
 
-  #receive(packet: GatewayReceivePayload): void {
+  #receive(packet: ReceivedPacket): void {
     if (packet.s !== null && packet.s !== undefined) this.#seq = packet.s;
     switch (packet.op) {
       case 0:
-        this.#dispatch(packet as GatewayDispatchPayload);
+        this.#dispatch(packet);
         break;
       case 1:
         this.#send(1, this.#seq);
@@ -271,7 +285,7 @@ export class Gateway {
     else identify();
   }
 
-  #dispatch(packet: GatewayDispatchPayload): void {
+  #dispatch(packet: GatewayPacket): void {
     if (packet.t === "READY" || packet.t === "RESUMED") {
       clearTimeout(this.#handshake);
       this.#failures = 0;

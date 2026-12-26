@@ -114,11 +114,6 @@
   resolved "https://registry.yarnpkg.com/@typescript/typescript-win32-x64/-/typescript-win32-x64-7.1.2.tgz#0d902a22b801755e3a78800816bbeb8276f1b4ec"
   integrity sha512-SNVdGaIOq1Ju3DwgbFp6ZgO3mLjR2Glav8VZkTVcfl3yrVVnU5XXKHLHzSNuuQzh/eB72A/+ekqeJ3vr8ofvgQ==
 
-discord-api-types@^0.38.65:
-  version "0.38.65"
-  resolved "https://registry.yarnpkg.com/discord-api-types/-/discord-api-types-0.38.65.tgz#1d91681547aeaa0a44ae4a06ead3e33a5970149b"
-  integrity sha512-v6R2dR7/PW0+lItDQJcgQA/40pxPXJ/ofLiqjEEYBK8SsrMxQA5Fis26G8H/2iDgpCzYYwJk1QOp45U2VM2ZYQ==
-
 typescript@^7.1.2:
   version "7.1.2"
   resolved "https://registry.yarnpkg.com/typescript/-/typescript-7.1.2.tgz#b78526b9895c0c21b4853a4c2ac5330f970b5867"

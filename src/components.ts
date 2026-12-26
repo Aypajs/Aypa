@@ -1,12 +1,5 @@
-import type {
-  APIActionRowComponent,
-  APIButtonComponent,
-  APIComponentInMessageActionRow,
-  APIMessageComponentEmoji,
-  APIModalInteractionResponseCallbackData,
-  APISelectMenuComponent,
-} from "discord-api-types/v10";
 import { AypaError } from "./errors.js";
+import type { RawActionRow, RawButton, RawComponentEmoji, RawModal, RawSelect } from "./types.js";
 
 const BUTTON_STYLES = { primary: 1, secondary: 2, success: 3, danger: 4 } as const;
 const SELECT_TYPES = { string: 3, user: 5, role: 6, mentionable: 7, channel: 8 } as const;
@@ -72,11 +65,11 @@ export interface ModalOptions {
 }
 
 /** Puts up to five buttons, or one select menu, on a line. */
-export function row(...components: APIComponentInMessageActionRow[]): APIActionRowComponent<APIComponentInMessageActionRow> {
+export function row(...components: (RawButton | RawSelect)[]): RawActionRow {
   return { type: 1, components };
 }
 
-export function button(options: ButtonOptions): APIButtonComponent {
+export function button(options: ButtonOptions): RawButton {
   const { id, url, label, emoji, style = "secondary", disabled } = options;
   if ((id === undefined) === (url === undefined)) throw new AypaError("A button needs either an id or a url");
   return {
@@ -87,10 +80,10 @@ export function button(options: ButtonOptions): APIButtonComponent {
     label,
     emoji: emojiBody(emoji),
     disabled,
-  } as APIButtonComponent;
+  };
 }
 
-export function select(options: SelectOptions): APISelectMenuComponent {
+export function select(options: SelectOptions): RawSelect {
   const { id, type, placeholder, min, max, disabled } = options;
   if ((options.options === undefined) === (type === undefined)) throw new AypaError("A select menu needs either options or a type");
   return {
@@ -103,17 +96,17 @@ export function select(options: SelectOptions): APISelectMenuComponent {
     min_values: min,
     max_values: max,
     disabled,
-  } as APISelectMenuComponent;
+  };
 }
 
-function emojiBody(emoji: string | undefined): APIMessageComponentEmoji | undefined {
+function emojiBody(emoji: string | undefined): RawComponentEmoji | undefined {
   if (!emoji) return undefined;
   const [, animated, name, id] = /^<?(a:)?:?(\w+):(\d+)>?$/.exec(emoji) ?? [];
   return id ? { id, name, animated: animated !== undefined } : { name: emoji };
 }
 
 /** @internal */
-export function modalBody({ id, title, fields }: ModalOptions): APIModalInteractionResponseCallbackData {
+export function modalBody({ id, title, fields }: ModalOptions): RawModal {
   return {
     custom_id: id,
     title,

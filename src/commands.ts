@@ -1,7 +1,7 @@
-import type { APIAttachment, APIInteractionDataResolvedChannel, APIRole } from "discord-api-types/v10";
 import { AypaError } from "./errors.js";
 import { choiceBody, type AutocompleteInteraction, type Choice, type CommandInteraction } from "./interaction.js";
 import type { Message } from "./message.js";
+import type { RawAttachment, RawResolvedChannel, RawRole } from "./types.js";
 import type { User } from "./user.js";
 
 const OPTION_TYPES = {
@@ -65,10 +65,10 @@ interface OptionTypes {
   number: number;
   boolean: boolean;
   user: User;
-  channel: APIInteractionDataResolvedChannel;
-  role: APIRole;
-  mentionable: User | APIRole;
-  attachment: APIAttachment;
+  channel: RawResolvedChannel;
+  role: RawRole;
+  mentionable: User | RawRole;
+  attachment: RawAttachment;
 }
 
 type ValueOf<O extends CommandOption> = O extends { choices: readonly (infer C)[] }

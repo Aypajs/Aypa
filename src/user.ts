@@ -1,4 +1,4 @@
-import type { APIUser } from "discord-api-types/v10";
+import type { RawUser } from "./types.js";
 
 const CDN = "https://cdn.discordapp.com";
 
@@ -6,7 +6,7 @@ const CDN = "https://cdn.discordapp.com";
 export class User {
   constructor(
     /** The data exactly as Discord sent it. */
-    readonly raw: APIUser,
+    readonly raw: RawUser,
   ) {}
 
   get id(): string {

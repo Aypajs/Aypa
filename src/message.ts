@@ -1,14 +1,6 @@
-import type {
-  APIAllowedMentions,
-  APIAttachment,
-  APIEmbed,
-  APIMessage,
-  APIMessageTopLevelComponent,
-  GatewayMessageCreateDispatchData,
-  RESTPostAPIChannelMessageJSONBody,
-} from "discord-api-types/v10";
 import type { Client } from "./client.js";
 import type { FileUpload } from "./rest.js";
+import type { RawAllowedMentions, RawAttachment, RawEmbed, RawMessage, RawMessageBody, RawMessageComponent } from "./types.js";
 import { User } from "./user.js";
 
 const DISCORD_EPOCH = 1420070400000n;
@@ -26,8 +18,8 @@ export interface AllowedMentions {
 
 export interface MessageOptions {
   content?: string;
-  embeds?: APIEmbed[];
-  components?: APIMessageTopLevelComponent[];
+  embeds?: RawEmbed[];
+  components?: RawMessageComponent[];
   /** Files to upload. When editing, these replace the existing attachments. */
   files?: readonly FileUpload[];
   allowedMentions?: AllowedMentions;
@@ -45,7 +37,7 @@ export class Message {
   constructor(
     client: Client,
     /** The data exactly as Discord sent it. */
-    readonly raw: APIMessage & Partial<Pick<GatewayMessageCreateDispatchData, "guild_id" | "member">>,
+    readonly raw: RawMessage,
   ) {
     this.#client = client;
   }
@@ -72,11 +64,11 @@ export class Message {
     return (this.#author ??= new User(this.raw.author));
   }
 
-  get embeds(): APIEmbed[] {
+  get embeds(): RawEmbed[] {
     return this.raw.embeds;
   }
 
-  get attachments(): APIAttachment[] {
+  get attachments(): RawAttachment[] {
     return this.raw.attachments;
   }
 
@@ -112,7 +104,7 @@ export class Message {
 export function messageBody(
   message: string | MessageOptions,
   defaults: AllowedMentions | undefined,
-): RESTPostAPIChannelMessageJSONBody {
+): RawMessageBody {
   const options = typeof message === "string" ? { content: message } : message;
   return {
     content: options.content,
@@ -125,15 +117,20 @@ export function messageBody(
   };
 }
 
-function mentionBody({ everyone = false, roles = true, users = true, repliedUser = true }: AllowedMentions) {
-  const parse: string[] = [];
+function mentionBody({
+  everyone = false,
+  roles = true,
+  users = true,
+  repliedUser = true,
+}: AllowedMentions): RawAllowedMentions {
+  const parse: RawAllowedMentions["parse"] = [];
   if (everyone) parse.push("everyone");
   if (roles === true) parse.push("roles");
   if (users === true) parse.push("users");
   return {
     parse,
-    roles: Array.isArray(roles) ? roles : undefined,
-    users: Array.isArray(users) ? users : undefined,
+    roles: typeof roles === "object" ? [...roles] : undefined,
+    users: typeof users === "object" ? [...users] : undefined,
     replied_user: repliedUser,
-  } as APIAllowedMentions;
+  };
 }
