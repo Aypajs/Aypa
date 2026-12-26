@@ -197,11 +197,9 @@ export class Client extends EventEmitter<ClientEvents> {
     this.#gateway = new Gateway(clean, intents, this.rest, {
       dispatch: (packet) => this.#dispatch(packet),
       disconnect: (info) => {
-        if (!info.reconnecting) {
-          this.#loaded(new AypaError(`Disconnected before the bot was ready: ${info.reason}`));
-          this.waiters.cancelAll();
-        }
+        if (!info.reconnecting) this.#loaded(new AypaError(`Disconnected before the bot was ready: ${info.reason}`));
         this.#emit("disconnect", info);
+        if (!info.reconnecting) this.waiters.cancelAll();
       },
       error: (error) => this.emit("error", error),
     });
