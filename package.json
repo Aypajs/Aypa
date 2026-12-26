@@ -45,7 +45,7 @@
   "bugs": {
     "url": "https://github.com/Aypajs/Aypa/issues"
   },
-  "homepage": "https://github.com/Aypajs/Aypa",
+  "homepage": "https://aypajs.github.io/Aypa/",
   "devDependencies": {
     "@types/node": "22",
     "typescript": "^7.1.2"

@@ -187,6 +187,7 @@ longer than `rest.maxWait`, which is one minute by default.
 
 ## Links
 
+- [Documentation](https://aypajs.github.io/Aypa/)
 - [npm](https://www.npmjs.com/package/aypa)
 - [Changelog](https://github.com/Aypajs/Aypa/releases)
 - [Issues](https://github.com/Aypajs/Aypa/issues)
