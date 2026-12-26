@@ -1,0 +1,110 @@
+# Servers, channels and roles
+
+With the `guilds` intent, the client knows every server the bot is in, along with its channels and
+roles. They are ready as soon as `connect()` has finished:
+
+```ts
+for (const guild of client.guilds.values()) {
+  console.log(`${guild.name} has ${guild.channels.size} channels`);
+}
+
+const channel = client.channels.get("CHANNEL_ID");
+await channel?.send("Hello!");
+```
+
+Messages and interactions lead to them too:
+
+```ts
+client.on("messageCreate", (message) => {
+  console.log(message.guild?.name, message.channel?.name);
+});
+```
+
+Both are `null` in direct messages.
+
+## Channels
+
+```ts
+const guild = client.guilds.get("SERVER_ID")!;
+
+const channel = await guild.createChannel({ name: "support", topic: "Ask here" });
+await channel.edit({ slowmode: 10, reason: "Too busy" });
+await channel.delete();
+```
+
+`type` takes Discord's number: 0 for text (the default), 2 for voice, 4 for a category and 15 for a
+forum.
+
+To make a channel private, hide it from everyone and show it to the people you choose. The server's
+own ID stands for everyone:
+
+```ts
+client.command({
+  name: "ticket",
+  description: "Open a private channel",
+  guildOnly: true,
+  async run(interaction) {
+    const { guild, user } = interaction;
+    if (!guild) return;
+    const channel = await guild.createChannel({
+      name: `ticket-${user.username}`,
+      permissionOverwrites: [
+        { id: guild.id, type: "role", deny: ["ViewChannel"] },
+        { id: user.id, type: "member", allow: ["ViewChannel"] },
+        { id: client.user.id, type: "member", allow: ["ViewChannel"] },
+      ],
+    });
+    await interaction.reply({ content: `Opened ${channel}`, ephemeral: true });
+  },
+});
+```
+
+## Threads
+
+```ts
+await message.startThread({ name: "Discussion" });
+
+const channel = client.channels.get("CHANNEL_ID")!;
+await channel.createThread({ name: "Staff only", private: true });
+
+const forum = client.channels.get("FORUM_ID")!;
+await forum.createThread({ name: "A question", message: "How do I start?" });
+```
+
+## Roles
+
+```ts
+const guild = client.guilds.get("SERVER_ID")!;
+
+const role = await guild.createRole({
+  name: "Helper",
+  color: 0x439cfb,
+  permissions: ["ManageMessages", "ModerateMembers"],
+});
+await role.edit({ hoist: true });
+await role.delete();
+```
+
+To give a role to someone, see [Members and moderation](./moderation#roles).
+
+## What Aypa remembers
+
+Servers, channels, active threads and roles are kept in memory and updated as they change. Members
+and messages are not, because they use the most memory in large bots. Fetch them when you need them:
+
+```ts
+const guild = client.guilds.get("SERVER_ID")!;
+const member = await guild.fetchMember("USER_ID");
+```
+
+You can turn this off with `cache: false`:
+
+```ts
+const client = new Client(process.env.BOT_TOKEN, { intents: ["guilds"], cache: false });
+
+const guild = await client.fetchGuild("SERVER_ID");
+const channel = await client.fetchChannel("CHANNEL_ID");
+```
+
+`client.guilds` and `client.channels` are then empty, and `guild` and `channel` are `null` on
+messages and interactions.

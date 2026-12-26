@@ -9,7 +9,7 @@ client.on("messageCreate", async (message) => {
 
 | Event | You receive | When |
 | --- | --- | --- |
-| `ready` | | The bot is online, or has started a new session |
+| `ready` | | The bot is online and its servers are loaded, or it has started a new session |
 | `messageCreate` | `Message` | A message was sent |
 | `messageUpdate` | `Message` | A message was edited |
 | `messageDelete` | `{ id, channelId, guildId }` | A message was deleted, once per message for bulk deletes |
@@ -17,6 +17,28 @@ client.on("messageCreate", async (message) => {
 | `disconnect` | `{ code, reason, reconnecting }` | The connection was lost |
 | `error` | `Error` | The connection failed for good, or one of your handlers threw |
 | `raw` | Discord's packet | Any gateway event, exactly as Discord sent it |
+
+### Servers and members
+
+| Event | You receive | When | Extra intent |
+| --- | --- | --- | --- |
+| `guildAdd` | `Guild` | The bot was added to a server | |
+| `guildUpdate` | `Guild`, old `Guild` | A server's settings changed | |
+| `guildRemove` | `{ id, guild }` | The bot was removed from a server | |
+| `channelCreate`, `channelDelete` | `Channel` | A channel was created or deleted | |
+| `channelUpdate` | `Channel`, old `Channel` | A channel was changed | |
+| `roleCreate` | `Role` | A role was created | |
+| `roleUpdate` | `Role`, old `Role` | A role was changed | |
+| `roleDelete` | `{ id, guildId, role }` | A role was deleted | |
+| `memberAdd` | `Member` | Someone joined | `guildMembers` |
+| `memberUpdate` | `Member` | Someone's nickname, roles or timeout changed | `guildMembers` |
+| `memberRemove` | `{ guildId, user }` | Someone left or was removed | `guildMembers` |
+| `banAdd`, `banRemove` | `{ guildId, user }` | Someone was banned or unbanned | `guildModeration` |
+| `reactionAdd` | `{ userId, channelId, messageId, guildId, emoji, member }` | Someone reacted | `guildMessageReactions` |
+| `reactionRemove` | The same, without `member` | A reaction was removed | `guildMessageReactions` |
+
+All of these need the `guilds` intent as well. The old version is `undefined` if it was not
+[remembered](./servers#what-aypa-remembers).
 
 ::: warning Always listen to `error`
 As with any Node.js event emitter, an `error` event without a listener stops the process.
@@ -43,8 +65,8 @@ tells you which one is missing.
 
 ```ts
 client.on("raw", (packet) => {
-  if (packet.t === "GUILD_MEMBER_ADD") {
-    console.log(`${packet.d.user.username} joined`);
+  if (packet.t === "TYPING_START") {
+    console.log(`${packet.d.user_id} is typing`);
   }
 });
 ```

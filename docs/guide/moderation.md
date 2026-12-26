@@ -1,0 +1,111 @@
+# Members and moderation
+
+A `Member` is a user in a server, with their nickname, roles and permissions there.
+
+| Where you get one | |
+| --- | --- |
+| `interaction.member` | Who used the command, button or form |
+| A `member` command option | Who they picked |
+| `message.member` | Who wrote the message |
+| The `memberAdd` event | Who joined |
+| `guild.fetchMember(userId)` | Anyone in the server |
+
+## A moderation command
+
+```ts
+import { Permissions } from "aypa";
+
+client.command({
+  name: "timeout",
+  description: "Stop someone from talking for a while",
+  guildOnly: true,
+  defaultMemberPermissions: Permissions.ModerateMembers,
+  options: {
+    member: { type: "member", description: "Who", required: true },
+    minutes: { type: "integer", description: "How long", min: 1, max: 40320 },
+  },
+  async run(interaction, { member, minutes = 10 }) {
+    if (!member) return interaction.reply("They are not in this server.");
+    if (!interaction.member?.outranks(member)) {
+      return interaction.reply({ content: "Your role is not above theirs.", ephemeral: true });
+    }
+    await member.timeout({ minutes, reason: `By ${interaction.user.tag}` });
+    await interaction.reply(`${member.displayName} is timed out for ${minutes} minutes.`);
+  },
+});
+```
+
+`member` can be `undefined` even when the option is required, because Discord also lets people pick
+someone who has left.
+
+::: warning Check who is asking
+Discord only checks that the **bot** may act on someone. Without `outranks()`, a moderator could use
+your bot to act on an admin.
+:::
+
+## Actions
+
+```ts
+const guild = client.guilds.get("SERVER_ID")!;
+const member = await guild.fetchMember("USER_ID");
+
+await member.timeout({ minutes: 60, reason: "Spam" });
+await member.removeTimeout();
+await member.setNickname("New name");
+await member.kick("Broke the rules");
+await member.ban({ deleteMessageDays: 1, reason: "Spam" });
+
+// By ID, also for users who are not in the server
+await guild.ban("USER_ID", { reason: "Raid" });
+await guild.unban("USER_ID");
+```
+
+The reason shows up in the server's audit log.
+
+If Discord refuses, you get a [`DiscordAPIError`](./errors). The bot needs the matching permission,
+and its highest role has to be above the member's.
+
+## Roles
+
+```ts
+const guild = client.guilds.get("SERVER_ID")!;
+const member = await guild.fetchMember("USER_ID");
+
+await member.addRole("ROLE_ID");
+await member.removeRole("ROLE_ID");
+```
+
+## Permissions
+
+`can()` tells you what a member may do:
+
+```ts
+client.on("messageCreate", async (message) => {
+  const { member, channel } = message;
+  if (member?.can("ManageMessages")) console.log("Moderator");
+  if (channel && member?.can("AttachFiles", channel)) console.log("Can upload here");
+});
+```
+
+Without a channel, you get the permissions in the whole server. Pass a channel to include that
+channel's own settings. For `interaction.member`, Discord has already worked out the permissions in
+the current channel, so you don't need to pass it.
+
+Administrators and the owner can do everything, and someone who is timed out can only read.
+
+## Welcoming people
+
+Joins and leaves need the privileged `guildMembers` intent:
+
+```ts
+const client = new Client(process.env.BOT_TOKEN, {
+  intents: ["guilds", "guildMembers"],
+});
+
+client.on("memberAdd", async (member) => {
+  await client.sendMessage("CHANNEL_ID", `Welcome ${member}!`);
+  await member.addRole("ROLE_ID");
+});
+
+client.on("memberRemove", ({ user }) => console.log(`${user.tag} left`));
+```

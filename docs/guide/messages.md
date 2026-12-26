@@ -25,11 +25,36 @@ await client.sendMessage("CHANNEL_ID", {
 await message.reply("Got it");
 await message.edit("Updated"); // only the bot's own messages
 await message.react("👍");
+await message.pin();
+await message.startThread({ name: "Discussion" });
 await message.delete();
 ```
 
 If you only have the IDs, the client has the same actions: `editMessage`, `deleteMessage` and
 `addReaction`.
+
+## Older messages
+
+```ts
+const messages = await client.fetchMessages("CHANNEL_ID", { limit: 50 });
+const fromBots = messages.filter((message) => message.author.bot);
+
+await client.deleteMessages("CHANNEL_ID", fromBots.map((message) => message.id));
+```
+
+You get up to 100 messages at a time, newest first. Use `before` with a message ID to go further back.
+
+::: warning
+Discord refuses to bulk delete messages older than two weeks. Use `message.delete()` for those.
+:::
+
+## Direct messages
+
+```ts
+await client.sendDirectMessage("USER_ID", "Your order is ready");
+```
+
+This fails with a [`DiscordAPIError`](./errors) if the user does not accept messages from the bot.
 
 ## Mentions
 

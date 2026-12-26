@@ -44,9 +44,10 @@ every start. You can also sync from a separate script, since it works without co
 | `integer`, `number` | `number` | `choices`, `autocomplete`, `min`, `max` |
 | `boolean` | `boolean` | |
 | `user` | `User` | |
-| `channel` | Discord's channel object | `channelTypes` |
-| `role` | Discord's role object | |
-| `mentionable` | `User` or role | |
+| `member` | [`Member`](./moderation), or `undefined` if they are not in the server | |
+| `channel` | [`Channel`](./servers#channels) | `channelTypes` |
+| `role` | [`Role`](./servers#roles) | |
+| `mentionable` | `User` or `Role` | |
 | `attachment` | Discord's attachment object | |
 
 ### Choices
@@ -120,7 +121,7 @@ Use `type: "message"` to receive a `Message` instead.
 
 | Setting | Effect |
 | --- | --- |
-| `defaultMemberPermissions` | Permissions a member needs, as a bitfield. Server admins can change this. |
+| `defaultMemberPermissions` | Permissions a member needs, such as `["ManageMessages"]`. Server admins can change this. |
 | `guildOnly` | Hides the command in direct messages |
 | `nsfw` | Limits the command to age-restricted channels |
 
@@ -128,7 +129,7 @@ Use `type: "message"` to receive a `Message` instead.
 client.command({
   name: "cleanup",
   description: "Delete recent messages",
-  defaultMemberPermissions: 1n << 13n, // Manage Messages
+  defaultMemberPermissions: ["ManageMessages"],
   guildOnly: true,
   run: cleanUp,
 });

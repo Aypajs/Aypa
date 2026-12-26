@@ -112,6 +112,31 @@ Discord expects an answer within 3 seconds. If you need longer, call `await inte
 and `await interaction.editReply(...)` when you are done. Add `ephemeral: true` to a reply to show it
 only to the user.
 
+## Members and moderation
+
+```ts
+client.command({
+  name: "kick",
+  description: "Remove someone from the server",
+  guildOnly: true,
+  defaultMemberPermissions: ["KickMembers"],
+  options: {
+    member: { type: "member", description: "Who", required: true },
+  },
+  async run(interaction, { member }) {
+    if (!member || !interaction.member?.outranks(member)) {
+      return interaction.reply({ content: "You can't kick them.", ephemeral: true });
+    }
+    await member.kick(`By ${interaction.user.tag}`);
+    await interaction.reply(`${member.displayName} was kicked.`);
+  },
+});
+```
+
+Members also have `timeout()`, `ban()`, `addRole()`, `setNickname()` and `can()`. Servers, channels
+and roles can be created, edited and deleted. See the
+[moderation guide](https://aypajs.github.io/Aypa/guide/moderation).
+
 ## Buttons, menus and forms
 
 ```ts
@@ -151,6 +176,9 @@ Handlers are matched by ID, so buttons on old messages keep working after a rest
 | `error`         | `Error`                                | The connection failed for good, or one of your handlers threw  |
 | `raw`           | Discord's packet                       | Any gateway event, exactly as Discord sent it                  |
 
+There are also events for servers, members, bans, channels, roles and reactions. See the
+[full list](https://aypajs.github.io/Aypa/guide/events).
+
 Always listen to `error`. As with any Node.js event emitter, an `error` event without a listener
 stops the process.
 
@@ -166,7 +194,7 @@ await client.rest.patch("/channels/CHANNEL_ID", {
 });
 ```
 
-Every `Message` and `User` also has a `raw` property with the original data from Discord.
+Every `Message`, `User`, `Member`, `Guild`, `Channel` and `Role` also has a `raw` property with the original data from Discord.
 
 ## Errors
 

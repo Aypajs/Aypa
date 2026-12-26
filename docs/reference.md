@@ -10,6 +10,7 @@ Your editor shows a description for everything below as you type.
 | --- | --- |
 | `intents` | Which events to receive. Required. |
 | `allowedMentions` | Default mention rules for every message |
+| `cache` | Whether to [remember](./guide/servers#what-aypa-remembers) servers, channels and roles. Default: `true`. |
 | `rest` | `baseURL`, `timeout` (15 s), `retries` (3) and `maxWait` (60 s), in milliseconds |
 
 | Member | Purpose |
@@ -17,6 +18,7 @@ Your editor shows a description for everything below as you type.
 | `connect()` | Connects, and resolves when the bot is ready |
 | `close()` | Disconnects |
 | `user` | The bot's own user, once connected |
+| `guilds`, `channels` | The bot's [servers and channels](./guide/servers), by ID |
 | `command(command)` | Registers a [command](./guide/commands) |
 | `component(id, handler)` | Handles [buttons and menus](./guide/components) |
 | `modal(id, handler)` | Handles [forms](./guide/forms) |
@@ -25,12 +27,43 @@ Your editor shows a description for everything below as you type.
 | `editMessage(channelId, messageId, message)` | Edits one of the bot's messages |
 | `deleteMessage(channelId, messageId, reason)` | Deletes a message |
 | `addReaction(channelId, messageId, emoji)` | Adds a reaction |
+| `fetchMessage(channelId, messageId)` | Gets one message |
+| `fetchMessages(channelId, { limit, before, after, around })` | Gets up to 100 messages |
+| `deleteMessages(channelId, messageIds, reason)` | Deletes many messages at once |
+| `sendDirectMessage(userId, message)` | Sends a direct message |
+| `fetchUser(id)`, `fetchChannel(id)`, `fetchGuild(id)` | Asks Discord for a user, channel or server |
 | `rest` | Calls [any endpoint](./guide/rest) |
 
 ## Message
 
-`id`, `channelId`, `guildId`, `content`, `author`, `embeds`, `attachments`, `createdAt`, `editedAt`,
-`raw`, `reply()`, `edit()`, `delete()`, `react()`
+`id`, `channelId`, `channel`, `guildId`, `guild`, `content`, `author`, `member`, `embeds`,
+`attachments`, `createdAt`, `editedAt`, `raw`, `reply()`, `edit()`, `delete()`, `react()`,
+`removeReaction()`, `pin()`, `unpin()`, `startThread()`
+
+## Guild
+
+`id`, `name`, `description`, `ownerId`, `iconURL`, `memberCount`, `roles`, `channels`, `raw`,
+`edit()`, `leave()`, `fetchMember()`, `fetchChannels()`, `fetchBans()`, `ban()`, `unban()`,
+`createChannel()`, `createRole()`
+
+## Channel
+
+`id`, `name`, `type`, `topic`, `position`, `nsfw`, `isThread`, `parentId`, `guildId`, `guild`, `raw`,
+`send()`, `fetchMessage()`, `fetchMessages()`, `deleteMessages()`, `createThread()`, `edit()`,
+`delete()`
+
+## Member
+
+`id`, `user`, `nickname`, `displayName`, `avatarURL`, `roleIds`, `permissions`, `joinedAt`,
+`timedOutUntil`, `guildId`, `guild`, `raw`, `can()`, `outranks()`, `timeout()`, `removeTimeout()`,
+`kick()`, `ban()`, `addRole()`, `removeRole()`, `setNickname()`, `send()`
+
+## Role
+
+`id`, `name`, `color`, `position`, `permissions`, `hoist`, `mentionable`, `managed`, `guildId`, `raw`,
+`edit()`, `delete()`
+
+Put a member, channel or role in a string to mention it.
 
 ## User
 
@@ -39,11 +72,11 @@ them.
 
 ## Interactions
 
-All have `id`, `user`, `member`, `guildId`, `channelId`, `locale`, `responded` and `raw`.
+All have `id`, `user`, `member`, `guildId`, `guild`, `channelId`, `channel`, `locale`, `responded` and `raw`.
 
 | Class | Adds |
 | --- | --- |
-| `CommandInteraction` | `commandName`, `options`, `target`, `showModal()` |
+| `CommandInteraction` | `commandName`, `options`, `target`, `getMember()`, `showModal()` |
 | `ComponentInteraction` | `customId`, `values`, `message`, `update()`, `deferUpdate()`, `showModal()` |
 | `ModalInteraction` | `customId`, `fields` |
 | `AutocompleteInteraction` | `commandName`, `focused`, `suggest()` |

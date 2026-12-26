@@ -35,6 +35,13 @@ export default defineConfig({
         ],
       },
       {
+        text: "Servers",
+        items: [
+          { text: "Members and moderation", link: "/guide/moderation" },
+          { text: "Channels and roles", link: "/guide/servers" },
+        ],
+      },
+      {
         text: "Going further",
         items: [
           { text: "Errors and rate limits", link: "/guide/errors" },
