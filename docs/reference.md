@@ -57,3 +57,18 @@ The first three also have `reply()`, `defer()`, `editReply()`, `followUp()` and 
 | `row(...components)` | A line of up to five buttons, or one menu |
 | `button(options)` | A button |
 | `select(options)` | A select menu |
+
+## Raw types
+
+Every `raw` property and the `raw` event are typed. You can import the types too:
+
+```ts
+import type { RawEmbed } from "aypa";
+
+const embed: RawEmbed = { title: "Report", color: 0x439cfb };
+```
+
+They are named after what they describe: `RawUser`, `RawMember`, `RawRole`, `RawGuild`, `RawChannel`,
+`RawMessage`, `RawInteraction` and so on. They cover the fields bots commonly need, so Discord may
+send more than is listed. Less common events, such as `AUTO_MODERATION_RULE_CREATE`, are typed as
+plain objects.
