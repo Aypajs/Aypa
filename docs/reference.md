@@ -22,6 +22,8 @@ Your editor shows a description for everything below as you type.
 | `command(command)` | Registers a [command](./guide/commands) |
 | `component(id, handler)` | Handles [buttons and menus](./guide/components) |
 | `modal(id, handler)` | Handles [forms](./guide/forms) |
+| `setStatus({ status, type, text, url })` | Sets the [bot's status](./guide/status) |
+| `waitFor(event, { seconds, filter })` | [Waits](./guide/waiting#any-event) for an event |
 | `syncCommands({ guildId })` | Publishes the registered commands |
 | `sendMessage(channelId, message)` | Sends a [message](./guide/messages) |
 | `editMessage(channelId, messageId, message)` | Edits one of the bot's messages |
@@ -38,7 +40,7 @@ Your editor shows a description for everything below as you type.
 
 `id`, `channelId`, `channel`, `guildId`, `guild`, `content`, `author`, `member`, `embeds`,
 `attachments`, `createdAt`, `editedAt`, `raw`, `reply()`, `edit()`, `delete()`, `react()`,
-`removeReaction()`, `pin()`, `unpin()`, `startThread()`
+`removeReaction()`, `pin()`, `unpin()`, `startThread()`, `waitForClick()`
 
 ## Guild
 
@@ -50,7 +52,7 @@ Your editor shows a description for everything below as you type.
 
 `id`, `name`, `type`, `topic`, `position`, `nsfw`, `isThread`, `parentId`, `guildId`, `guild`, `raw`,
 `send()`, `fetchMessage()`, `fetchMessages()`, `deleteMessages()`, `createThread()`, `edit()`,
-`delete()`
+`delete()`, `waitForMessage()`
 
 ## Member
 
@@ -76,12 +78,13 @@ All have `id`, `user`, `member`, `guildId`, `guild`, `channelId`, `channel`, `lo
 
 | Class | Adds |
 | --- | --- |
-| `CommandInteraction` | `commandName`, `options`, `target`, `getMember()`, `showModal()` |
-| `ComponentInteraction` | `customId`, `values`, `message`, `update()`, `deferUpdate()`, `showModal()` |
-| `ModalInteraction` | `customId`, `fields` |
+| `CommandInteraction` | `commandName`, `options`, `target`, `getMember()`, `showModal()`, `askForm()` |
+| `ComponentInteraction` | `customId`, `values`, `message`, `update()`, `deferUpdate()`, `showModal()`, `askForm()` |
+| `ModalInteraction` | `customId`, `fields`, `values`, `files` |
 | `AutocompleteInteraction` | `commandName`, `focused`, `suggest()` |
 
-The first three also have `reply()`, `defer()`, `editReply()`, `followUp()` and `deleteReply()`.
+The first three also have `reply()`, `defer()`, `editReply()`, `followUp()`, `deleteReply()` and
+`waitForClick()`.
 
 ## Builders
 

@@ -41,6 +41,8 @@ always wins over a `*`.
 | `reply()` | Sends a new message |
 | `showModal()` | Opens a [form](./forms) |
 
+To ask something and carry on in the same function, [wait for the click](./waiting) instead.
+
 ::: warning Do not trust IDs with sensitive data
 Check that the user is allowed to do what the button does, for example by comparing
 `interaction.user.id`. Everyone who can see a message can press its buttons.

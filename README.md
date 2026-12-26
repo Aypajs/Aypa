@@ -163,6 +163,41 @@ client.modal("ticket:form", async (interaction) => {
 Handlers are matched by ID, so buttons on old messages keep working after a restart. End an ID with
 `*` to match everything that starts with it: `client.component("vote:*", (interaction, choice) => ...)`.
 
+Forms can also contain menus and file uploads.
+
+## Waiting for answers
+
+Ask something and carry on in the same function:
+
+```ts
+client.command({
+  name: "reset",
+  description: "Reset your score",
+  async run(interaction) {
+    await interaction.reply({
+      content: "Are you sure?",
+      components: [row(button({ id: "yes", label: "Reset", style: "danger" }))],
+    });
+
+    const click = await interaction.waitForClick({ seconds: 30 });
+    if (click) await click.update({ content: "Done.", components: [] });
+    else await interaction.editReply({ content: "Nothing changed.", components: [] });
+  },
+});
+```
+
+You can also wait for a message with `channel.waitForMessage()`, a form with `interaction.askForm()`
+and any event with `client.waitFor()`. See the
+[guide](https://aypajs.github.io/Aypa/guide/waiting).
+
+## Bot status
+
+```ts
+client.setStatus({ type: "watching", text: "12 servers" });
+```
+
+Aypa restores it when the bot reconnects.
+
 ## Events
 
 | Event           | Arguments                              | When                                                           |

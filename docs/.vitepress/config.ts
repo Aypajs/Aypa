@@ -23,6 +23,7 @@ export default defineConfig({
           { text: "Getting started", link: "/guide/getting-started" },
           { text: "Messages", link: "/guide/messages" },
           { text: "Events and intents", link: "/guide/events" },
+          { text: "Bot status", link: "/guide/status" },
         ],
       },
       {
@@ -32,6 +33,7 @@ export default defineConfig({
           { text: "Replying", link: "/guide/replying" },
           { text: "Buttons and menus", link: "/guide/components" },
           { text: "Forms", link: "/guide/forms" },
+          { text: "Waiting for answers", link: "/guide/waiting" },
         ],
       },
       {
