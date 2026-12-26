@@ -1,0 +1,86 @@
+# Getting started
+
+This page takes you from an empty folder to a bot that answers a slash command.
+
+You need [Node.js](https://nodejs.org) 22.12 or newer.
+
+## 1. Create the bot on Discord
+
+1. Open the [Discord developer portal](https://discord.com/developers/applications) and create an application.
+2. On the **Bot** page, press **Reset Token** and copy the token.
+3. On the **Installation** page, add the `bot` and `applications.commands` scopes, then open the install link to add the bot to your server.
+
+::: danger Keep your token secret
+Anyone with the token controls your bot. Never put it in your code or commit it.
+:::
+
+## 2. Install Aypa
+
+::: code-group
+
+```sh [yarn]
+yarn add aypa
+```
+
+```sh [npm]
+npm install aypa
+```
+
+```sh [pnpm]
+pnpm add aypa
+```
+
+```sh [bun]
+bun add aypa
+```
+
+:::
+
+## 3. Write the bot
+
+Put your token in a file named `.env`, and add that file to `.gitignore`:
+
+```sh
+BOT_TOKEN=your-token-here
+```
+
+Then create `bot.mjs`:
+
+```js
+import { Client } from "aypa";
+
+const client = new Client(process.env.BOT_TOKEN, {
+  intents: ["guilds"],
+});
+
+client.command({
+  name: "ping",
+  description: "Check that the bot is alive",
+  async run(interaction) {
+    await interaction.reply("Pong!");
+  },
+});
+
+client.on("error", console.error);
+
+await client.connect();
+await client.syncCommands({ guildId: "SERVER_ID" });
+console.log(`${client.user.tag} is online`);
+```
+
+Replace `SERVER_ID` with your server's ID. To copy it, turn on **Developer Mode** in Discord's
+advanced settings, then right-click the server.
+
+## 4. Run it
+
+```sh
+node --env-file=.env bot.mjs
+```
+
+Type `/ping` in your server and the bot answers.
+
+## Next steps
+
+- Add options and subcommands to your [slash commands](./commands).
+- Add [buttons and menus](./components) to a message.
+- React to [events](./events) such as new messages.

@@ -1,0 +1,53 @@
+import { defineConfig } from "vitepress";
+
+export default defineConfig({
+  title: "Aypa",
+  description: "A fast, lightweight and fully typed Discord API library for Node.js",
+  lang: "en-US",
+  base: "/Aypa/",
+  cleanUrls: true,
+  head: [["link", { rel: "icon", type: "image/svg+xml", href: "/Aypa/mark.svg" }]],
+  themeConfig: {
+    logo: "/mark.svg",
+    search: { provider: "local" },
+    outline: { level: [2, 3] },
+    nav: [
+      { text: "Guide", link: "/guide/getting-started", activeMatch: "/guide/" },
+      { text: "Reference", link: "/reference" },
+      { text: "Changelog", link: "https://github.com/Aypajs/Aypa/releases" },
+    ],
+    sidebar: [
+      {
+        text: "Start here",
+        items: [
+          { text: "Getting started", link: "/guide/getting-started" },
+          { text: "Messages", link: "/guide/messages" },
+          { text: "Events and intents", link: "/guide/events" },
+        ],
+      },
+      {
+        text: "Interactions",
+        items: [
+          { text: "Slash commands", link: "/guide/commands" },
+          { text: "Replying", link: "/guide/replying" },
+          { text: "Buttons and menus", link: "/guide/components" },
+          { text: "Forms", link: "/guide/forms" },
+        ],
+      },
+      {
+        text: "Going further",
+        items: [
+          { text: "Errors and rate limits", link: "/guide/errors" },
+          { text: "Any Discord endpoint", link: "/guide/rest" },
+          { text: "Reference", link: "/reference" },
+        ],
+      },
+    ],
+    socialLinks: [
+      { icon: "github", link: "https://github.com/Aypajs/Aypa" },
+      { icon: "npm", link: "https://www.npmjs.com/package/aypa" },
+    ],
+    editLink: { pattern: "https://github.com/Aypajs/Aypa/edit/main/docs/:path", text: "Edit this page" },
+    footer: { message: "Released under the MIT License. Not affiliated with Discord." },
+  },
+});

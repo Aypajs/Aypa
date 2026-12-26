@@ -1,0 +1,124 @@
+/* Brand colors come from the logo: #439CFB to #F187FB. */
+:root {
+  --vp-c-brand-1: #1a67c2;
+  --vp-c-brand-2: #1f74d8;
+  --vp-c-brand-3: #1f74d8;
+  --vp-c-brand-soft: rgba(67, 156, 251, 0.14);
+}
+.dark {
+  --vp-c-brand-1: #7dbcff;
+  --vp-c-brand-2: #5aa9fc;
+  --vp-c-brand-3: #1f74d8;
+}
+
+.home {
+  max-width: 1152px;
+  margin: 0 auto;
+  padding: 72px 24px 96px;
+}
+.home .intro {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  gap: 56px;
+  align-items: center;
+}
+.home .logo {
+  width: 220px;
+  height: auto;
+  margin-bottom: 32px;
+}
+.home h1 {
+  font-size: 44px;
+  line-height: 1.12;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.home .lead {
+  margin: 20px 0 28px;
+  font-size: 18px;
+  line-height: 1.6;
+  color: var(--vp-c-text-2);
+}
+.home .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.home .actions a {
+  padding: 10px 20px;
+  border-radius: 8px;
+  font-weight: 600;
+  border: 1px solid var(--vp-c-divider);
+  color: var(--vp-c-text-1);
+  transition: border-color 0.2s, background-color 0.2s;
+}
+.home .actions a:hover {
+  border-color: var(--vp-c-brand-1);
+}
+.home .actions a.primary {
+  background: var(--vp-c-brand-3);
+  border-color: var(--vp-c-brand-3);
+  color: #fff;
+}
+.home .actions a.primary:hover {
+  background: #1a67c2;
+}
+.home .sample div[class*="language-"] {
+  margin: 0;
+  border-radius: 12px;
+  background: var(--vp-code-block-bg);
+  position: relative;
+  overflow: hidden;
+}
+.home .sample pre {
+  margin: 0;
+  padding: 20px 24px;
+  overflow-x: auto;
+}
+.home .sample code {
+  font-family: var(--vp-font-family-mono);
+  font-size: 13.5px;
+  line-height: 1.7;
+}
+.home .sample .lang,
+.home .sample .copy {
+  display: none;
+}
+.home dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 32px 56px;
+  margin-top: 80px;
+  padding-top: 48px;
+  border-top: 1px solid var(--vp-c-divider);
+}
+.home dt {
+  font-size: 17px;
+  font-weight: 600;
+}
+.home dd {
+  margin: 6px 0 0;
+  line-height: 1.6;
+  color: var(--vp-c-text-2);
+}
+@media (max-width: 860px) {
+  .home {
+    padding-top: 40px;
+  }
+  .home .intro {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 40px;
+  }
+  .home h1 {
+    font-size: 34px;
+  }
+  .home .logo {
+    width: 170px;
+  }
+}
+@media (max-width: 560px) {
+  .home dl {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
