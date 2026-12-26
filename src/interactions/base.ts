@@ -6,6 +6,8 @@ import { Member } from "../structures/member.js";
 import { type AllowedMentions, filesOf, Message, messageBody, type MessageOptions } from "../structures/message.js";
 import { User } from "../structures/user.js";
 import type { RawInteraction, RawMessage } from "../types/index.js";
+import type { WaitOptions } from "../waiters.js";
+import type { ComponentInteraction } from "./component.js";
 
 const EPHEMERAL = 1 << 6;
 
@@ -17,6 +19,16 @@ export interface ReplyOptions extends Omit<MessageOptions, "replyTo"> {
 
 /** What `editReply()` and `update()` accept. */
 export type EditOptions = Omit<ReplyOptions, "ephemeral">;
+
+export interface ClickOptions extends WaitOptions<[click: ComponentInteraction]> {
+  /** Accept clicks from everyone, not only from the user who triggered the interaction. Default: false. */
+  anyone?: boolean;
+}
+
+/** What Discord returns for a first response, if asked to. */
+interface CallbackResult {
+  interaction?: { response_message_id?: string };
+}
 
 /** @internal */
 export interface InteractionContext {
@@ -30,6 +42,8 @@ export abstract class BaseInteraction<Raw extends RawInteraction = RawInteractio
   readonly raw: Raw;
   /** @internal */
   protected declare readonly context: InteractionContext;
+  /** The ID of the reply, once it is known. @internal */
+  protected replyId: string | undefined;
   #user: User | undefined;
   #member: Member | undefined;
   #response: "deferred" | "sent" | undefined;
@@ -87,7 +101,7 @@ export abstract class BaseInteraction<Raw extends RawInteraction = RawInteractio
   }
 
   /** @internal */
-  protected async respond(type: number, data?: unknown, files?: MessageOptions["files"], deferred = false): Promise<void> {
+  protected async respond(type: number, data?: object, files?: MessageOptions["files"], deferred = false): Promise<void> {
     if (this.#response === "deferred") {
       throw new AypaError("This interaction was already deferred. Use editReply() instead");
     }
@@ -97,10 +111,14 @@ export abstract class BaseInteraction<Raw extends RawInteraction = RawInteractio
     // Claimed before the request, so two calls at the same time cannot both be sent.
     this.#response = deferred ? "deferred" : "sent";
     try {
-      await this.context.client.rest.post(`/interactions/${this.raw.id}/${this.raw.token}/callback`, {
+      const path = `/interactions/${this.raw.id}/${this.raw.token}/callback`;
+      const result = await this.context.client.rest.post<CallbackResult | undefined>(path, {
         body: { type, data },
         files,
+        // The ID is only needed to wait for clicks.
+        query: type === 4 && data && "components" in data && data.components ? { with_response: true } : undefined,
       });
+      this.replyId = result?.interaction?.response_message_id;
     } catch (error) {
       this.#response = undefined;
       throw error;
@@ -108,8 +126,13 @@ export abstract class BaseInteraction<Raw extends RawInteraction = RawInteractio
   }
 
   /** @internal */
-  protected requireResponse(): void {
+  protected requireReply(): void {
     if (!this.#response) throw new AypaError("This interaction has no reply yet. Use reply() or defer() first");
+  }
+
+  /** @internal */
+  protected requireResponse(): void {
+    this.requireReply();
     this.#response = "sent";
   }
 }
@@ -133,7 +156,21 @@ export abstract class ReplyableInteraction<Raw extends RawInteraction = RawInter
       body: this.body(message),
       files: filesOf(message),
     });
+    this.replyId = raw.id;
     return this.wrap(raw);
+  }
+
+  /**
+   * Waits for the user to use a button or menu on the reply. Resolves with undefined if they do not
+   * within `seconds`, 60 by default. The click does not reach handlers from `client.component()`.
+   */
+  async waitForClick({ seconds, anyone = false, filter }: ClickOptions = {}): Promise<ComponentInteraction | undefined> {
+    this.requireReply();
+    this.replyId ??= (await this.context.client.rest.get<RawMessage>(`${this.webhook}/messages/@original`)).id;
+    return this.context.client.waiters.wait<[ComponentInteraction]>(`click:${this.replyId}`, {
+      seconds,
+      filter: (click) => (anyone || click.user.id === this.user.id) && (!filter || filter(click)),
+    });
   }
 
   /** Deletes the reply. */

@@ -1,4 +1,5 @@
 import type { Client } from "../client.js";
+import type { ComponentInteraction } from "../interactions/component.js";
 import type { FileUpload } from "../rest/rest.js";
 import { segment } from "../rest/route.js";
 import type {
@@ -14,6 +15,7 @@ import { Channel, threadBody, type ThreadOptions } from "./channel.js";
 import type { Guild } from "./guild.js";
 import { Member } from "./member.js";
 import { User } from "./user.js";
+import type { WaitOptions } from "../waiters.js";
 
 const DISCORD_EPOCH = 1420070400000n;
 
@@ -50,6 +52,11 @@ export interface FetchMessagesOptions {
   after?: string;
   /** Messages sent around this message ID. */
   around?: string;
+}
+
+export interface MessageClickOptions extends WaitOptions<[click: ComponentInteraction]> {
+  /** Only accept clicks from this user. */
+  userId?: string;
 }
 
 /** A Discord message. */
@@ -167,6 +174,17 @@ export class Message {
       reason: options.reason,
     });
     return new Channel(this.#client, raw);
+  }
+
+  /**
+   * Waits for someone to use a button or menu on this message. Resolves with undefined if nobody does
+   * within `seconds`, 60 by default. The click does not reach handlers from `client.component()`.
+   */
+  waitForClick({ seconds, userId, filter }: MessageClickOptions = {}): Promise<ComponentInteraction | undefined> {
+    return this.#client.waiters.wait<[ComponentInteraction]>(`click:${this.id}`, {
+      seconds,
+      filter: (click) => (userId === undefined || click.user.id === userId) && (!filter || filter(click)),
+    });
   }
 
   get #path(): string {

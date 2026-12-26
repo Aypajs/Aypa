@@ -2,6 +2,7 @@ import { AypaError, DiscordAPIError, GatewayError } from "../errors.js";
 import type { Rest } from "../rest/rest.js";
 import type { GatewayPacket } from "../types/index.js";
 import { type IntentName, Intents } from "./intents.js";
+import type { Presence } from "./status.js";
 
 /** What `GET /gateway/bot` returns. */
 interface GatewayInfo {
@@ -33,6 +34,9 @@ const HANDSHAKE_TIMEOUT = 30_000;
 
 /** Discord allows one identify per 5 seconds. */
 const IDENTIFY_INTERVAL = 5_000;
+
+/** Discord ignores status changes beyond 5 per 20 seconds. */
+const PRESENCE_INTERVAL = 4_000;
 
 /** Failed attempts before `connect()` gives up, or before a session is abandoned for a new one. */
 const MAX_ATTEMPTS = 5;
@@ -66,6 +70,13 @@ export class Gateway {
   #acked = true;
   #failures = 0;
   #lastIdentify = -Infinity;
+  /** Whether Discord accepts commands: after READY or RESUMED, until the connection drops. */
+  #online = false;
+  #presence: Presence | undefined;
+  /** The presence this connection has already sent. */
+  #sentPresence: Presence | undefined;
+  #lastPresence = -Infinity;
+  #presenceTimer: NodeJS.Timeout | undefined;
   #heartbeat: NodeJS.Timeout | undefined;
   #handshake: NodeJS.Timeout | undefined;
   #identify: NodeJS.Timeout | undefined;
@@ -95,6 +106,28 @@ export class Gateway {
     this.#settle(new AypaError("The client was closed before it was ready"));
   }
 
+  /** Kept for every later connection too, so it can be set at any time. */
+  setPresence(presence: Presence): void {
+    this.#presence = presence;
+    this.#syncPresence();
+  }
+
+  /** Sends the latest presence if Discord does not have it yet, as soon as the rate limit allows. */
+  #syncPresence(): void {
+    if (!this.#online || this.#presenceTimer || this.#presence === this.#sentPresence) return;
+    const wait = this.#lastPresence + PRESENCE_INTERVAL - performance.now();
+    if (wait > 0) {
+      this.#presenceTimer = setTimeout(() => {
+        this.#presenceTimer = undefined;
+        this.#syncPresence();
+      }, wait);
+      return;
+    }
+    this.#lastPresence = performance.now();
+    this.#sentPresence = this.#presence;
+    this.#send(3, this.#presence);
+  }
+
   #settle(error?: Error): void {
     const pending = this.#pending;
     this.#pending = undefined;
@@ -109,6 +142,10 @@ export class Gateway {
     clearTimeout(this.#handshake);
     clearTimeout(this.#identify);
     clearTimeout(this.#reopen);
+    clearTimeout(this.#presenceTimer);
+    this.#presenceTimer = undefined;
+    this.#sentPresence = undefined;
+    this.#online = false;
     const ws = this.#ws;
     this.#ws = undefined;
     // Any code except 1000 and 1001 keeps the session resumable.
@@ -275,10 +312,12 @@ export class Gateway {
     }
     const identify = () => {
       this.#lastIdentify = performance.now();
+      this.#sentPresence = this.#presence;
       this.#send(2, {
         token: this.#token,
         intents: this.#intents,
         properties: { os: process.platform, browser: "aypa", device: "aypa" },
+        presence: this.#presence,
       });
     };
     const wait = this.#lastIdentify + IDENTIFY_INTERVAL - performance.now();
@@ -290,6 +329,8 @@ export class Gateway {
     if (packet.t === "READY" || packet.t === "RESUMED") {
       clearTimeout(this.#handshake);
       this.#failures = 0;
+      this.#online = true;
+      this.#syncPresence();
       if (packet.t === "READY") {
         this.#session = { id: packet.d.session_id, url: packet.d.resume_gateway_url };
       }

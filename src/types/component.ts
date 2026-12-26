@@ -40,6 +40,18 @@ export interface RawSelect {
   min_values?: number;
   max_values?: number;
   disabled?: boolean;
+  /** Only in forms. Default: true. */
+  required?: boolean;
+}
+
+/** Only in forms. */
+export interface RawFileUpload {
+  type: 19;
+  id?: number;
+  custom_id: string;
+  min_values?: number;
+  max_values?: number;
+  required?: boolean;
 }
 
 export interface RawTextInput {
@@ -128,5 +140,5 @@ export type RawMessageComponent =
 export interface RawModal {
   custom_id: string;
   title: string;
-  components: { type: 18; label: string; description?: string; component: RawTextInput }[];
+  components: { type: 18; label: string; description?: string; component: RawTextInput | RawSelect | RawFileUpload }[];
 }

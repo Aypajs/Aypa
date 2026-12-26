@@ -1,4 +1,3 @@
-import { modalBody, type ModalOptions } from "../components/modal.js";
 import { Channel } from "../structures/channel.js";
 import { Member } from "../structures/member.js";
 import { Message } from "../structures/message.js";
@@ -13,7 +12,7 @@ import type {
   RawResolvedChannel,
   RawRole,
 } from "../types/index.js";
-import { ReplyableInteraction } from "./base.js";
+import { FormInteraction } from "./form.js";
 
 /** A value a user filled in for a command option. */
 export type OptionValue =
@@ -27,7 +26,7 @@ export type OptionValue =
   | undefined;
 
 /** Someone used a slash command, or a user or message command. */
-export class CommandInteraction extends ReplyableInteraction<RawCommandInteraction> {
+export class CommandInteraction extends FormInteraction<RawCommandInteraction> {
   #options: Record<string, OptionValue> | undefined;
 
   /** The command's name, including subcommands: `"roll"` or `"tag add"`. */
@@ -61,11 +60,6 @@ export class CommandInteraction extends ReplyableInteraction<RawCommandInteracti
     const user = users?.[userId];
     const guildId = this.raw.guild_id;
     return member && user && guildId ? new Member(this.context.client, guildId, { ...member, user }) : undefined;
-  }
-
-  /** Opens a form. This has to be the first response. Handle the result with `client.modal()`. */
-  async showModal(modal: ModalOptions): Promise<void> {
-    await this.respond(9, modalBody(modal));
   }
 
   #value(option: RawCommandOption): OptionValue {

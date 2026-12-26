@@ -1,5 +1,6 @@
 import type { Client } from "../client.js";
 import type { RawChannel, RawMessage } from "../types/index.js";
+import type { WaitOptions } from "../waiters.js";
 import type { Guild } from "./guild.js";
 import { type FetchMessagesOptions, filesOf, type Message, messageBody, type MessageOptions } from "./message.js";
 import { type PermissionInput, resolvePermissions } from "./permissions.js";
@@ -57,6 +58,11 @@ export interface CreateThreadOptions extends ThreadOptions {
   message?: string | MessageOptions;
   /** Tag IDs, for forum channels. */
   tags?: readonly string[];
+}
+
+export interface MessageWaitOptions extends WaitOptions<[message: Message]> {
+  /** Only accept messages from this user. */
+  userId?: string;
 }
 
 /** A channel, category or thread. */
@@ -132,6 +138,21 @@ export class Channel {
   /** Discord refuses this for messages older than two weeks. */
   deleteMessages(messageIds: readonly string[], reason?: string): Promise<void> {
     return this.#client.deleteMessages(this.id, messageIds, reason);
+  }
+
+  /**
+   * Waits for someone to write in this channel. Messages from bots are ignored. Resolves with
+   * undefined if nobody does within `seconds`, 60 by default.
+   */
+  waitForMessage({ seconds, userId, filter }: MessageWaitOptions = {}): Promise<Message | undefined> {
+    return this.#client.waitFor("messageCreate", {
+      seconds,
+      filter: (message) =>
+        message.channelId === this.id &&
+        !message.author.bot &&
+        (userId === undefined || message.author.id === userId) &&
+        (!filter || filter(message)),
+    });
   }
 
   /** Starts a thread without a message, or a post in a forum channel. */

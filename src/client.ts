@@ -5,6 +5,7 @@ import { Commands, type MessageCommand, type SlashCommand, type UserCommand } fr
 import { AypaError } from "./errors.js";
 import { type DisconnectInfo, Gateway } from "./gateway/gateway.js";
 import { type IntentName, Intents, resolveIntents } from "./gateway/intents.js";
+import { presenceBody, type StatusOptions } from "./gateway/status.js";
 import { AutocompleteInteraction } from "./interactions/autocomplete.js";
 import { CommandInteraction } from "./interactions/command.js";
 import { ComponentInteraction } from "./interactions/component.js";
@@ -34,6 +35,21 @@ import type {
   RawMessage,
   RawUser,
 } from "./types/index.js";
+import { Waiters, type WaitOptions } from "./waiters.js";
+
+/** Events that never arrive without one of these intents. */
+const NEEDED_INTENTS: { [K in keyof ClientEvents]?: readonly IntentName[] } = {
+  messageCreate: ["guildMessages", "directMessages"],
+  messageUpdate: ["guildMessages", "directMessages"],
+  messageDelete: ["guildMessages", "directMessages"],
+  memberAdd: ["guildMembers"],
+  memberUpdate: ["guildMembers"],
+  memberRemove: ["guildMembers"],
+  banAdd: ["guildModeration"],
+  banRemove: ["guildModeration"],
+  reactionAdd: ["guildMessageReactions", "directMessageReactions"],
+  reactionRemove: ["guildMessageReactions", "directMessageReactions"],
+};
 
 /** How long to wait for the next server at the start. Servers with an outage never arrive. */
 const GUILD_TIMEOUT = 5_000;
@@ -134,6 +150,9 @@ export interface ClientEvents {
   error: [error: Error];
 }
 
+/** Events that `client.waitFor()` can wait for. */
+export type WaitableEvent = Exclude<keyof ClientEvents, "ready" | "error">;
+
 /** Receives an interaction and, for IDs registered with a "*", the part the "*" stands for. */
 export type InteractionHandler<T> = (interaction: T, rest: string) => unknown;
 
@@ -144,6 +163,9 @@ export class Client extends EventEmitter<ClientEvents> {
   readonly #gateway: Gateway;
   /** @internal */
   declare readonly allowedMentions: AllowedMentions | undefined;
+  /** @internal */
+  declare readonly waiters: Waiters;
+  readonly #intents: number;
   readonly #cache: Cache;
   /** Whether Discord sends the bot's servers, and they are kept. */
   readonly #loadsGuilds: boolean;
@@ -166,6 +188,8 @@ export class Client extends EventEmitter<ClientEvents> {
     const intents = resolveIntents(options?.intents);
     // Not enumerable, so logging a client stays readable.
     Object.defineProperty(this, "allowedMentions", { value: options.allowedMentions });
+    Object.defineProperty(this, "waiters", { value: new Waiters() });
+    this.#intents = intents;
     const cache = options.cache ?? true;
     this.#cache = new Cache(this, cache);
     this.#loadsGuilds = cache && (intents & Intents.guilds) !== 0;
@@ -173,7 +197,10 @@ export class Client extends EventEmitter<ClientEvents> {
     this.#gateway = new Gateway(clean, intents, this.rest, {
       dispatch: (packet) => this.#dispatch(packet),
       disconnect: (info) => {
-        if (!info.reconnecting) this.#loaded(new AypaError(`Disconnected before the bot was ready: ${info.reason}`));
+        if (!info.reconnecting) {
+          this.#loaded(new AypaError(`Disconnected before the bot was ready: ${info.reason}`));
+          this.waiters.cancelAll();
+        }
         this.#emit("disconnect", info);
       },
       error: (error) => this.emit("error", error),
@@ -203,10 +230,34 @@ export class Client extends EventEmitter<ClientEvents> {
     if (loading) await new Promise<void>((resolve, reject) => Object.assign(loading, { resolve, reject }));
   }
 
-  /** Disconnects and stops reconnecting. */
+  /** Disconnects and stops reconnecting. Anything that is still waiting gets undefined. */
   close(): void {
     this.#gateway.close();
     this.#loaded(new AypaError("The client was closed before it was ready"));
+    this.waiters.cancelAll();
+  }
+
+  /**
+   * Sets the bot's status and the text under its name, replacing the previous one. Works at any
+   * time, also before `connect()`, and is kept when the bot reconnects.
+   */
+  setStatus(status: StatusOptions): void {
+    this.#gateway.setPresence(presenceBody(status));
+  }
+
+  /**
+   * Waits for an event and resolves with its first argument. Resolves with undefined if nothing
+   * passes the filter in time, which is 60 seconds unless you set `seconds`.
+   */
+  async waitFor<K extends WaitableEvent>(
+    event: K,
+    options: WaitOptions<ClientEvents[K]> = {},
+  ): Promise<ClientEvents[K][0] | undefined> {
+    const needed = NEEDED_INTENTS[event];
+    if (needed && !needed.some((name) => this.#intents & Intents[name])) {
+      throw new AypaError(`Discord only sends ${event} with the ${needed.join(" or ")} intent`);
+    }
+    return this.waiters.wait<ClientEvents[K]>(`event:${event}`, options);
   }
 
   /** Registers a command. Discord only shows it to users after `syncCommands()`. */
@@ -325,6 +376,7 @@ export class Client extends EventEmitter<ClientEvents> {
     } catch (error) {
       this.emit("error", error instanceof Error ? error : new AypaError(String(error), { cause: error }));
     }
+    this.waiters.offer(`event:${event}`, ...args);
   }
 
   #interaction(raw: RawInteraction): void {
@@ -339,6 +391,8 @@ export class Client extends EventEmitter<ClientEvents> {
       case 3: {
         const interaction = new ComponentInteraction(context, raw);
         this.#emit("interactionCreate", interaction);
+        // Code that is waiting for this click goes before the registered handlers.
+        if (this.waiters.claim(`click:${raw.message.id}`, interaction)) break;
         this.#run(() => route(this.#components, interaction));
         break;
       }
@@ -351,6 +405,7 @@ export class Client extends EventEmitter<ClientEvents> {
       case 5: {
         const interaction = new ModalInteraction(context, raw);
         this.#emit("interactionCreate", interaction);
+        if (this.waiters.claim(`form:${interaction.customId}`, interaction)) break;
         this.#run(() => route(this.#modals, interaction));
         break;
       }
