@@ -22,12 +22,26 @@ export type {
 } from "./commands/options.js";
 export type { MessageCommand, SlashCommand, UserCommand } from "./commands/registry.js";
 export { button, type ButtonOptions } from "./components/button.js";
+export {
+  container,
+  file,
+  gallery,
+  section,
+  separator,
+  text,
+  thumbnail,
+  type ContainerOptions,
+  type GalleryItem,
+  type MediaOptions,
+  type SeparatorOptions,
+} from "./components/layout.js";
 export type { ModalField, ModalFields, ModalFileField, ModalMenuField, ModalOptions } from "./components/modal.js";
 export { row } from "./components/row.js";
 export { select, type SelectOption, type SelectOptions } from "./components/select.js";
 export { AypaError, DiscordAPIError, GatewayError, RateLimitError } from "./errors.js";
 export type { DisconnectInfo } from "./gateway/gateway.js";
 export { Intents, type IntentName } from "./gateway/intents.js";
+export type { ShardOptions } from "./gateway/shards.js";
 export type { StatusOptions } from "./gateway/status.js";
 export {
   AutocompleteInteraction,
@@ -65,5 +79,13 @@ export {
 export { Permissions, type PermissionInput, type PermissionName } from "./structures/permissions.js";
 export { Role, type RoleOptions } from "./structures/role.js";
 export { User } from "./structures/user.js";
+export {
+  Webhook,
+  WebhookMessage,
+  type CreateWebhookOptions,
+  type EditWebhookOptions,
+  type WebhookMessageOptions,
+  type WebhookOptions,
+} from "./structures/webhook.js";
 export type * from "./types/index.js";
 export type { WaitOptions } from "./waiters.js";

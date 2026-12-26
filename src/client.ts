@@ -3,8 +3,9 @@ import { Cache } from "./cache.js";
 import type { CommandOption } from "./commands/options.js";
 import { Commands, type MessageCommand, type SlashCommand, type UserCommand } from "./commands/registry.js";
 import { AypaError } from "./errors.js";
-import { type DisconnectInfo, Gateway } from "./gateway/gateway.js";
+import type { DisconnectInfo } from "./gateway/gateway.js";
 import { type IntentName, Intents, resolveIntents } from "./gateway/intents.js";
+import { type Shard, shardOf, type ShardOptions, Shards } from "./gateway/shards.js";
 import { presenceBody, type StatusOptions } from "./gateway/status.js";
 import { AutocompleteInteraction } from "./interactions/autocomplete.js";
 import { CommandInteraction } from "./interactions/command.js";
@@ -61,6 +62,8 @@ export interface ClientOptions {
   allowedMentions?: AllowedMentions;
   /** Remember servers, channels and roles. Needs the `guilds` intent. Default: true. */
   cache?: boolean;
+  /** How many connections to use. Only bots in many servers need more than one. Default: "auto". */
+  shards?: ShardOptions;
   rest?: RestOptions;
 }
 
@@ -160,7 +163,7 @@ export type InteractionHandler<T> = (interaction: T, rest: string) => unknown;
 export class Client extends EventEmitter<ClientEvents> {
   /** Direct access to every Discord API endpoint. */
   readonly rest: Rest;
-  readonly #gateway: Gateway;
+  readonly #shards: Shards;
   /** @internal */
   declare readonly allowedMentions: AllowedMentions | undefined;
   /** @internal */
@@ -171,6 +174,8 @@ export class Client extends EventEmitter<ClientEvents> {
   readonly #loadsGuilds: boolean;
   /** Every server the bot is in. */
   #guildIds = new Set<string>();
+  /** Set while `connect()` opens the connections. */
+  #starting: object | undefined;
   /** Set between Discord's READY and the arrival of the last server. */
   #loading:
     | { ids: Set<string>; timer: NodeJS.Timeout; resolve?: () => void; reject?: (error: Error) => void }
@@ -194,8 +199,8 @@ export class Client extends EventEmitter<ClientEvents> {
     this.#cache = new Cache(this, cache);
     this.#loadsGuilds = cache && (intents & Intents.guilds) !== 0;
     this.rest = new Rest(clean, options.rest);
-    this.#gateway = new Gateway(clean, intents, this.rest, {
-      dispatch: (packet) => this.#dispatch(packet),
+    this.#shards = new Shards(clean, intents, options.shards ?? "auto", this.rest, {
+      dispatch: (packet, shard) => this.#dispatch(packet, shard),
       disconnect: (info) => {
         if (!info.reconnecting) this.#loaded(new AypaError(`Disconnected before the bot was ready: ${info.reason}`));
         this.#emit("disconnect", info);
@@ -223,14 +228,24 @@ export class Client extends EventEmitter<ClientEvents> {
 
   /** Connects to Discord. Resolves when the bot is ready, rejects if it cannot log in. */
   async connect(): Promise<void> {
-    await this.#gateway.connect();
+    if (this.#shards.running) throw new AypaError("The client is already connected or connecting");
+    const start = (this.#starting = {});
+    try {
+      await this.#shards.connect();
+    } catch (error) {
+      if (this.#starting === start) this.#loaded(error as Error);
+      throw error;
+    } finally {
+      if (this.#starting === start) this.#starting = undefined;
+    }
+    this.#checkLoaded();
     const loading = this.#loading;
     if (loading) await new Promise<void>((resolve, reject) => Object.assign(loading, { resolve, reject }));
   }
 
   /** Disconnects and stops reconnecting. Anything that is still waiting gets undefined. */
   close(): void {
-    this.#gateway.close();
+    this.#shards.close();
     this.#loaded(new AypaError("The client was closed before it was ready"));
     this.waiters.cancelAll();
   }
@@ -240,7 +255,7 @@ export class Client extends EventEmitter<ClientEvents> {
    * time, also before `connect()`, and is kept when the bot reconnects.
    */
   setStatus(status: StatusOptions): void {
-    this.#gateway.setPresence(presenceBody(status));
+    this.#shards.setPresence(presenceBody(status));
   }
 
   /**
@@ -304,7 +319,7 @@ export class Client extends EventEmitter<ClientEvents> {
   /** Only works on the bot's own messages. */
   async editMessage(channelId: string, messageId: string, message: string | MessageOptions): Promise<Message> {
     const raw = await this.rest.patch<RawMessage>(`/channels/${segment(channelId)}/messages/${segment(messageId)}`, {
-      body: messageBody(message, this.allowedMentions),
+      body: messageBody(message, this.allowedMentions, true),
       files: filesOf(message),
     });
     return new Message(this, raw);
@@ -419,22 +434,26 @@ export class Client extends EventEmitter<ClientEvents> {
     }
   }
 
-  #dispatch(packet: GatewayPacket): void {
+  #dispatch(packet: GatewayPacket, shard: Shard): void {
     // The cache is brought up to date first, so that every listener sees the new state.
-    const emit = this.#apply(packet);
+    const emit = this.#apply(packet, shard);
     this.#emit("raw", packet);
     emit?.();
   }
 
   /** Updates the client's own state, and returns what to do once "raw" has been emitted. */
-  #apply(packet: GatewayPacket): (() => void) | undefined {
+  #apply(packet: GatewayPacket, shard: Shard): (() => void) | undefined {
     const cache = this.#cache;
     switch (packet.t) {
       case "READY": {
         this.#user = new User(packet.d.user);
-        this.#guildIds = new Set(packet.d.guilds.map(({ id }) => id));
-        cache.keepGuilds(this.#guildIds);
-        return () => this.#load();
+        const ids = new Set(packet.d.guilds.map(({ id }) => id));
+        // The servers of other connections are not in the list.
+        const isGone = (id: string) => !ids.has(id) && shardOf(id, shard.total) === shard.id;
+        for (const id of this.#guildIds) if (isGone(id)) this.#guildIds.delete(id);
+        for (const id of ids) this.#guildIds.add(id);
+        for (const id of cache.guilds.keys()) if (isGone(id)) cache.removeGuild(id);
+        return () => this.#load(ids);
       }
 
       case "GUILD_CREATE": {
@@ -557,21 +576,27 @@ export class Client extends EventEmitter<ClientEvents> {
   }
 
   /** Waits for the servers that Discord sends right after the login, then reports that the bot is ready. */
-  #load(): void {
+  #load(guildIds: ReadonlySet<string>): void {
     clearTimeout(this.#loading?.timer);
-    this.#loading = {
-      ...this.#loading,
-      ids: new Set(this.#loadsGuilds ? this.#guildIds : []),
-      timer: setTimeout(() => this.#loaded(), GUILD_TIMEOUT),
+    const ids = new Set([...(this.#loading?.ids ?? []), ...(this.#loadsGuilds ? guildIds : [])]);
+    const giveUp = () => {
+      ids.clear();
+      this.#checkLoaded();
     };
-    if (!this.#loading.ids.size) this.#loaded();
+    this.#loading = { ...this.#loading, ids, timer: setTimeout(giveUp, GUILD_TIMEOUT) };
+    this.#checkLoaded();
   }
 
   #arrived(guildId: string): void {
     if (!this.#loading) return;
     this.#loading.ids.delete(guildId);
     if (this.#loading.ids.size) this.#loading.timer.refresh();
-    else this.#loaded();
+    this.#checkLoaded();
+  }
+
+  /** The bot is ready once every connection has logged in and all of their servers have arrived. */
+  #checkLoaded(): void {
+    if (!this.#starting && !this.#loading?.ids.size) this.#loaded();
   }
 
   /** Ends the wait. With an error, `connect()` fails and "ready" is not emitted. */

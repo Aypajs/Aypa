@@ -153,7 +153,7 @@ export abstract class ReplyableInteraction<Raw extends RawInteraction = RawInter
   async editReply(message: string | EditOptions): Promise<Message> {
     this.requireResponse();
     const raw = await this.context.client.rest.patch<RawMessage>(`${this.webhook}/messages/@original`, {
-      body: this.body(message),
+      body: this.body(message, true),
       files: filesOf(message),
     });
     this.replyId = raw.id;
@@ -195,8 +195,8 @@ export abstract class ReplyableInteraction<Raw extends RawInteraction = RawInter
   }
 
   /** @internal */
-  protected body(message: string | ReplyOptions): object {
-    const body = messageBody(message, this.context.allowedMentions);
+  protected body(message: string | ReplyOptions, editing = false): object {
+    const body = messageBody(message, this.context.allowedMentions, editing);
     if (typeof message !== "string" && message.ephemeral) body.flags = (body.flags ?? 0) | EPHEMERAL;
     return body;
   }

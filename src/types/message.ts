@@ -104,8 +104,8 @@ export interface RawMessage {
 
 /** The body for sending or editing a message. */
 export interface RawMessageBody {
-  content?: string;
-  embeds?: RawEmbed[];
+  content?: string | null;
+  embeds?: RawEmbed[] | null;
   components?: RawMessageComponent[];
   flags?: number;
   allowed_mentions?: RawAllowedMentions;

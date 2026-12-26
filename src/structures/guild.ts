@@ -1,10 +1,11 @@
 import type { Client } from "../client.js";
 import { segment } from "../rest/route.js";
-import type { RawChannel, RawGuild, RawMember, RawRole, RawUser } from "../types/index.js";
+import type { RawChannel, RawGuild, RawMember, RawRole, RawUser, RawWebhook } from "../types/index.js";
 import { Channel, channelBody, type CreateChannelOptions } from "./channel.js";
 import { type BanOptions, banUser, Member } from "./member.js";
 import { Role, roleBody, type RoleOptions } from "./role.js";
 import { User } from "./user.js";
+import { Webhook } from "./webhook.js";
 
 export interface EditGuildOptions {
   name?: string;
@@ -101,6 +102,12 @@ export class Guild {
       query: { ...options },
     });
     return bans.map(({ user, reason }) => ({ user: new User(user), reason }));
+  }
+
+  /** The webhooks of all channels. Needs the `ManageWebhooks` permission. */
+  async fetchWebhooks(): Promise<Webhook[]> {
+    const webhooks = await this.#client.rest.get<RawWebhook[]>(`/guilds/${this.id}/webhooks`);
+    return webhooks.map((raw) => new Webhook(raw, this.#client));
   }
 
   async createChannel(options: CreateChannelOptions): Promise<Channel> {

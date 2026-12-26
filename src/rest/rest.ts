@@ -3,7 +3,7 @@ import { AypaError, DiscordAPIError, RateLimitError } from "../errors.js";
 import { parseRoute } from "./route.js";
 
 /** Keep in sync with package.json. */
-const VERSION = "0.4.0";
+const VERSION = "0.5.0";
 const USER_AGENT = `DiscordBot (https://github.com/Aypajs/Aypa, ${VERSION})`;
 const GLOBAL_LIMIT = 50;
 const MAX_TIMER = 2 ** 31 - 1;
@@ -77,8 +77,9 @@ export class Rest {
   #globalResetAt = 0;
   #globalBlockedUntil = 0;
 
-  constructor(token: string, options: RestOptions = {}) {
-    this.#headers = { authorization: `Bot ${token}`, "user-agent": USER_AGENT };
+  constructor(token: string | undefined, options: RestOptions = {}) {
+    this.#headers = { "user-agent": USER_AGENT };
+    if (token) this.#headers.authorization = `Bot ${token}`;
     this.#baseURL = (options.baseURL ?? "https://discord.com/api/v10").replace(/\/+$/, "");
     this.#timeout = options.timeout ?? 15_000;
     this.#retries = options.retries ?? 3;

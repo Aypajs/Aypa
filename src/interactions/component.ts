@@ -21,7 +21,7 @@ export class ComponentInteraction extends FormInteraction<RawComponentInteractio
 
   /** Answers by editing the message the component is on, instead of sending a new one. */
   async update(message: string | EditOptions): Promise<void> {
-    await this.respond(7, this.body(message), filesOf(message));
+    await this.respond(7, this.body(message, true), filesOf(message));
     this.replyId = this.raw.message.id;
   }
 

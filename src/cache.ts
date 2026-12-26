@@ -16,11 +16,6 @@ export class Cache {
     this.#enabled = enabled;
   }
 
-  /** Forgets every server that is not in the list. */
-  keepGuilds(ids: ReadonlySet<string>): void {
-    for (const id of this.guilds.keys()) if (!ids.has(id)) this.removeGuild(id);
-  }
-
   addGuild(data: GatewayEvents["GUILD_CREATE"]): Guild {
     // Taken out, so that large servers do not stay in memory with all their members.
     const { channels, threads, members, presences, voice_states, stage_instances, guild_scheduled_events, ...raw } = data;

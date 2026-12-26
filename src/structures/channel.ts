@@ -1,9 +1,10 @@
 import type { Client } from "../client.js";
-import type { RawChannel, RawMessage } from "../types/index.js";
+import type { RawChannel, RawMessage, RawWebhook } from "../types/index.js";
 import type { WaitOptions } from "../waiters.js";
 import type { Guild } from "./guild.js";
 import { type FetchMessagesOptions, filesOf, type Message, messageBody, type MessageOptions } from "./message.js";
 import { type PermissionInput, resolvePermissions } from "./permissions.js";
+import { type CreateWebhookOptions, Webhook, webhookBody } from "./webhook.js";
 
 /** Allows or denies permissions in one channel, for one role or member. */
 export interface PermissionOverwrite {
@@ -169,6 +170,21 @@ export class Channel {
       reason: options.reason,
     });
     return new Channel(this.#client, raw);
+  }
+
+  /** Needs the `ManageWebhooks` permission. */
+  async createWebhook(options: CreateWebhookOptions): Promise<Webhook> {
+    const raw = await this.#client.rest.post<RawWebhook>(`/channels/${this.id}/webhooks`, {
+      body: webhookBody(options),
+      reason: options.reason,
+    });
+    return new Webhook(raw, this.#client);
+  }
+
+  /** Needs the `ManageWebhooks` permission. */
+  async fetchWebhooks(): Promise<Webhook[]> {
+    const webhooks = await this.#client.rest.get<RawWebhook[]>(`/channels/${this.id}/webhooks`);
+    return webhooks.map((raw) => new Webhook(raw, this.#client));
   }
 
   async edit(options: EditChannelOptions): Promise<Channel> {

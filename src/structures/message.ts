@@ -1,4 +1,5 @@
 import type { Client } from "../client.js";
+import { AypaError } from "../errors.js";
 import type { ComponentInteraction } from "../interactions/component.js";
 import type { FileUpload } from "../rest/rest.js";
 import { segment } from "../rest/route.js";
@@ -17,6 +18,8 @@ import { Member } from "./member.js";
 import { User } from "./user.js";
 import type { WaitOptions } from "../waiters.js";
 
+/** Marks a message that is made of layout components. */
+const LAYOUT_FLAG = 1 << 15;
 const DISCORD_EPOCH = 1420070400000n;
 
 export interface AllowedMentions {
@@ -34,6 +37,11 @@ export interface MessageOptions {
   content?: string;
   embeds?: RawEmbed[];
   components?: RawMessageComponent[];
+  /**
+   * Builds the whole message out of `text()`, `section()`, `container()` and other parts, including
+   * rows of buttons. Replaces `content`, `embeds` and `components`.
+   */
+  layout?: RawMessageComponent[];
   /** Files to upload. When editing, these replace the existing attachments. */
   files?: readonly FileUpload[];
   allowedMentions?: AllowedMentions;
@@ -196,17 +204,24 @@ export function filesOf(message: string | MessageOptions): MessageOptions["files
   return typeof message === "string" ? undefined : message.files;
 }
 
-/** Converts Aypa's options to the request body Discord expects. */
+/** Converts Aypa's options to the request body Discord expects. `editing` is for messages that already exist. */
 export function messageBody(
   message: string | MessageOptions,
   defaults: AllowedMentions | undefined,
+  editing = false,
 ): RawMessageBody {
   const options = typeof message === "string" ? { content: message } : message;
+  const { layout } = options;
+  if (layout && (options.content || options.embeds?.length || options.components?.length)) {
+    throw new AypaError("A message with a layout cannot have content, embeds or components. Put them in the layout");
+  }
+  // Discord refuses to turn a message into a layout while it still has these.
+  const cleared = layout && editing ? null : undefined;
   return {
-    content: options.content,
-    embeds: options.embeds,
-    components: options.components,
-    flags: options.flags,
+    content: layout ? cleared : options.content,
+    embeds: layout ? cleared : options.embeds,
+    components: layout ?? options.components,
+    flags: layout ? (options.flags ?? 0) | LAYOUT_FLAG : options.flags,
     allowed_mentions: mentionBody({ ...defaults, ...options.allowedMentions }),
     message_reference: options.replyTo ? { message_id: options.replyTo } : undefined,
     attachments: options.files?.map((file, id) => ({ id, filename: file.name })),

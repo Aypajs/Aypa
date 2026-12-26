@@ -1,14 +1,9 @@
-import { AypaError, DiscordAPIError, GatewayError } from "../errors.js";
-import type { Rest } from "../rest/rest.js";
+import { AypaError, GatewayError } from "../errors.js";
 import type { GatewayPacket } from "../types/index.js";
 import { type IntentName, Intents } from "./intents.js";
+import { loginLimitError, type Logins } from "./logins.js";
+import type { Shard } from "./shards.js";
 import type { Presence } from "./status.js";
-
-/** What `GET /gateway/bot` returns. */
-interface GatewayInfo {
-  url: string;
-  session_start_limit: { remaining: number; reset_after: number };
-}
 
 /** Everything Discord sends over the connection. */
 type ReceivedPacket =
@@ -21,8 +16,8 @@ type ReceivedPacket =
 /** Close codes that reconnecting cannot fix. */
 const FATAL: Record<number, string> = {
   4004: "Discord rejected the bot token",
-  4010: "Invalid shard",
-  4011: "The bot is in too many servers for a single connection; sharding is required",
+  4010: "Discord rejected the `shards` option",
+  4011: "The bot is in too many servers for this many connections. Restart it, or raise the `shards` option if you set it",
   4012: "Invalid gateway version",
   4013: "Invalid intents",
   4014: "Privileged intents are not enabled for this bot",
@@ -31,9 +26,6 @@ const FATAL: Record<number, string> = {
 /** Close codes after which the old session cannot be resumed. */
 const SESSION_LOST = new Set([4003, 4007, 4009]);
 const HANDSHAKE_TIMEOUT = 30_000;
-
-/** Discord allows one identify per 5 seconds. */
-const IDENTIFY_INTERVAL = 5_000;
 
 /** Discord ignores status changes beyond 5 per 20 seconds. */
 const PRESENCE_INTERVAL = 4_000;
@@ -47,6 +39,8 @@ export interface DisconnectInfo {
   reason: string;
   /** False when the client has stopped for good. */
   reconnecting: boolean;
+  /** Which connection it was, counting from 0. Always 0 for bots with one connection. */
+  shard: number;
 }
 
 export interface GatewayHandlers {
@@ -59,7 +53,8 @@ export interface GatewayHandlers {
 export class Gateway {
   readonly #token: string;
   readonly #intents: number;
-  readonly #rest: Rest;
+  readonly #shard: Shard;
+  readonly #logins: Logins;
   readonly #handlers: GatewayHandlers;
   #running = false;
   /** Changes on every connection attempt, so that stale async work can be ignored. */
@@ -69,7 +64,6 @@ export class Gateway {
   #seq: number | null = null;
   #acked = true;
   #failures = 0;
-  #lastIdentify = -Infinity;
   /** Whether Discord accepts commands: after READY or RESUMED, until the connection drops. */
   #online = false;
   #presence: Presence | undefined;
@@ -84,10 +78,11 @@ export class Gateway {
   /** Settles the promise returned by connect(); undefined once settled. */
   #pending: { resolve(): void; reject(error: Error): void } | undefined;
 
-  constructor(token: string, intents: number, rest: Rest, handlers: GatewayHandlers) {
+  constructor(token: string, intents: number, shard: Shard, logins: Logins, handlers: GatewayHandlers) {
     this.#token = token;
     this.#intents = intents;
-    this.#rest = rest;
+    this.#shard = shard;
+    this.#logins = logins;
     this.#handlers = handlers;
   }
 
@@ -166,7 +161,7 @@ export class Gateway {
     if (connecting) {
       this.#settle(error);
     } else {
-      this.#handlers.disconnect({ code, reason, reconnecting: false });
+      this.#handlers.disconnect({ code, reason, reconnecting: false, shard: this.#shard.id });
       this.#handlers.error(error);
     }
   }
@@ -181,7 +176,7 @@ export class Gateway {
     const wasReady = this.#pending === undefined;
     this.#detach(4000);
     this.#reopen = setTimeout(() => void this.#open(), delay);
-    if (wasReady) this.#handlers.disconnect({ code, reason, reconnecting: true });
+    if (wasReady) this.#handlers.disconnect({ code, reason, reconnecting: true, shard: this.#shard.id });
   }
 
   /** 0.5-1s, doubling up to 30-60s; jitter keeps many bots from reconnecting in step. */
@@ -201,26 +196,22 @@ export class Gateway {
     let url = this.#session?.url;
     if (!url) {
       try {
-        const info = await this.#rest.get<GatewayInfo>("/gateway/bot");
+        const info = await this.#logins.info();
         if (id !== this.#attemptId) return;
         const { remaining, reset_after } = info.session_start_limit;
         if (remaining < 1) {
-          // Going over this limit makes Discord reset the bot's token.
-          const reason = `Daily login limit reached; it resets in ${Math.ceil(reset_after / 60_000)} minutes`;
-          if (this.#pending) this.#fail(new AypaError(reason), null, reason);
-          else this.#reconnect(null, reason, reset_after);
+          const error = loginLimitError(reset_after);
+          if (this.#pending) this.#fail(error, null, error.message);
+          else this.#reconnect(null, error.message, reset_after);
           return;
         }
         url = info.url;
-      } catch (error) {
+      } catch (cause) {
         if (id !== this.#attemptId) return;
-        if (error instanceof DiscordAPIError && error.status === 401) {
-          this.#fail(new GatewayError(4004, FATAL[4004]!), 4004, FATAL[4004]!);
-        } else if (this.#pending) {
-          this.#fail(error as Error, null, (error as Error).message);
-        } else {
-          this.#reconnect(null, (error as Error).message);
-        }
+        const error = cause as Error;
+        if (error instanceof GatewayError) this.#fail(error, error.code, error.message);
+        else if (this.#pending) this.#fail(error, null, error.message);
+        else this.#reconnect(null, error.message);
         return;
       }
     }
@@ -231,7 +222,7 @@ export class Gateway {
     const ws = new WebSocket(target);
     this.#ws = ws;
     this.#acked = true;
-    this.#handshake = setTimeout(() => this.#reconnect(null, "Discord did not respond in time"), HANDSHAKE_TIMEOUT);
+    this.#expectAnswer();
     ws.onmessage = (event) => {
       if (ws === this.#ws) this.#receive(JSON.parse(event.data as string) as ReceivedPacket);
     };
@@ -240,6 +231,12 @@ export class Gateway {
     };
     // A close event always follows and is handled above.
     ws.onerror = () => {};
+  }
+
+  /** Reconnects if Discord does not finish the login in time. */
+  #expectAnswer(): void {
+    clearTimeout(this.#handshake);
+    this.#handshake = setTimeout(() => this.#reconnect(null, "Discord did not respond in time"), HANDSHAKE_TIMEOUT);
   }
 
   #closed(code: number, reason: string): void {
@@ -311,18 +308,21 @@ export class Gateway {
       return;
     }
     const identify = () => {
-      this.#lastIdentify = performance.now();
+      this.#expectAnswer();
       this.#sentPresence = this.#presence;
       this.#send(2, {
         token: this.#token,
         intents: this.#intents,
         properties: { os: process.platform, browser: "aypa", device: "aypa" },
         presence: this.#presence,
+        shard: this.#shard.total > 1 ? [this.#shard.id, this.#shard.total] : undefined,
       });
     };
-    const wait = this.#lastIdentify + IDENTIFY_INTERVAL - performance.now();
-    if (wait > 0) this.#identify = setTimeout(identify, wait);
-    else identify();
+    const wait = this.#logins.reserve(this.#shard.id);
+    if (wait <= 0) return identify();
+    // Many connections may be in line, which is not Discord's fault.
+    clearTimeout(this.#handshake);
+    this.#identify = setTimeout(identify, wait);
   }
 
   #dispatch(packet: GatewayPacket): void {
