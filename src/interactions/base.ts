@@ -1,8 +1,11 @@
 import type { Client } from "../client.js";
 import { AypaError } from "../errors.js";
-import { type AllowedMentions, Message, messageBody, type MessageOptions } from "../structures/message.js";
+import type { Channel } from "../structures/channel.js";
+import type { Guild } from "../structures/guild.js";
+import { Member } from "../structures/member.js";
+import { type AllowedMentions, filesOf, Message, messageBody, type MessageOptions } from "../structures/message.js";
 import { User } from "../structures/user.js";
-import type { RawInteraction, RawInteractionMember, RawMessage } from "../types/index.js";
+import type { RawInteraction, RawMessage } from "../types/index.js";
 
 const EPHEMERAL = 1 << 6;
 
@@ -28,6 +31,7 @@ export abstract class BaseInteraction<Raw extends RawInteraction = RawInteractio
   /** @internal */
   protected declare readonly context: InteractionContext;
   #user: User | undefined;
+  #member: Member | undefined;
   #response: "deferred" | "sent" | undefined;
 
   /** @internal */
@@ -50,14 +54,26 @@ export abstract class BaseInteraction<Raw extends RawInteraction = RawInteractio
     return this.raw.channel?.id ?? null;
   }
 
+  /** The server, if it is cached. Null in direct messages. */
+  get guild(): Guild | null {
+    return this.context.client.guilds.get(this.raw.guild_id ?? "") ?? null;
+  }
+
+  /** The channel, if it is cached. */
+  get channel(): Channel | null {
+    return this.context.client.channels.get(this.channelId ?? "") ?? null;
+  }
+
   /** The user who triggered the interaction. */
   get user(): User {
     return (this.#user ??= new User((this.raw.member?.user ?? this.raw.user)!));
   }
 
   /** The user's server profile, including their roles and permissions. Null in direct messages. */
-  get member(): RawInteractionMember | null {
-    return this.raw.member ?? null;
+  get member(): Member | null {
+    const { member, guild_id } = this.raw;
+    if (!member || !guild_id) return null;
+    return (this.#member ??= new Member(this.context.client, guild_id, member));
   }
 
   /** The user's language, e.g. "en-US". */
@@ -152,8 +168,4 @@ export abstract class ReplyableInteraction<Raw extends RawInteraction = RawInter
   protected wrap(raw: RawMessage): Message {
     return new Message(this.context.client, { ...raw, guild_id: this.raw.guild_id });
   }
-}
-
-export function filesOf(message: string | ReplyOptions): MessageOptions["files"] {
-  return typeof message === "string" ? undefined : message.files;
 }

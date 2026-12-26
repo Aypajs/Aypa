@@ -2,12 +2,13 @@ import { AypaError } from "../errors.js";
 import type { AutocompleteInteraction } from "../interactions/autocomplete.js";
 import type { CommandInteraction } from "../interactions/command.js";
 import type { Message } from "../structures/message.js";
-import type { User } from "../structures/user.js";
+import { type PermissionInput, resolvePermissions } from "../structures/permissions.js";
+import { User } from "../structures/user.js";
 import { type CommandOption, type OptionBody, optionsBody, type OptionValues } from "./options.js";
 
 interface CommandSettings {
-  /** Who sees the command at first, as a permission bitfield. Server admins can change this. */
-  defaultMemberPermissions?: bigint;
+  /** Who sees the command at first, as the permissions they need. Server admins can change this. */
+  defaultMemberPermissions?: PermissionInput;
   /** Hide the command in direct messages. Default: false. */
   guildOnly?: boolean;
   /** Only allow the command in age-restricted channels. Default: false. */
@@ -83,7 +84,7 @@ export class Commands {
     const type = (["slash", "user", "message"] as const)[interaction.raw.data.type - 1];
     const command = this.#commands.get(`${type}:${interaction.commandName}`);
     if (!command) return;
-    const input = type === "slash" ? interaction.options : interaction.target;
+    const input = command.type === "user" || command.type === "message" ? interaction.target : slashInput(command.options, interaction);
     await command.run(interaction, input as never);
   }
 
@@ -127,9 +128,19 @@ export class Commands {
   }
 }
 
+/** Discord has no option type for members, so the users picked in those options are swapped here. */
+function slashInput(options: Record<string, CommandOption> = {}, interaction: CommandInteraction) {
+  return Object.fromEntries(
+    Object.entries(interaction.options).map(([name, value]) => [
+      name,
+      options[name]?.type === "member" && value instanceof User ? interaction.getMember(value.id) : value,
+    ]),
+  );
+}
+
 function settingsBody({ defaultMemberPermissions, guildOnly = false, nsfw = false }: CommandSettings) {
   return {
-    default_member_permissions: defaultMemberPermissions === undefined ? null : String(defaultMemberPermissions),
+    default_member_permissions: defaultMemberPermissions === undefined ? null : String(resolvePermissions(defaultMemberPermissions)),
     contexts: guildOnly ? [0] : undefined,
     nsfw,
   };

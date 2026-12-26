@@ -1,12 +1,16 @@
 import { type AutocompleteInteraction, type Choice, choiceBody } from "../interactions/autocomplete.js";
+import type { Channel } from "../structures/channel.js";
+import type { Member } from "../structures/member.js";
+import type { Role } from "../structures/role.js";
 import type { User } from "../structures/user.js";
-import type { RawAttachment, RawResolvedChannel, RawRole } from "../types/index.js";
+import type { RawAttachment } from "../types/index.js";
 
 const OPTION_TYPES = {
   string: 3,
   integer: 4,
   boolean: 5,
   user: 6,
+  member: 6,
   channel: 7,
   role: 8,
   mentionable: 9,
@@ -52,7 +56,8 @@ export interface ChannelOption extends OptionBase {
 }
 
 export interface OtherOption extends OptionBase {
-  type: "boolean" | "user" | "role" | "mentionable" | "attachment";
+  /** "member" gives you a user's server profile, or undefined if they are not in the server. */
+  type: "boolean" | "user" | "member" | "role" | "mentionable" | "attachment";
 }
 
 export type CommandOption = StringOption | NumberOption | ChannelOption | OtherOption;
@@ -63,9 +68,11 @@ interface OptionTypes {
   number: number;
   boolean: boolean;
   user: User;
-  channel: RawResolvedChannel;
-  role: RawRole;
-  mentionable: User | RawRole;
+  /** Discord also lets people pick users who are not in the server. */
+  member: Member | undefined;
+  channel: Channel;
+  role: Role;
+  mentionable: User | Role;
   attachment: RawAttachment;
 }
 

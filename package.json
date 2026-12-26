@@ -1,6 +1,6 @@
 {
   "name": "aypa",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "A fast, lightweight and fully typed Discord API library for Node.js",
   "type": "module",
   "main": "./dist/index.js",

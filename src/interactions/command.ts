@@ -1,12 +1,15 @@
 import { modalBody, type ModalOptions } from "../components/modal.js";
+import { Channel } from "../structures/channel.js";
+import { Member } from "../structures/member.js";
 import { Message } from "../structures/message.js";
+import { Role } from "../structures/role.js";
 import { User } from "../structures/user.js";
 import type {
   RawAttachment,
+  RawChannel,
   RawCommandData,
   RawCommandInteraction,
   RawCommandOption,
-  RawResolved,
   RawResolvedChannel,
   RawRole,
 } from "../types/index.js";
@@ -18,8 +21,8 @@ export type OptionValue =
   | number
   | boolean
   | User
-  | RawRole
-  | RawResolvedChannel
+  | Role
+  | Channel
   | RawAttachment
   | undefined;
 
@@ -32,12 +35,11 @@ export class CommandInteraction extends ReplyableInteraction<RawCommandInteracti
     return commandPath(this.raw.data).name;
   }
 
-  /** The values the user filled in, by option name. */
+  /** The values the user filled in, by option name. Use `getMember()` for the server profile of a user. */
   get options(): Record<string, OptionValue> {
     if (!this.#options) {
-      const { resolved } = this.raw.data;
       this.#options = Object.fromEntries(
-        commandPath(this.raw.data).options.map((option) => [option.name, optionValue(option, resolved)]),
+        commandPath(this.raw.data).options.map((option) => [option.name, this.#value(option)]),
       );
     }
     return this.#options;
@@ -52,9 +54,49 @@ export class CommandInteraction extends ReplyableInteraction<RawCommandInteracti
     return message ? this.wrap(message) : undefined;
   }
 
+  /** The server profile of a user in the options or target. Undefined if they are not in the server. */
+  getMember(userId: string): Member | undefined {
+    const { members, users } = this.raw.data.resolved ?? {};
+    const member = members?.[userId];
+    const user = users?.[userId];
+    const guildId = this.raw.guild_id;
+    return member && user && guildId ? new Member(this.context.client, guildId, { ...member, user }) : undefined;
+  }
+
   /** Opens a form. This has to be the first response. Handle the result with `client.modal()`. */
   async showModal(modal: ModalOptions): Promise<void> {
     await this.respond(9, modalBody(modal));
+  }
+
+  #value(option: RawCommandOption): OptionValue {
+    const id = String(option.value);
+    const { users, roles, channels, attachments } = this.raw.data.resolved ?? {};
+    const user = users?.[id];
+    switch (option.type) {
+      case 6:
+        return user && new User(user);
+      case 7:
+        return this.#channel(channels?.[id]);
+      case 8:
+        return this.#role(roles?.[id]);
+      case 9:
+        return user ? new User(user) : this.#role(roles?.[id]);
+      case 11:
+        return attachments?.[id];
+      default:
+        return option.value;
+    }
+  }
+
+  #role(raw: RawRole | undefined): Role | undefined {
+    return raw && new Role(this.context.client, this.raw.guild_id ?? "", raw);
+  }
+
+  /** Interactions only include a channel's basic details, so the cached channel is better. */
+  #channel(raw: RawResolvedChannel | undefined): Channel | undefined {
+    if (!raw) return undefined;
+    const cached = this.context.client.channels.get(raw.id);
+    return cached ?? new Channel(this.context.client, { ...raw, guild_id: this.raw.guild_id } as RawChannel);
   }
 }
 
@@ -68,23 +110,4 @@ export function commandPath(data: RawCommandData): { name: string; options: RawC
     options = options[0].options ?? [];
   }
   return { name: names.join(" "), options };
-}
-
-function optionValue(option: RawCommandOption, resolved: RawResolved | undefined): OptionValue {
-  const id = String(option.value);
-  const user = resolved?.users?.[id];
-  switch (option.type) {
-    case 6:
-      return user && new User(user);
-    case 7:
-      return resolved?.channels?.[id];
-    case 8:
-      return resolved?.roles?.[id];
-    case 9:
-      return user ? new User(user) : resolved?.roles?.[id];
-    case 11:
-      return resolved?.attachments?.[id];
-    default:
-      return option.value;
-  }
 }

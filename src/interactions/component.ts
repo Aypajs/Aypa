@@ -1,7 +1,7 @@
 import { modalBody, type ModalOptions } from "../components/modal.js";
-import { Message } from "../structures/message.js";
+import { filesOf, Message } from "../structures/message.js";
 import type { RawComponentInteraction } from "../types/index.js";
-import { type EditOptions, filesOf, ReplyableInteraction } from "./base.js";
+import { type EditOptions, ReplyableInteraction } from "./base.js";
 
 /** Someone pressed a button or used a select menu. */
 export class ComponentInteraction extends ReplyableInteraction<RawComponentInteraction> {

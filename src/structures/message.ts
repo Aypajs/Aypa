@@ -1,13 +1,18 @@
 import type { Client } from "../client.js";
 import type { FileUpload } from "../rest/rest.js";
+import { segment } from "../rest/route.js";
 import type {
   RawAllowedMentions,
   RawAttachment,
+  RawChannel,
   RawEmbed,
   RawMessage,
   RawMessageBody,
   RawMessageComponent,
 } from "../types/index.js";
+import { Channel, threadBody, type ThreadOptions } from "./channel.js";
+import type { Guild } from "./guild.js";
+import { Member } from "./member.js";
 import { User } from "./user.js";
 
 const DISCORD_EPOCH = 1420070400000n;
@@ -36,10 +41,22 @@ export interface MessageOptions {
   replyTo?: string;
 }
 
+export interface FetchMessagesOptions {
+  /** From 1 to 100. Default: 50. */
+  limit?: number;
+  /** Only messages sent before this message ID. */
+  before?: string;
+  /** Only messages sent after this message ID. */
+  after?: string;
+  /** Messages sent around this message ID. */
+  around?: string;
+}
+
 /** A Discord message. */
 export class Message {
   readonly #client: Client;
   #author: User | undefined;
+  #member: Member | undefined;
 
   constructor(
     client: Client,
@@ -57,9 +74,22 @@ export class Message {
     return this.raw.channel_id;
   }
 
-  /** Null in direct messages. Discord also leaves it out of messages returned by `sendMessage`. */
+  /**
+   * Null in direct messages. Discord leaves it out of messages you send or fetch, so for those it is
+   * also null when the channel is not cached.
+   */
   get guildId(): string | null {
-    return this.raw.guild_id ?? null;
+    return this.raw.guild_id ?? this.channel?.guildId ?? null;
+  }
+
+  /** The channel, if it is cached. */
+  get channel(): Channel | null {
+    return this.#client.channels.get(this.channelId) ?? null;
+  }
+
+  /** The server, if it is cached. */
+  get guild(): Guild | null {
+    return this.#client.guilds.get(this.guildId ?? "") ?? null;
   }
 
   /** Empty for most messages unless the `messageContent` intent is enabled. */
@@ -69,6 +99,16 @@ export class Message {
 
   get author(): User {
     return (this.#author ??= new User(this.raw.author));
+  }
+
+  /**
+   * The author's server profile. Null in direct messages, for webhooks, and for messages you send or
+   * fetch, because Discord leaves it out of those.
+   */
+  get member(): Member | null {
+    const { member, guild_id, author } = this.raw;
+    if (!member || !guild_id) return null;
+    return (this.#member ??= new Member(this.#client, guild_id, { ...member, user: author }));
   }
 
   get embeds(): RawEmbed[] {
@@ -105,6 +145,37 @@ export class Message {
   react(emoji: string): Promise<void> {
     return this.#client.addReaction(this.channelId, this.id, emoji);
   }
+
+  /** Removes the bot's own reaction, or another user's. */
+  async removeReaction(emoji: string, userId = "@me"): Promise<void> {
+    const user = userId === "@me" ? userId : segment(userId);
+    await this.#client.rest.delete(`${this.#path}/reactions/${segment(emoji)}/${user}`);
+  }
+
+  async pin(reason?: string): Promise<void> {
+    await this.#client.rest.put(`/channels/${this.channelId}/messages/pins/${this.id}`, { reason });
+  }
+
+  async unpin(reason?: string): Promise<void> {
+    await this.#client.rest.delete(`/channels/${this.channelId}/messages/pins/${this.id}`, { reason });
+  }
+
+  /** Starts a thread from this message. */
+  async startThread(options: ThreadOptions): Promise<Channel> {
+    const raw = await this.#client.rest.post<RawChannel>(`${this.#path}/threads`, {
+      body: threadBody(options),
+      reason: options.reason,
+    });
+    return new Channel(this.#client, raw);
+  }
+
+  get #path(): string {
+    return `/channels/${this.channelId}/messages/${this.id}`;
+  }
+}
+
+export function filesOf(message: string | MessageOptions): MessageOptions["files"] {
+  return typeof message === "string" ? undefined : message.files;
 }
 
 /** Converts Aypa's options to the request body Discord expects. */
