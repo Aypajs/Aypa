@@ -203,3 +203,43 @@ test("who is online, and what they do", async (t) => {
   assert.deepEqual([old.status, offline.status], ["dnd", "offline"]);
   assert.equal(guild.members.get("1").presence, null);
 });
+
+test("messages do not add up in channels Aypa does not know", async (t) => {
+  // Direct messages, and servers without the "guilds" intent: nobody tells when these channels are gone.
+  const { client, send } = await start(t, { ...everything, intents: [...everything.intents, "directMessages"] });
+  let seen = 0;
+  client.on("messageCreate", () => seen++);
+  const direct = (id, channel) => message(id, "hi", { channel_id: channel, guild_id: undefined });
+  const isKept = (id, channel) => client.cache.messagesOf(channel).has(id);
+  send("MESSAGE_CREATE", message("1", "in the server"));
+  for (let i = 0; i < 1000; i++) send("MESSAGE_CREATE", direct(`5${i}`, `7${i}`));
+  await until(() => seen === 1001);
+  assert.ok(isKept("50", "70"));
+  // The first channel is used again, so the second one is the oldest now.
+  send("MESSAGE_CREATE", direct("6", "70"));
+  send("MESSAGE_CREATE", direct("51000", "71000"));
+  await until(() => seen === 1003);
+  assert.deepEqual([isKept("6", "70"), isKept("51", "71"), isKept("52", "72"), isKept("51000", "71000")], [true, false, true, true]);
+  assert.ok(isKept("1", "8"));
+});
+
+test("messages go when their channel, thread or server goes", async (t) => {
+  const thread = { id: "20", type: 11, name: "t", guild_id: G, parent_id: "8", thread_metadata: { archived: false } };
+  const { client, send } = await start(t, everything, {
+    channels: [8, 9, 10].map((id) => ({ id: String(id), type: 0, name: "c" })),
+    threads: [thread],
+  });
+  let seen = 0;
+  client.on("raw", () => seen++);
+  const kept = () => ["8", "9", "10", "20"].filter((id) => client.cache.messagesOf(id).size);
+  for (const id of ["8", "9", "10", "20"]) send("MESSAGE_CREATE", message(`1${id}`, "hi", { channel_id: id }));
+  await until(() => seen === 4);
+  assert.deepEqual(kept(), ["8", "9", "10", "20"]);
+  send("THREAD_UPDATE", { ...thread, thread_metadata: { archived: true } });
+  send("CHANNEL_DELETE", { id: "9", type: 0, name: "c", guild_id: G });
+  await until(() => seen === 6);
+  assert.deepEqual(kept(), ["8", "10"]);
+  send("GUILD_DELETE", { id: G });
+  await until(() => seen === 7);
+  assert.deepEqual(kept(), []);
+});

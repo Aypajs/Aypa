@@ -26,6 +26,9 @@ export interface CacheOptions {
   presences?: boolean;
 }
 
+/** How many channels to remember messages of when Discord does not tell us that a channel is gone. */
+const UNKNOWN_CHANNELS = 1000;
+
 /** For servers and channels that nothing is remembered of. */
 const NOTHING: ReadonlyMap<string, never> = new Map<string, never>();
 
@@ -43,6 +46,8 @@ export class Cache {
   readonly #presences: Map<string, Map<string, Presence>> | undefined;
   /** By channel and message ID, the oldest first. */
   readonly #messages = new Map<string, Map<string, Message>>();
+  /** Channels with messages that are not in `channels`, such as direct messages. The one used last is at the end. */
+  readonly #unknownChannels = new Set<string>();
   readonly #messageLimit: number;
 
   constructor(client: Client, options: boolean | CacheOptions) {
@@ -117,6 +122,14 @@ export class Cache {
     const messages = inner(this.#messages, message.channelId);
     messages.set(message.id, message);
     if (messages.size > this.#messageLimit) messages.delete(messages.keys().next().value!);
+    if (this.channels.has(message.channelId)) return;
+    this.#unknownChannels.delete(message.channelId);
+    this.#unknownChannels.add(message.channelId);
+    if (this.#unknownChannels.size > UNKNOWN_CHANNELS) {
+      const [oldest] = this.#unknownChannels;
+      this.#unknownChannels.delete(oldest!);
+      this.#messages.delete(oldest!);
+    }
   }
 
   /** Returns the message from before. Messages that are not remembered stay out, because they would be in the wrong order. */

@@ -36,7 +36,8 @@ client.on("messageUpdate", (message, old) => {
 ```
 
 `message` and `old` are `undefined` for messages that were sent before the bot started, or that are older
-than the number you chose. The text is empty without the `messageContent` intent.
+than the number you chose. The text is empty without the `messageContent` intent. For direct messages, Aypa
+remembers the 1,000 conversations that were used last.
 
 ## Members
 
