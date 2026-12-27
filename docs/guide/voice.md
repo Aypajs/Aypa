@@ -92,7 +92,8 @@ channel. `voiceStatusUpdate` tells you about changes.
 
 ## Stages
 
-In a stage channel, a few people speak and everyone else listens. Going live gives it a topic:
+In a stage channel, a few people speak and everyone else listens. Only Community servers can have
+stage channels. Going live gives it a topic:
 
 ```ts
 const channel = client.channels.get("STAGE_CHANNEL_ID")!;
