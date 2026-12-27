@@ -1,0 +1,115 @@
+# Invites, emojis and events
+
+Tools for running a server. The examples use a server the bot is in:
+
+```ts
+const guild = client.guilds.get("SERVER_ID")!;
+console.log(guild.name);
+```
+
+## Invites
+
+```ts
+const channel = client.channels.get("CHANNEL_ID")!;
+
+const invite = await channel.createInvite({ hours: 24, maxUses: 1, unique: true });
+await client.sendDirectMessage("USER_ID", `Join us: ${invite}`);
+```
+
+`hours` can be up to 168, which is 7 days, and 0 means that the invite works forever.
+
+```ts
+const guild = client.guilds.get("SERVER_ID")!;
+
+for (const invite of await guild.fetchInvites()) {
+  console.log(invite.code, invite.inviter?.tag, invite.uses);
+  if (!invite.expiresAt) await invite.delete("No permanent invites");
+}
+```
+
+`client.fetchInvite("https://discord.gg/CODE")` looks up any invite. The `inviteCreate` and
+`inviteDelete` events need the `guildInvites` intent and the `ManageChannels` permission.
+
+## Emojis
+
+```ts
+import { readFile } from "node:fs/promises";
+
+const guild = client.guilds.get("SERVER_ID")!;
+
+const emoji = await guild.createEmoji({ name: "party", image: await readFile("party.png") });
+await client.sendMessage("CHANNEL_ID", `New emoji: ${emoji}`);
+
+const wave = guild.emojis.find((emoji) => emoji.name === "wave");
+await wave?.edit({ name: "hello" });
+await wave?.delete();
+```
+
+To react with one, use `message.react(String(emoji))`.
+
+With the `guildExpressions` intent, `guild.emojis` stays up to date and `emojisUpdate` tells you about
+changes. Without it, use `guild.fetchEmojis()`.
+
+## Scheduled events
+
+These are the events people can sign up for at the top of the channel list. They are either in a
+voice or stage channel, or somewhere else:
+
+```ts
+const guild = client.guilds.get("SERVER_ID")!;
+
+await guild.createScheduledEvent({
+  name: "Game night",
+  startsAt: new Date("2030-05-01T19:00:00Z"),
+  channelId: "VOICE_CHANNEL_ID",
+});
+
+const meetup = await guild.createScheduledEvent({
+  name: "Meetup",
+  description: "Bring snacks",
+  startsAt: new Date("2030-06-01T12:00:00Z"),
+  endsAt: new Date("2030-06-01T18:00:00Z"),
+  location: "The park",
+});
+await client.sendMessage("CHANNEL_ID", meetup.url);
+```
+
+Events with a `location` need `endsAt`. You can also set a cover `image`.
+
+```ts
+const guild = client.guilds.get("SERVER_ID")!;
+
+for (const event of await guild.fetchScheduledEvents()) {
+  console.log(event.name, event.status, event.userCount);
+}
+```
+
+`event.start()` starts an event and `event.end()` ends or cancels it. There are also `edit()`,
+`delete()` and `fetchUsers()`. `scheduledEventCreate`, `scheduledEventUpdate` and
+`scheduledEventDelete` need the `guildScheduledEvents` intent.
+
+## Audit log
+
+The audit log shows who changed what. The bot needs the `ViewAuditLog` permission.
+
+```ts
+const guild = client.guilds.get("SERVER_ID")!;
+
+const kicks = await guild.fetchAuditLog({ action: "memberKick", limit: 10 });
+for (const entry of kicks) {
+  console.log(`${entry.user?.tag} kicked ${entry.targetId}: ${entry.reason}`);
+}
+```
+
+Your editor suggests the actions as you type, and you can also filter by `userId`. `entry.changes`
+lists the settings that changed, with their `old` and `new` value.
+
+To get entries as they happen, use the `guildModeration` intent:
+
+```ts
+client.on("auditLogEntry", (entry) => {
+  if (entry.action === "channelDelete") {
+    console.log(`${entry.userId} deleted channel ${entry.targetId}`);
+  }
+});
+```

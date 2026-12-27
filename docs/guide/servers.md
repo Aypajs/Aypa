@@ -89,7 +89,7 @@ To give a role to someone, see [Members and moderation](./moderation#roles).
 
 ## What Aypa remembers
 
-Servers, channels, active threads and roles are kept in memory and updated as they change. Members
+Servers, channels, active threads, roles and [who is in a voice channel](./voice) are kept in memory and updated as they change. Members
 and messages are not, because they use the most memory in large bots. Fetch them when you need them:
 
 ```ts

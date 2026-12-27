@@ -101,6 +101,16 @@ await client.sendMessage("CHANNEL_ID", {
 
 See the [layout guide](https://aypajs.github.io/Aypa/guide/layouts).
 
+### Polls
+
+```ts
+await client.sendMessage("CHANNEL_ID", {
+  poll: { question: "Pizza or pasta?", answers: ["Pizza", "Pasta"], hours: 24 },
+});
+```
+
+See the [poll guide](https://aypajs.github.io/Aypa/guide/polls).
+
 ### Webhooks
 
 Post without a running bot:
@@ -138,6 +148,8 @@ server or, without `guildId`, for all of them. Call it when your commands change
 - **Subcommands:** put a space in the name, like `"tag add"`.
 - **Right-click commands:** set `type` to `"user"` or `"message"`.
 - **Suggestions:** give an option an `autocomplete` function that returns them.
+- **Translations:** set `nameTranslations` and `descriptionTranslations`.
+- **Everywhere:** with `userInstall`, people can add the bot to their account and use the command in any chat.
 
 Discord expects an answer within 3 seconds. If you need longer, call `await interaction.defer()` first
 and `await interaction.editReply(...)` when you are done. Add `ephemeral: true` to a reply to show it
@@ -167,6 +179,30 @@ client.command({
 Members also have `timeout()`, `ban()`, `addRole()`, `setNickname()` and `can()`. Servers, channels
 and roles can be created, edited and deleted. See the
 [moderation guide](https://aypajs.github.io/Aypa/guide/moderation).
+
+## Voice channels
+
+See who is in a voice channel, and move, mute or disconnect them:
+
+```ts
+client.on("voiceChange", ({ userId, before, after }) => {
+  if (!before && after) console.log(`${userId} joined ${after.channel?.name}`);
+});
+```
+
+This needs the `guildVoiceStates` intent. See the
+[voice guide](https://aypajs.github.io/Aypa/guide/voice).
+
+## Invites, emojis, scheduled events and the audit log
+
+```ts
+const guild = client.guilds.get("SERVER_ID");
+
+const kicks = await guild?.fetchAuditLog({ action: "memberKick" });
+const events = await guild?.fetchScheduledEvents();
+```
+
+See the [guide](https://aypajs.github.io/Aypa/guide/server-tools).
 
 ## Buttons, menus and forms
 
@@ -242,7 +278,8 @@ Aypa restores it when the bot reconnects.
 | `error`         | `Error`                                | The connection failed for good, or one of your handlers threw  |
 | `raw`           | Discord's packet                       | Any gateway event, exactly as Discord sent it                  |
 
-There are also events for servers, members, bans, channels, roles and reactions. See the
+There are also events for servers, members, bans, channels, roles, reactions, voice channels,
+polls, invites and more. See the
 [full list](https://aypajs.github.io/Aypa/guide/events).
 
 Always listen to `error`. As with any Node.js event emitter, an `error` event without a listener

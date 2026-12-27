@@ -117,6 +117,58 @@ client.command({
 
 Use `type: "message"` to receive a `Message` instead.
 
+## Translations
+
+Show commands in each user's own language. `description` is used for all other languages.
+
+```ts
+client.command({
+  name: "roll",
+  description: "Roll a dice",
+  nameTranslations: { de: "würfeln", fr: "lancer" },
+  descriptionTranslations: { de: "Einen Würfel werfen", fr: "Lancer un dé" },
+  options: {
+    sides: {
+      type: "integer",
+      description: "How many sides",
+      nameTranslations: { de: "seiten" },
+    },
+  },
+  run: (interaction, { sides = 6 }) => interaction.reply(`${1 + Math.floor(Math.random() * sides)}`),
+});
+```
+
+Your handler always gets the original names. Choices can have `nameTranslations` too. For
+subcommands, translate every part of the name: `"tag add"` becomes `"etikett neu"`.
+
+To answer in the user's language, check `interaction.locale`.
+
+## Commands that work everywhere
+
+People can add a bot to their own account instead of a server. With `userInstall`, they can then use
+the command in every server, direct message and group chat:
+
+```ts
+client.command({
+  name: "coin",
+  description: "Flip a coin",
+  userInstall: true,
+  run: (interaction) => interaction.reply(Math.random() < 0.5 ? "Heads" : "Tails"),
+});
+
+await client.syncCommands();
+```
+
+Turn on **User Install** for your bot in the [developer portal](https://discord.com/developers/applications)
+under **Installation**, and share the install link from that page. This only works for commands synced
+without a `guildId`.
+
+::: warning The bot may not be in the server
+Then `interaction.guild` and `interaction.channel` are `null`, and the bot cannot use
+`client.sendMessage()` there. Answer with the interaction itself: `reply()`, `editReply()` and up to
+five `followUp()` messages.
+:::
+
 ## Who can use a command
 
 | Setting | Effect |
@@ -124,6 +176,7 @@ Use `type: "message"` to receive a `Message` instead.
 | `defaultMemberPermissions` | Permissions a member needs, such as `["ManageMessages"]`. Server admins can change this. |
 | `guildOnly` | Hides the command in direct messages |
 | `nsfw` | Limits the command to age-restricted channels |
+| `userInstall` | Lets people use it [everywhere](#commands-that-work-everywhere) |
 
 ```ts
 client.command({

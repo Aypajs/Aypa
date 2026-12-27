@@ -36,6 +36,13 @@ client.on("messageCreate", async (message) => {
 | `banAdd`, `banRemove` | `{ guildId, user }` | Someone was banned or unbanned | `guildModeration` |
 | `reactionAdd` | `{ userId, channelId, messageId, guildId, emoji, member }` | Someone reacted | `guildMessageReactions` |
 | `reactionRemove` | The same, without `member` | A reaction was removed | `guildMessageReactions` |
+| `voiceChange` | `{ guildId, userId, member, before, after }` | Someone [joined, left or moved](./voice#joining-and-leaving) in voice channels | `guildVoiceStates` |
+| `pollVoteAdd`, `pollVoteRemove` | `{ userId, channelId, messageId, guildId, answerId }` | Someone voted in a [poll](./polls), or took it back | `guildMessagePolls` |
+| `inviteCreate` | `Invite` | An [invite](./server-tools#invites) was made | `guildInvites` |
+| `inviteDelete` | `{ code, channelId, guildId }` | An invite was deleted | `guildInvites` |
+| `emojisUpdate` | `{ guildId, emojis, old }` | The server's emojis changed | `guildExpressions` |
+| `scheduledEventCreate`, `scheduledEventUpdate`, `scheduledEventDelete` | `ScheduledEvent` | A [scheduled event](./server-tools#scheduled-events) was created, changed or deleted | `guildScheduledEvents` |
+| `auditLogEntry` | `AuditLogEntry` | Something was added to the [audit log](./server-tools#audit-log) | `guildModeration` |
 
 All of these need the `guilds` intent as well. The old version is `undefined` if it was not
 [remembered](./servers#what-aypa-remembers).

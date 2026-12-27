@@ -34,31 +34,36 @@ Your editor shows a description for everything below as you type.
 | `fetchMessages(channelId, { limit, before, after, around })` | Gets up to 100 messages |
 | `deleteMessages(channelId, messageIds, reason)` | Deletes many messages at once |
 | `sendDirectMessage(userId, message)` | Sends a direct message |
+| `fetchInvite(codeOrLink)` | Looks up an [invite](./guide/server-tools#invites) |
 | `fetchUser(id)`, `fetchChannel(id)`, `fetchGuild(id)` | Asks Discord for a user, channel or server |
 | `rest` | Calls [any endpoint](./guide/rest) |
 
 ## Message
 
 `id`, `channelId`, `channel`, `guildId`, `guild`, `content`, `author`, `member`, `embeds`,
-`attachments`, `createdAt`, `editedAt`, `raw`, `reply()`, `edit()`, `delete()`, `react()`,
-`removeReaction()`, `pin()`, `unpin()`, `startThread()`, `waitForClick()`
+`attachments`, `poll`, `forwarded`, `createdAt`, `editedAt`, `raw`, `reply()`, `edit()`, `delete()`,
+`forward()`, `react()`, `removeReaction()`, `fetchReactions()`, `pin()`, `unpin()`, `startThread()`,
+`waitForClick()`, `fetchVoters()`, `endPoll()`
 
 ## Guild
 
-`id`, `name`, `description`, `ownerId`, `iconURL`, `memberCount`, `roles`, `channels`, `raw`,
-`edit()`, `leave()`, `fetchMember()`, `fetchChannels()`, `fetchBans()`, `ban()`, `unban()`,
-`createChannel()`, `createRole()`, `fetchWebhooks()`
+`id`, `name`, `description`, `ownerId`, `iconURL`, `memberCount`, `roles`, `channels`,
+`emojis`, `voiceStates`, `raw`, `edit()`, `leave()`, `fetchMember()`, `fetchMembers()`,
+`searchMembers()`, `fetchVoiceState()`, `fetchChannels()`, `fetchBans()`, `ban()`, `unban()`,
+`createChannel()`, `createRole()`, `createEmoji()`, `fetchEmojis()`, `createScheduledEvent()`,
+`fetchScheduledEvents()`, `fetchInvites()`, `fetchAuditLog()`, `fetchWebhooks()`
 
 ## Channel
 
-`id`, `name`, `type`, `topic`, `position`, `nsfw`, `isThread`, `parentId`, `guildId`, `guild`, `raw`,
-`send()`, `fetchMessage()`, `fetchMessages()`, `deleteMessages()`, `createThread()`, `edit()`,
-`delete()`, `waitForMessage()`, `createWebhook()`, `fetchWebhooks()`
+`id`, `name`, `type`, `topic`, `position`, `nsfw`, `isThread`, `parentId`, `guildId`, `guild`,
+`voiceStates`, `raw`, `send()`, `fetchMessage()`, `fetchMessages()`, `fetchPins()`,
+`deleteMessages()`, `createThread()`, `edit()`, `delete()`, `waitForMessage()`, `createInvite()`,
+`fetchInvites()`, `createWebhook()`, `fetchWebhooks()`
 
 ## Member
 
 `id`, `user`, `nickname`, `displayName`, `avatarURL`, `roleIds`, `permissions`, `joinedAt`,
-`timedOutUntil`, `guildId`, `guild`, `raw`, `can()`, `outranks()`, `timeout()`, `removeTimeout()`,
+`timedOutUntil`, `voice`, `guildId`, `guild`, `raw`, `can()`, `outranks()`, `timeout()`, `removeTimeout()`,
 `kick()`, `ban()`, `addRole()`, `removeRole()`, `setNickname()`, `send()`
 
 ## Role
@@ -67,6 +72,28 @@ Your editor shows a description for everything below as you type.
 `edit()`, `delete()`
 
 Put a member, channel or role in a string to mention it.
+
+## VoiceState
+
+`userId`, `channelId`, `channel`, `guildId`, `guild`, `muted`, `deafened`, `selfMuted`,
+`selfDeafened`, `streaming`, `camera`, `raw`, `moveTo()`, `disconnect()`, `setMuted()`, `setDeafened()`
+
+## Invite
+
+`code`, `url`, `guildId`, `channelId`, `inviter`, `uses`, `maxUses`, `expiresAt`, `raw`, `delete()`
+
+## Emoji
+
+`id`, `name`, `animated`, `url`, `guildId`, `raw`, `edit()`, `delete()`
+
+## ScheduledEvent
+
+`id`, `name`, `description`, `status`, `startsAt`, `endsAt`, `channelId`, `location`, `creatorId`,
+`userCount`, `url`, `guildId`, `raw`, `edit()`, `start()`, `end()`, `delete()`, `fetchUsers()`
+
+## AuditLogEntry
+
+`id`, `action`, `user`, `userId`, `targetId`, `reason`, `changes`, `createdAt`, `guildId`, `raw`
 
 ## Webhook
 

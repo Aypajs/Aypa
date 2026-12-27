@@ -9,6 +9,8 @@ A `Member` is a user in a server, with their nickname, roles and permissions the
 | `message.member` | Who wrote the message |
 | The `memberAdd` event | Who joined |
 | `guild.fetchMember(userId)` | Anyone in the server |
+| `guild.searchMembers(text)` | Members whose name starts with a text |
+| `guild.fetchMembers()` | [All members](#listing-members) |
 
 ## A moderation command
 
@@ -92,6 +94,25 @@ channel's own settings. For `interaction.member`, Discord has already worked out
 the current channel, so you don't need to pass it.
 
 Administrators and the owner can do everything, and someone who is timed out can only read.
+
+## Listing members
+
+```ts
+const guild = client.guilds.get("SERVER_ID")!;
+
+const [anna] = await guild.searchMembers("anna", { limit: 1 });
+
+const everyone = await guild.fetchMembers({ limit: Infinity });
+const helpers = everyone.filter((member) => member.roleIds.includes("ROLE_ID"));
+```
+
+`fetchMembers()` needs the privileged `guildMembers` intent. It returns 1,000 members unless you set
+a `limit`, and asks Discord once for every 1,000, so avoid listing everyone in very large servers. Aypa
+does not remember the members, so keep the result if you need it again.
+
+## Voice channels
+
+`member.voice` lets you move, mute and disconnect someone. See [Voice channels](./voice).
 
 ## Welcoming people
 

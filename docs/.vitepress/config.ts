@@ -23,6 +23,7 @@ export default defineConfig({
           { text: "Getting started", link: "/guide/getting-started" },
           { text: "Messages", link: "/guide/messages" },
           { text: "Message layouts", link: "/guide/layouts" },
+          { text: "Polls", link: "/guide/polls" },
           { text: "Events and intents", link: "/guide/events" },
           { text: "Bot status", link: "/guide/status" },
         ],
@@ -42,6 +43,8 @@ export default defineConfig({
         items: [
           { text: "Members and moderation", link: "/guide/moderation" },
           { text: "Channels and roles", link: "/guide/servers" },
+          { text: "Voice channels", link: "/guide/voice" },
+          { text: "Invites, emojis and events", link: "/guide/server-tools" },
           { text: "Webhooks", link: "/guide/webhooks" },
         ],
       },

@@ -20,7 +20,8 @@ await client.sendMessage("CHANNEL_ID", {
 `data` can be a string, a `Buffer` or a `Blob`.
 
 To arrange text, images and buttons yourself, use a [layout](./layouts) instead of `content` and
-`embeds`.
+`embeds`. There are also [polls](./polls), and `stickers` takes the IDs of up to three stickers of the
+server.
 
 ## Working with a message
 
@@ -29,6 +30,7 @@ await message.reply("Got it");
 await message.edit("Updated"); // only the bot's own messages
 await message.react("👍");
 await message.pin();
+await message.forward("OTHER_CHANNEL_ID");
 await message.startThread({ name: "Discussion" });
 await message.delete();
 ```
@@ -50,6 +52,33 @@ You get up to 100 messages at a time, newest first. Use `before` with a message 
 ::: warning
 Discord refuses to bulk delete messages older than two weeks. Use `message.delete()` for those.
 :::
+
+## Pins and reactions
+
+```ts
+const channel = client.channels.get("CHANNEL_ID")!;
+for (const { message, pinnedAt } of await channel.fetchPins()) {
+  console.log(pinnedAt, message.content);
+}
+
+const fans = await message.fetchReactions("👍");
+console.log(fans.map((user) => user.tag));
+```
+
+You get up to 50 pins and 100 users at a time. For the next ones, pass the last `pinnedAt` as
+`before`, or the last user's ID as `after`.
+
+## Forwarded messages
+
+A forwarded message has no content of its own. The copy is in `message.forwarded`:
+
+```ts
+client.on("messageCreate", (message) => {
+  if (message.forwarded) console.log(message.forwarded.content);
+});
+```
+
+Discord does not say who wrote the original.
 
 ## Direct messages
 
