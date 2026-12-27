@@ -3,7 +3,7 @@ import { Cache } from "./cache.js";
 import type { CommandOption } from "./commands/options.js";
 import { Commands, type MessageCommand, type SlashCommand, type UserCommand } from "./commands/registry.js";
 import { emojiName, emojiSegment } from "./components/emoji.js";
-import { AypaError, UserError } from "./errors.js";
+import { AypaError, DiscordAPIError, UserError } from "./errors.js";
 import type { DisconnectInfo } from "./gateway/gateway.js";
 import { type IntentName, Intents, resolveIntents } from "./gateway/intents.js";
 import { type Shard, shardOf, type ShardOptions, Shards } from "./gateway/shards.js";
@@ -53,6 +53,18 @@ const NEEDED_INTENTS: { [K in keyof ClientEvents]?: readonly IntentName[] } = {
   messageCreate: ["guildMessages", "directMessages"],
   messageUpdate: ["guildMessages", "directMessages"],
   messageDelete: ["guildMessages", "directMessages"],
+  guildAdd: ["guilds"],
+  guildUpdate: ["guilds"],
+  guildRemove: ["guilds"],
+  channelCreate: ["guilds"],
+  channelUpdate: ["guilds"],
+  channelDelete: ["guilds"],
+  threadCreate: ["guilds"],
+  threadUpdate: ["guilds"],
+  threadDelete: ["guilds"],
+  roleCreate: ["guilds"],
+  roleUpdate: ["guilds"],
+  roleDelete: ["guilds"],
   memberAdd: ["guildMembers"],
   memberUpdate: ["guildMembers"],
   memberRemove: ["guildMembers"],
@@ -98,6 +110,9 @@ export type ErrorReply = (
   error: Error,
   interaction: CommandInteraction | ComponentInteraction | ModalInteraction,
 ) => string | ReplyOptions | null | undefined | void;
+
+/** Discord's error codes for an interaction that is unknown, answered already or too old. */
+const CANNOT_REPLY: ReadonlySet<unknown> = new Set([10015, 10062, 40060, 50027]);
 
 const defaultErrorReply: ErrorReply = (error) =>
   error instanceof UserError ? error.message : "Something went wrong. Please try again later.";
@@ -544,8 +559,9 @@ export class Client extends EventEmitter<ClientEvents> {
         const message = this.#errorReply(toError(error), interaction);
         if (message) await interaction.notify(message);
       } catch (failure) {
-        // Often fails for the same reason as the handler, which was reported already.
-        if (forUser || !(failure instanceof AypaError)) this.#report(failure);
+        // The interaction may have run out or been answered elsewhere, which is often why the handler failed.
+        const expected = failure instanceof DiscordAPIError && CANNOT_REPLY.has(failure.code);
+        if (forUser || !expected) this.#report(failure);
       }
     }
   }
