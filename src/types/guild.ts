@@ -118,6 +118,23 @@ export interface RawScheduledEvent {
   image?: string | null;
 }
 
+export interface RawInvite {
+  code: string;
+  guild?: { id: string; name: string; icon: string | null };
+  channel?: { id: string; type: number; name?: string | null } | null;
+  inviter?: RawUser;
+  expires_at?: string | null;
+  approximate_member_count?: number;
+  approximate_presence_count?: number;
+  // Only for invites of a server the bot manages
+  uses?: number;
+  max_uses?: number;
+  /** In seconds. */
+  max_age?: number;
+  temporary?: boolean;
+  created_at?: string;
+}
+
 export interface RawStageInstance {
   id: string;
   guild_id: string;
@@ -125,6 +142,11 @@ export interface RawStageInstance {
   topic: string;
   privacy_level: number;
   guild_scheduled_event_id?: string | null;
+}
+
+export interface RawAuditLog {
+  audit_log_entries: RawAuditLogEntry[];
+  users: RawUser[];
 }
 
 export interface RawAuditLogEntry {

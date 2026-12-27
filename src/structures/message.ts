@@ -1,4 +1,5 @@
 import type { Client } from "../client.js";
+import { emojiSegment } from "../components/emoji.js";
 import { AypaError } from "../errors.js";
 import type { ComponentInteraction } from "../interactions/component.js";
 import type { FileUpload } from "../rest/rest.js";
@@ -8,19 +9,22 @@ import type {
   RawAttachment,
   RawChannel,
   RawEmbed,
+  RawForwardedMessage,
   RawMessage,
   RawMessageBody,
   RawMessageComponent,
+  RawUser,
 } from "../types/index.js";
 import { Channel, threadBody, type ThreadOptions } from "./channel.js";
 import type { Guild } from "./guild.js";
 import { Member } from "./member.js";
+import { type Poll, pollBody, type PollOptions, readPoll } from "./poll.js";
+import { createdAt } from "./snowflake.js";
 import { User } from "./user.js";
 import type { WaitOptions } from "../waiters.js";
 
 /** Marks a message that is made of layout components. */
 const LAYOUT_FLAG = 1 << 15;
-const DISCORD_EPOCH = 1420070400000n;
 
 export interface AllowedMentions {
   /** Allow @everyone and @here. Default: false. */
@@ -39,11 +43,15 @@ export interface MessageOptions {
   components?: RawMessageComponent[];
   /**
    * Builds the whole message out of `text()`, `section()`, `container()` and other parts, including
-   * rows of buttons. Replaces `content`, `embeds` and `components`.
+   * rows of buttons. Replaces `content`, `embeds`, `components`, `poll` and `stickers`.
    */
   layout?: RawMessageComponent[];
   /** Files to upload. When editing, these replace the existing attachments. */
   files?: readonly FileUpload[];
+  /** Lets people vote. Cannot be added to or changed in a message that was already sent. */
+  poll?: PollOptions;
+  /** IDs of up to 3 stickers of the same server. */
+  stickers?: readonly string[];
   allowedMentions?: AllowedMentions;
   /** Message flags bitfield. */
   flags?: number;
@@ -134,8 +142,18 @@ export class Message {
     return this.raw.attachments;
   }
 
+  /** The poll and its votes. Null if the message has none. */
+  get poll(): Poll | null {
+    return this.raw.poll ? readPoll(this.raw.poll) : null;
+  }
+
+  /** The copied message, if this one was forwarded. */
+  get forwarded(): RawForwardedMessage | null {
+    return this.raw.message_snapshots?.[0]?.message ?? null;
+  }
+
   get createdAt(): Date {
-    return new Date(Number((BigInt(this.id) >> 22n) + DISCORD_EPOCH));
+    return createdAt(this.id);
   }
 
   get editedAt(): Date | null {
@@ -156,6 +174,14 @@ export class Message {
     return this.#client.deleteMessage(this.channelId, this.id, reason);
   }
 
+  /** Sends a copy of the message to another channel. The bot has to be able to read the message. */
+  async forward(channelId: string): Promise<Message> {
+    const raw = await this.#client.rest.post<RawMessage>(`/channels/${segment(channelId)}/messages`, {
+      body: { message_reference: { type: 1, channel_id: this.channelId, message_id: this.id } },
+    });
+    return new Message(this.#client, raw);
+  }
+
   /** Reacts with a unicode emoji ("👍") or a custom one ("name:id"). */
   react(emoji: string): Promise<void> {
     return this.#client.addReaction(this.channelId, this.id, emoji);
@@ -164,7 +190,27 @@ export class Message {
   /** Removes the bot's own reaction, or another user's. */
   async removeReaction(emoji: string, userId = "@me"): Promise<void> {
     const user = userId === "@me" ? userId : segment(userId);
-    await this.#client.rest.delete(`${this.#path}/reactions/${segment(emoji)}/${user}`);
+    await this.#client.rest.delete(`${this.#path}/reactions/${emojiSegment(emoji)}/${user}`);
+  }
+
+  /** The users who reacted with an emoji, up to 100 at a time in order of user ID. */
+  async fetchReactions(emoji: string, { limit = 100, after }: { limit?: number; after?: string } = {}): Promise<User[]> {
+    const users = await this.#client.rest.get<RawUser[]>(`${this.#path}/reactions/${emojiSegment(emoji)}`, {
+      query: { limit, after },
+    });
+    return users.map((raw) => new User(raw));
+  }
+
+  /** The users who voted for an answer of the poll, up to 100 at a time in order of user ID. */
+  async fetchVoters(answerId: number, { limit = 100, after }: { limit?: number; after?: string } = {}): Promise<User[]> {
+    const path = `/channels/${this.channelId}/polls/${this.id}/answers/${answerId}`;
+    const { users } = await this.#client.rest.get<{ users: RawUser[] }>(path, { query: { limit, after } });
+    return users.map((raw) => new User(raw));
+  }
+
+  /** Ends the poll now. Only works on the bot's own polls. */
+  async endPoll(): Promise<Message> {
+    return new Message(this.#client, await this.#client.rest.post(`/channels/${this.channelId}/polls/${this.id}/expire`));
   }
 
   async pin(reason?: string): Promise<void> {
@@ -215,6 +261,9 @@ export function messageBody(
   if (layout && (options.content || options.embeds?.length || options.components?.length)) {
     throw new AypaError("A message with a layout cannot have content, embeds or components. Put them in the layout");
   }
+  if (layout && (options.poll || options.stickers?.length)) {
+    throw new AypaError("A message with a layout cannot have a poll or stickers. Send them in another message");
+  }
   // Discord refuses to turn a message into a layout while it still has these.
   const cleared = layout && editing ? null : undefined;
   return {
@@ -224,6 +273,8 @@ export function messageBody(
     flags: layout ? (options.flags ?? 0) | LAYOUT_FLAG : options.flags,
     allowed_mentions: mentionBody({ ...defaults, ...options.allowedMentions }),
     message_reference: options.replyTo ? { message_id: options.replyTo } : undefined,
+    poll: options.poll && pollBody(options.poll),
+    sticker_ids: options.stickers,
     attachments: options.files?.map((file, id) => ({ id, filename: file.name })),
   };
 }

@@ -3,6 +3,7 @@ import type { Channel } from "../structures/channel.js";
 import type { Member } from "../structures/member.js";
 import type { Role } from "../structures/role.js";
 import type { User } from "../structures/user.js";
+import type { Translations } from "./registry.js";
 import type { RawAttachment } from "../types/index.js";
 
 const OPTION_TYPES = {
@@ -26,6 +27,8 @@ export type Autocomplete<T> = (
 
 interface OptionBase {
   description: string;
+  nameTranslations?: Translations;
+  descriptionTranslations?: Translations;
   /** Default: false. */
   required?: boolean;
 }
@@ -90,7 +93,9 @@ export type OptionValues<O extends Record<string, CommandOption>> = {
 export interface OptionBody {
   type: number;
   name: string;
+  name_localizations?: Translations;
   description: string;
+  description_localizations?: Translations;
   options?: OptionBody[];
 }
 
@@ -99,7 +104,9 @@ export function optionsBody(options: Record<string, CommandOption> = {}): Option
     .map(([name, option]) => ({
       type: OPTION_TYPES[option.type],
       name,
+      name_localizations: option.nameTranslations,
       description: option.description,
+      description_localizations: option.descriptionTranslations,
       required: option.required ?? false,
       ...("choices" in option && { choices: option.choices?.map(choiceBody) }),
       ...("autocomplete" in option && { autocomplete: option.autocomplete !== undefined }),

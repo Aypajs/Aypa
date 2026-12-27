@@ -1,9 +1,11 @@
 import type { Client } from "../client.js";
-import type { RawChannel, RawMessage, RawWebhook } from "../types/index.js";
+import type { RawChannel, RawInvite, RawMessage, RawWebhook } from "../types/index.js";
 import type { WaitOptions } from "../waiters.js";
 import type { Guild } from "./guild.js";
-import { type FetchMessagesOptions, filesOf, type Message, messageBody, type MessageOptions } from "./message.js";
+import { Invite, inviteBody, type InviteOptions } from "./invite.js";
+import { type FetchMessagesOptions, filesOf, Message, messageBody, type MessageOptions } from "./message.js";
 import { type PermissionInput, resolvePermissions } from "./permissions.js";
+import type { VoiceState } from "./voice.js";
 import { type CreateWebhookOptions, Webhook, webhookBody } from "./webhook.js";
 
 /** Allows or denies permissions in one channel, for one role or member. */
@@ -123,6 +125,11 @@ export class Channel {
     return this.type >= 10 && this.type <= 12;
   }
 
+  /** Who is in this voice channel. Needs the `guildVoiceStates` intent and the server to be cached. */
+  get voiceStates(): VoiceState[] {
+    return [...(this.guild?.voiceStates.values() ?? [])].filter(({ channelId }) => channelId === this.id);
+  }
+
   send(message: string | MessageOptions): Promise<Message> {
     return this.#client.sendMessage(this.id, message);
   }
@@ -139,6 +146,15 @@ export class Channel {
   /** Discord refuses this for messages older than two weeks. */
   deleteMessages(messageIds: readonly string[], reason?: string): Promise<void> {
     return this.#client.deleteMessages(this.id, messageIds, reason);
+  }
+
+  /** Pinned messages, the last pinned first, up to 50 at a time. For more, pass the last `pinnedAt` as `before`. */
+  async fetchPins({ limit, before }: { limit?: number; before?: Date } = {}): Promise<{ message: Message; pinnedAt: Date }[]> {
+    const { items } = await this.#client.rest.get<{ items: { pinned_at: string; message: RawMessage }[] }>(
+      `/channels/${this.id}/messages/pins`,
+      { query: { limit, before: before?.toISOString() } },
+    );
+    return items.map((pin) => ({ message: new Message(this.#client, pin.message), pinnedAt: new Date(pin.pinned_at) }));
   }
 
   /**
@@ -170,6 +186,21 @@ export class Channel {
       reason: options.reason,
     });
     return new Channel(this.#client, raw);
+  }
+
+  /** Needs the `CreateInstantInvite` permission. */
+  async createInvite(options: InviteOptions = {}): Promise<Invite> {
+    const raw = await this.#client.rest.post<RawInvite>(`/channels/${this.id}/invites`, {
+      body: inviteBody(options),
+      reason: options.reason,
+    });
+    return new Invite(this.#client, raw);
+  }
+
+  /** Needs the `ManageChannels` permission. */
+  async fetchInvites(): Promise<Invite[]> {
+    const invites = await this.#client.rest.get<RawInvite[]>(`/channels/${this.id}/invites`);
+    return invites.map((raw) => new Invite(this.#client, raw));
   }
 
   /** Needs the `ManageWebhooks` permission. */

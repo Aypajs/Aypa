@@ -61,11 +61,36 @@ export interface RawPoll {
   };
 }
 
+/** The body for a new poll. */
+export interface RawPollBody {
+  question: { text: string };
+  answers: { poll_media: { text: string; emoji?: { id?: string; name?: string } } }[];
+  /** In hours. */
+  duration?: number;
+  allow_multiselect?: boolean;
+}
+
 export interface RawMessageReference {
+  /** 0 for a reply, 1 for a forwarded message. */
   type?: number;
   message_id?: string;
   channel_id?: string;
   guild_id?: string;
+}
+
+/** The copy that a forwarded message contains. It does not say who wrote the original. */
+export interface RawForwardedMessage {
+  content: string;
+  timestamp: string;
+  edited_timestamp: string | null;
+  mentions: RawUser[];
+  mention_roles: string[];
+  attachments: RawAttachment[];
+  embeds: RawEmbed[];
+  components?: RawMessageComponent[];
+  sticker_items?: { id: string; name: string; format_type: number }[];
+  flags?: number;
+  type: number;
 }
 
 export interface RawMessage {
@@ -96,6 +121,8 @@ export interface RawMessage {
   application_id?: string;
   flags?: number;
   message_reference?: RawMessageReference;
+  /** Set on forwarded messages. */
+  message_snapshots?: { message: RawForwardedMessage }[];
   /** The message this one replies to. Null if it was deleted. */
   referenced_message?: RawMessage | null;
   thread?: RawChannel;
@@ -110,6 +137,8 @@ export interface RawMessageBody {
   flags?: number;
   allowed_mentions?: RawAllowedMentions;
   message_reference?: { message_id: string };
+  sticker_ids?: readonly string[];
+  poll?: RawPollBody;
   attachments?: { id: number; filename: string }[];
 }
 

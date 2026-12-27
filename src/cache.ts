@@ -1,19 +1,24 @@
 import type { Client } from "./client.js";
 import { Channel } from "./structures/channel.js";
+import type { Emoji } from "./structures/emoji.js";
 import { Guild } from "./structures/guild.js";
 import { Role } from "./structures/role.js";
-import type { GatewayEvents, RawChannel, RawGuild, RawRole } from "./types/index.js";
+import { VoiceState } from "./structures/voice.js";
+import type { GatewayEvents, RawChannel, RawEmoji, RawGuild, RawRole, RawVoiceState } from "./types/index.js";
 
-/** Remembers servers, channels and roles. Members and messages are left out, as they need the most memory. */
+/** Remembers servers, channels, roles and who is in a voice channel. Members and messages are left out, as they need the most memory. */
 export class Cache {
   readonly guilds = new Map<string, Guild>();
   readonly channels = new Map<string, Channel>();
   readonly #client: Client;
   readonly #enabled: boolean;
+  /** Whether Discord tells us when voice states change. */
+  readonly #voice: boolean;
 
-  constructor(client: Client, enabled: boolean) {
+  constructor(client: Client, enabled: boolean, voice: boolean) {
     this.#client = client;
     this.#enabled = enabled;
+    this.#voice = voice;
   }
 
   addGuild(data: GatewayEvents["GUILD_CREATE"]): Guild {
@@ -21,7 +26,11 @@ export class Cache {
     const { channels, threads, members, presences, voice_states, stage_instances, guild_scheduled_events, ...raw } = data;
     this.removeGuild(raw.id);
     const own = new Map<string, Channel>();
-    const guild = new Guild(this.#client, raw, own, raw.member_count);
+    const voice = new Map<string, VoiceState>();
+    for (const { member: _, ...state } of this.#voice ? voice_states : []) {
+      voice.set(state.user_id, new VoiceState(this.#client, raw.id, state));
+    }
+    const guild = new Guild(this.#client, raw, own, raw.member_count, voice);
     for (const channel of [...channels, ...threads]) {
       own.set(channel.id, new Channel(this.#client, { ...channel, guild_id: raw.id }));
     }
@@ -34,7 +43,7 @@ export class Cache {
 
   updateGuild(raw: RawGuild): Guild {
     const old = this.guilds.get(raw.id);
-    const guild = new Guild(this.#client, raw, old?.channels, old?.memberCount);
+    const guild = new Guild(this.#client, raw, old?.channels, old?.memberCount, old?.voiceStates);
     if (old) this.guilds.set(raw.id, guild);
     return guild;
   }
@@ -70,6 +79,24 @@ export class Cache {
       siblings.delete(channel.id);
       this.channels.delete(channel.id);
     }
+  }
+
+  /** Returns the state before and after. Before is undefined if the server is not cached. */
+  setVoiceState(guildId: string, { member: _, ...raw }: RawVoiceState): { before: VoiceState | null | undefined; after: VoiceState | null } {
+    const states = this.guilds.get(guildId)?.voiceStates as Map<string, VoiceState> | undefined;
+    const before = states && (states.get(raw.user_id) ?? null);
+    const after = raw.channel_id === null ? null : new VoiceState(this.#client, guildId, raw);
+    if (after) states?.set(raw.user_id, after);
+    else states?.delete(raw.user_id);
+    return { before, after };
+  }
+
+  /** Returns the emojis from before, if the server is cached. */
+  setEmojis(guildId: string, emojis: RawEmoji[]): Emoji[] | undefined {
+    const guild = this.guilds.get(guildId);
+    const old = guild?.emojis;
+    if (guild) guild.raw.emojis = emojis;
+    return old;
   }
 
   setRole(guildId: string, raw: RawRole): Role {

@@ -82,7 +82,10 @@ interface RawInteractionBase {
   locale: string;
   guild_locale?: string;
   app_permissions: string;
+  /** 0 in a server, 1 in the bot's direct messages, 2 in other direct messages and group chats. */
   context?: number;
+  /** Who installed the bot for this command, by kind: "0" has the server's ID, "1" the user's ID. */
+  authorizing_integration_owners?: Record<string, string>;
 }
 
 export interface RawCommandInteraction extends RawInteractionBase {

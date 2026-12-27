@@ -3,6 +3,7 @@ import { AypaError } from "../errors.js";
 import { Rest, type RestOptions } from "../rest/rest.js";
 import { segment } from "../rest/route.js";
 import type { RawMessage, RawWebhook } from "../types/index.js";
+import { imageData } from "./image.js";
 import { type AllowedMentions, filesOf, messageBody, type MessageOptions } from "./message.js";
 
 export interface WebhookOptions {
@@ -29,7 +30,7 @@ export interface EditWebhookOptions {
   reason?: string;
 }
 
-export interface WebhookMessageOptions extends Omit<MessageOptions, "replyTo"> {
+export interface WebhookMessageOptions extends Omit<MessageOptions, "replyTo" | "stickers"> {
   /** Replaces the webhook's name for this message. */
   username?: string;
   /** Replaces the webhook's avatar for this message. */
@@ -201,11 +202,4 @@ export function webhookBody({ name, avatar }: CreateWebhookOptions): object {
 
 function withComponents(message: string | MessageOptions): true | undefined {
   return typeof message === "object" && (message.components || message.layout) ? true : undefined;
-}
-
-/** Discord takes images as data URLs. The first byte tells the four supported formats apart. */
-function imageData(image: Uint8Array): string {
-  const type = ({ 0x89: "png", 0xff: "jpeg", 0x47: "gif", 0x52: "webp" } as Record<number, string>)[image[0] ?? 0];
-  if (!type) throw new AypaError("The avatar has to be a PNG, JPEG, GIF or WebP image");
-  return `data:image/${type};base64,${Buffer.from(image).toString("base64")}`;
 }

@@ -8,6 +8,7 @@ import type { Message, MessageOptions } from "./message.js";
 import { ALL_PERMISSIONS, permissionBit, type PermissionName, Permissions } from "./permissions.js";
 import type { Role } from "./role.js";
 import { User } from "./user.js";
+import type { VoiceState } from "./voice.js";
 
 /** 28 days, the longest Discord allows. */
 const MAX_TIMEOUT_MINUTES = 28 * 24 * 60;
@@ -76,6 +77,14 @@ export class Member {
   /** Null for some guests. */
   get joinedAt(): Date | null {
     return this.raw.joined_at ? new Date(this.raw.joined_at) : null;
+  }
+
+  /**
+   * The voice channel they are in, and the actions for it. Null if they are in none. Needs the
+   * `guildVoiceStates` intent and the server to be cached; otherwise use `guild.fetchVoiceState()`.
+   */
+  get voice(): VoiceState | null {
+    return this.guild?.voiceStates.get(this.id) ?? null;
   }
 
   /** When the current timeout ends. Null if the member is not timed out. */

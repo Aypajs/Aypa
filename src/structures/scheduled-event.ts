@@ -1,0 +1,154 @@
+import type { Client } from "../client.js";
+import { AypaError } from "../errors.js";
+import type { RawScheduledEvent, RawUser } from "../types/index.js";
+import { imageData } from "./image.js";
+import { User } from "./user.js";
+
+const STATUSES = ["scheduled", "active", "completed", "canceled"] as const;
+const IN_STAGE = 1;
+const IN_VOICE = 2;
+const ELSEWHERE = 3;
+
+export interface EditScheduledEventOptions {
+  name?: string;
+  description?: string;
+  startsAt?: Date;
+  /** Required for events with a `location`. */
+  endsAt?: Date;
+  /** The voice or stage channel the event is in. */
+  channelId?: string;
+  /** Where the event is, if it is not in a channel: a place or a link. */
+  location?: string;
+  /** The cover: a PNG, JPEG, GIF or WebP image. */
+  image?: Uint8Array;
+  /** Shown in the server's audit log. */
+  reason?: string;
+}
+
+/** An event needs either a `channelId`, or a `location` and `endsAt`. */
+export type ScheduledEventOptions = EditScheduledEventOptions & { name: string; startsAt: Date } & (
+    | { channelId: string; location?: undefined }
+    | { location: string; endsAt: Date; channelId?: undefined }
+  );
+
+/** An event people can sign up for, as shown at the top of a server's channel list. */
+export class ScheduledEvent {
+  readonly #client: Client;
+
+  constructor(
+    client: Client,
+    /** The data exactly as Discord sent it. */
+    readonly raw: RawScheduledEvent,
+  ) {
+    this.#client = client;
+  }
+
+  get id(): string {
+    return this.raw.id;
+  }
+
+  get guildId(): string {
+    return this.raw.guild_id;
+  }
+
+  get name(): string {
+    return this.raw.name;
+  }
+
+  get description(): string | null {
+    return this.raw.description ?? null;
+  }
+
+  get status(): (typeof STATUSES)[number] {
+    return STATUSES[this.raw.status - 1]!;
+  }
+
+  get startsAt(): Date {
+    return new Date(this.raw.scheduled_start_time);
+  }
+
+  get endsAt(): Date | null {
+    return this.raw.scheduled_end_time ? new Date(this.raw.scheduled_end_time) : null;
+  }
+
+  /** Null for events that are not in a channel. */
+  get channelId(): string | null {
+    return this.raw.channel_id;
+  }
+
+  /** Null for events in a channel. */
+  get location(): string | null {
+    return this.raw.entity_metadata?.location ?? null;
+  }
+
+  get creatorId(): string | null {
+    return this.raw.creator_id ?? null;
+  }
+
+  /** How many people signed up. Null in events, because Discord leaves it out of those. */
+  get userCount(): number | null {
+    return this.raw.user_count ?? null;
+  }
+
+  /** Discord shows the event when this link is put in a message. */
+  get url(): string {
+    return `https://discord.com/events/${this.guildId}/${this.id}`;
+  }
+
+  async edit(options: EditScheduledEventOptions): Promise<ScheduledEvent> {
+    return this.#patch(await scheduledEventBody(this.#client, options), options.reason);
+  }
+
+  /** Starts the event now. */
+  start(): Promise<ScheduledEvent> {
+    return this.#patch({ status: 2 });
+  }
+
+  /** Ends an event that has started, or cancels one that has not. */
+  end(): Promise<ScheduledEvent> {
+    return this.#patch({ status: this.status === "active" ? 3 : 4 });
+  }
+
+  async delete(): Promise<void> {
+    await this.#client.rest.delete(this.#path);
+  }
+
+  /** The people who signed up, up to 100 at a time in order of user ID. */
+  async fetchUsers(options: { limit?: number; after?: string } = {}): Promise<User[]> {
+    const users = await this.#client.rest.get<{ user: RawUser }[]>(`${this.#path}/users`, { query: { ...options } });
+    return users.map(({ user }) => new User(user));
+  }
+
+  get #path(): string {
+    return `/guilds/${this.guildId}/scheduled-events/${this.id}`;
+  }
+
+  async #patch(body: object, reason?: string): Promise<ScheduledEvent> {
+    return new ScheduledEvent(this.#client, await this.#client.rest.patch<RawScheduledEvent>(this.#path, { body, reason }));
+  }
+}
+
+export async function scheduledEventBody(client: Client, options: EditScheduledEventOptions): Promise<object> {
+  const { channelId, location } = options;
+  if (channelId !== undefined && location !== undefined) {
+    throw new AypaError("An event has either a channelId or a location, not both");
+  }
+  return {
+    name: options.name,
+    description: options.description,
+    scheduled_start_time: options.startsAt?.toISOString(),
+    scheduled_end_time: options.endsAt?.toISOString(),
+    image: options.image && imageData(options.image),
+    ...(location !== undefined && { entity_type: ELSEWHERE, channel_id: null, entity_metadata: { location } }),
+    ...(channelId !== undefined && {
+      entity_type: await isStage(client, channelId) ? IN_STAGE : IN_VOICE,
+      channel_id: channelId,
+      entity_metadata: null,
+    }),
+  };
+}
+
+/** Discord wants to know which kind of channel it is. */
+async function isStage(client: Client, channelId: string): Promise<boolean> {
+  return (client.channels.get(channelId) ?? (await client.fetchChannel(channelId))).type === 13;
+}

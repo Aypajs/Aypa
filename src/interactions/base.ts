@@ -12,7 +12,7 @@ import type { ComponentInteraction } from "./component.js";
 const EPHEMERAL = 1 << 6;
 
 /** What `reply()` and `followUp()` accept. */
-export interface ReplyOptions extends Omit<MessageOptions, "replyTo"> {
+export interface ReplyOptions extends Omit<MessageOptions, "replyTo" | "stickers"> {
   /** Only show the message to the user who triggered the interaction. */
   ephemeral?: boolean;
 }

@@ -7,6 +7,7 @@ export {
   type DeletedRole,
   type GuildUser,
   type InteractionHandler,
+  type PollVote,
   type Reaction,
   type RemovedGuild,
   type WaitableEvent,
@@ -20,7 +21,7 @@ export type {
   OtherOption,
   StringOption,
 } from "./commands/options.js";
-export type { MessageCommand, SlashCommand, UserCommand } from "./commands/registry.js";
+export type { Locale, MessageCommand, SlashCommand, Translations, UserCommand } from "./commands/registry.js";
 export { button, type ButtonOptions } from "./components/button.js";
 export {
   container,
@@ -59,6 +60,12 @@ export {
 } from "./interactions/index.js";
 export type { FileUpload, Method, RequestOptions, Rest, RestOptions } from "./rest/rest.js";
 export {
+  AuditLogActions,
+  AuditLogEntry,
+  type AuditLogAction,
+  type FetchAuditLogOptions,
+} from "./structures/audit-log.js";
+export {
   Channel,
   type CreateChannelOptions,
   type CreateThreadOptions,
@@ -67,7 +74,9 @@ export {
   type PermissionOverwrite,
   type ThreadOptions,
 } from "./structures/channel.js";
+export { Emoji, type EditEmojiOptions, type EmojiChange, type EmojiOptions } from "./structures/emoji.js";
 export { Guild, type EditGuildOptions, type RawGuildInfo } from "./structures/guild.js";
+export { Invite, type DeletedInvite, type InviteOptions } from "./structures/invite.js";
 export { Member, type BanOptions, type TimeoutOptions } from "./structures/member.js";
 export {
   Message,
@@ -77,8 +86,15 @@ export {
   type MessageOptions,
 } from "./structures/message.js";
 export { Permissions, type PermissionInput, type PermissionName } from "./structures/permissions.js";
+export type { Poll, PollAnswer, PollOptions } from "./structures/poll.js";
 export { Role, type RoleOptions } from "./structures/role.js";
+export {
+  ScheduledEvent,
+  type EditScheduledEventOptions,
+  type ScheduledEventOptions,
+} from "./structures/scheduled-event.js";
 export { User } from "./structures/user.js";
+export { VoiceState, type VoiceChange } from "./structures/voice.js";
 export {
   Webhook,
   WebhookMessage,

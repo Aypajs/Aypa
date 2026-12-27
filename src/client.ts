@@ -2,6 +2,7 @@ import { EventEmitter } from "node:events";
 import { Cache } from "./cache.js";
 import type { CommandOption } from "./commands/options.js";
 import { Commands, type MessageCommand, type SlashCommand, type UserCommand } from "./commands/registry.js";
+import { emojiName, emojiSegment } from "./components/emoji.js";
 import { AypaError } from "./errors.js";
 import type { DisconnectInfo } from "./gateway/gateway.js";
 import { type IntentName, Intents, resolveIntents } from "./gateway/intents.js";
@@ -14,8 +15,11 @@ import type { Interaction } from "./interactions/index.js";
 import { ModalInteraction } from "./interactions/modal.js";
 import { Rest, type RestOptions } from "./rest/rest.js";
 import { segment } from "./rest/route.js";
+import { AuditLogEntry } from "./structures/audit-log.js";
 import { Channel } from "./structures/channel.js";
+import { Emoji, type EmojiChange } from "./structures/emoji.js";
 import { Guild } from "./structures/guild.js";
+import { type DeletedInvite, Invite, inviteCode } from "./structures/invite.js";
 import { Member } from "./structures/member.js";
 import {
   type AllowedMentions,
@@ -26,12 +30,15 @@ import {
   type MessageOptions,
 } from "./structures/message.js";
 import type { Role } from "./structures/role.js";
+import { ScheduledEvent } from "./structures/scheduled-event.js";
 import { User } from "./structures/user.js";
+import type { VoiceChange } from "./structures/voice.js";
 import type {
   GatewayPacket,
   RawChannel,
   RawGuild,
   RawInteraction,
+  RawInvite,
   RawMember,
   RawMessage,
   RawUser,
@@ -50,6 +57,16 @@ const NEEDED_INTENTS: { [K in keyof ClientEvents]?: readonly IntentName[] } = {
   banRemove: ["guildModeration"],
   reactionAdd: ["guildMessageReactions", "directMessageReactions"],
   reactionRemove: ["guildMessageReactions", "directMessageReactions"],
+  voiceChange: ["guildVoiceStates"],
+  pollVoteAdd: ["guildMessagePolls", "directMessagePolls"],
+  pollVoteRemove: ["guildMessagePolls", "directMessagePolls"],
+  inviteCreate: ["guildInvites"],
+  inviteDelete: ["guildInvites"],
+  emojisUpdate: ["guildExpressions"],
+  scheduledEventCreate: ["guildScheduledEvents"],
+  scheduledEventUpdate: ["guildScheduledEvents"],
+  scheduledEventDelete: ["guildScheduledEvents"],
+  auditLogEntry: ["guildModeration"],
 };
 
 /** How long to wait for the next server at the start. Servers with an outage never arrive. */
@@ -108,6 +125,16 @@ export interface AddedReaction extends Reaction {
   member: Member | null;
 }
 
+export interface PollVote {
+  userId: string;
+  channelId: string;
+  messageId: string;
+  /** Null in direct messages. */
+  guildId: string | null;
+  /** The `id` of an answer in `message.poll`. */
+  answerId: number;
+}
+
 export interface ClientEvents {
   /** The bot is online and its servers are loaded. Emitted again if Discord starts a new session after a disconnect. */
   ready: [];
@@ -139,6 +166,29 @@ export interface ClientEvents {
   reactionAdd: [reaction: AddedReaction];
   /** Needs the `guildMessageReactions` or `directMessageReactions` intent. */
   reactionRemove: [reaction: Reaction];
+  /**
+   * Someone joined, left or moved between voice channels, or was muted, started streaming and so on.
+   * Compare the `channelId` of `before` and `after` to tell them apart. Needs the `guildVoiceStates` intent.
+   */
+  voiceChange: [change: VoiceChange];
+  /** Needs the `guildMessagePolls` or `directMessagePolls` intent. */
+  pollVoteAdd: [vote: PollVote];
+  /** Needs the `guildMessagePolls` or `directMessagePolls` intent. */
+  pollVoteRemove: [vote: PollVote];
+  /** Needs the `guildInvites` intent and the `ManageChannels` permission. */
+  inviteCreate: [invite: Invite];
+  /** Needs the `guildInvites` intent and the `ManageChannels` permission. */
+  inviteDelete: [invite: DeletedInvite];
+  /** Emojis were added, changed or removed. Needs the `guildExpressions` intent. */
+  emojisUpdate: [change: EmojiChange];
+  /** Needs the `guildScheduledEvents` intent. */
+  scheduledEventCreate: [event: ScheduledEvent];
+  /** Also when an event starts or ends. Needs the `guildScheduledEvents` intent. */
+  scheduledEventUpdate: [event: ScheduledEvent];
+  /** Needs the `guildScheduledEvents` intent. */
+  scheduledEventDelete: [event: ScheduledEvent];
+  /** Something was added to a server's audit log. Needs the `guildModeration` intent and the `ViewAuditLog` permission. */
+  auditLogEntry: [entry: AuditLogEntry];
   messageCreate: [message: Message];
   messageUpdate: [message: Message];
   /** Emitted once per message, also for bulk deletes. */
@@ -196,7 +246,7 @@ export class Client extends EventEmitter<ClientEvents> {
     Object.defineProperty(this, "waiters", { value: new Waiters() });
     this.#intents = intents;
     const cache = options.cache ?? true;
-    this.#cache = new Cache(this, cache);
+    this.#cache = new Cache(this, cache, (intents & Intents.guildVoiceStates) !== 0);
     this.#loadsGuilds = cache && (intents & Intents.guilds) !== 0;
     this.rest = new Rest(clean, options.rest);
     this.#shards = new Shards(clean, intents, options.shards ?? "auto", this.rest, {
@@ -298,10 +348,11 @@ export class Client extends EventEmitter<ClientEvents> {
 
   /**
    * Replaces the bot's command list on Discord with the registered commands. Commands that are not
-   * registered are removed. Works without connecting.
+   * registered are removed. Works without connecting. Commands with `userInstall` only work outside
+   * the server when they are synced without a `guildId`.
    */
   async syncCommands(options: { guildId?: string } = {}): Promise<void> {
-    const body = this.#commands.body();
+    const body = this.#commands.body(options.guildId === undefined);
     if (!body.length) throw new AypaError("There are no commands to sync. Register them with client.command() first");
     const scope = options.guildId === undefined ? "" : `/guilds/${segment(options.guildId)}`;
     const { id } = await this.rest.get<{ id: string }>("/applications/@me");
@@ -375,10 +426,16 @@ export class Client extends EventEmitter<ClientEvents> {
     return new Guild(this, raw, undefined, raw.approximate_member_count);
   }
 
+  /** Looks up an invite by its code or link. Fails with a `DiscordAPIError` if it does not work anymore. */
+  async fetchInvite(invite: string): Promise<Invite> {
+    const path = `/invites/${segment(inviteCode(invite))}`;
+    return new Invite(this, await this.rest.get<RawInvite>(path, { query: { with_counts: true } }));
+  }
+
   /** Reacts with a unicode emoji ("👍") or a custom one ("name:id"). */
   async addReaction(channelId: string, messageId: string, emoji: string): Promise<void> {
     await this.rest.put(
-      `/channels/${segment(channelId)}/messages/${segment(messageId)}/reactions/${segment(emoji)}/@me`,
+      `/channels/${segment(channelId)}/messages/${segment(messageId)}/reactions/${emojiSegment(emoji)}/@me`,
     );
   }
 
@@ -560,12 +617,47 @@ export class Client extends EventEmitter<ClientEvents> {
       case "MESSAGE_REACTION_ADD":
       case "MESSAGE_REACTION_REMOVE": {
         const { user_id: userId, channel_id: channelId, message_id: messageId, guild_id: guildId = null, emoji } = packet.d;
-        // Discord only looks at the ID of custom emoji, and sends no name for deleted ones.
-        const name = emoji.id ? `${emoji.name ?? "_"}:${emoji.id}` : emoji.name!;
-        const reaction = { userId, channelId, messageId, guildId, emoji: name };
+        const reaction = { userId, channelId, messageId, guildId, emoji: emojiName(emoji) };
         if (packet.t === "MESSAGE_REACTION_REMOVE") return () => this.#emit("reactionRemove", reaction);
         const member = packet.d.member && guildId ? new Member(this, guildId, packet.d.member) : null;
         return () => this.#emit("reactionAdd", { ...reaction, member });
+      }
+
+      case "MESSAGE_POLL_VOTE_ADD":
+      case "MESSAGE_POLL_VOTE_REMOVE": {
+        const { user_id: userId, channel_id: channelId, message_id: messageId, guild_id: guildId = null, answer_id: answerId } = packet.d;
+        const event = packet.t === "MESSAGE_POLL_VOTE_ADD" ? "pollVoteAdd" : "pollVoteRemove";
+        return () => this.#emit(event, { userId, channelId, messageId, guildId, answerId });
+      }
+
+      case "VOICE_STATE_UPDATE": {
+        const { guild_id: guildId, user_id: userId, member: raw } = packet.d;
+        if (!guildId) return undefined;
+        const states = cache.setVoiceState(guildId, packet.d);
+        const member = raw ? new Member(this, guildId, raw) : null;
+        return () => this.#emit("voiceChange", { guildId, userId, member, ...states });
+      }
+      case "INVITE_CREATE":
+        return () => this.#emit("inviteCreate", new Invite(this, packet.d));
+      case "INVITE_DELETE": {
+        const { code, channel_id: channelId, guild_id: guildId = null } = packet.d;
+        return () => this.#emit("inviteDelete", { code, channelId, guildId });
+      }
+      case "GUILD_EMOJIS_UPDATE": {
+        const { guild_id: guildId } = packet.d;
+        const emojis = packet.d.emojis.map((raw) => new Emoji(this, guildId, raw));
+        const old = cache.setEmojis(guildId, packet.d.emojis);
+        return () => this.#emit("emojisUpdate", { guildId, emojis, old });
+      }
+      case "GUILD_SCHEDULED_EVENT_CREATE":
+        return () => this.#emit("scheduledEventCreate", new ScheduledEvent(this, packet.d));
+      case "GUILD_SCHEDULED_EVENT_UPDATE":
+        return () => this.#emit("scheduledEventUpdate", new ScheduledEvent(this, packet.d));
+      case "GUILD_SCHEDULED_EVENT_DELETE":
+        return () => this.#emit("scheduledEventDelete", new ScheduledEvent(this, packet.d));
+      case "GUILD_AUDIT_LOG_ENTRY_CREATE": {
+        const { guild_id: guildId, ...raw } = packet.d;
+        return () => this.#emit("auditLogEntry", new AuditLogEntry(guildId, raw));
       }
 
       case "INTERACTION_CREATE":

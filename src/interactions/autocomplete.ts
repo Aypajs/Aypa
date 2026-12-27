@@ -1,9 +1,10 @@
+import type { Translations } from "../commands/registry.js";
 import type { RawAutocompleteInteraction } from "../types/index.js";
 import { BaseInteraction } from "./base.js";
 import { commandPath } from "./command.js";
 
 /** A value to choose from, with a different name to show if you want one. */
-export type Choice<T> = T | { name: string; value: T };
+export type Choice<T> = T | { name: string; value: T; nameTranslations?: Translations };
 
 /** Someone is typing in an option that has autocomplete. */
 export class AutocompleteInteraction extends BaseInteraction<RawAutocompleteInteraction> {
@@ -24,6 +25,11 @@ export class AutocompleteInteraction extends BaseInteraction<RawAutocompleteInte
 }
 
 /** @internal */
-export function choiceBody(choice: Choice<string | number>): { name: string; value: string | number } {
-  return typeof choice === "object" ? choice : { name: String(choice), value: choice };
+export function choiceBody(choice: Choice<string | number>): {
+  name: string;
+  name_localizations?: Translations;
+  value: string | number;
+} {
+  if (typeof choice !== "object") return { name: String(choice), value: choice };
+  return { name: choice.name, name_localizations: choice.nameTranslations, value: choice.value };
 }
