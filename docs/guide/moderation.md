@@ -64,6 +64,18 @@ await guild.unban("USER_ID");
 
 The reason shows up in the server's audit log.
 
+During a raid, ban many people at once:
+
+```ts
+const guild = client.guilds.get("SERVER_ID")!;
+
+const { banned, failed } = await guild.banMany(["USER_ID", "OTHER_ID"], { reason: "Raid" });
+console.log(`Banned ${banned.length}, could not ban ${failed.length}`);
+```
+
+This needs the `BanMembers` and `ManageGuild` permissions. To stop bad messages before anyone sees
+them, use [AutoMod](./automod).
+
 If Discord refuses, you get a [`DiscordAPIError`](./errors). The bot needs the matching permission,
 and its highest role has to be above the member's.
 

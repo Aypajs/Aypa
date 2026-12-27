@@ -48,7 +48,7 @@ every start. You can also sync from a separate script, since it works without co
 | `channel` | [`Channel`](./servers#channels) | `channelTypes` |
 | `role` | [`Role`](./servers#roles) | |
 | `mentionable` | `User` or `Role` | |
-| `attachment` | Discord's attachment object | |
+| `attachment` | Discord's attachment object | `fileTypes`, as in [forms](./forms#menus-and-files) |
 
 ### Choices
 
@@ -177,6 +177,7 @@ five `followUp()` messages.
 | `guildOnly` | Hides the command in direct messages |
 | `nsfw` | Limits the command to age-restricted channels |
 | `userInstall` | Lets people use it [everywhere](#commands-that-work-everywhere) |
+| `cooldown`, `checks` | Your [own rules](./command-rules) |
 
 ```ts
 client.command({

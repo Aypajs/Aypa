@@ -50,6 +50,21 @@ To react with one, use `message.react(String(emoji))`.
 With the `guildExpressions` intent, `guild.emojis` stays up to date and `emojisUpdate` tells you about
 changes. Without it, use `guild.fetchEmojis()`.
 
+### Emojis of your bot
+
+A bot can have up to 2000 emojis of its own, and use them in every server:
+
+```ts
+import { readFile } from "node:fs/promises";
+
+const coin = await client.createEmoji({ name: "coin", image: await readFile("coin.png") });
+await client.sendMessage("CHANNEL_ID", `You have 5 ${coin}`);
+
+for (const emoji of await client.fetchEmojis()) console.log(emoji.name, String(emoji));
+```
+
+They have `edit({ name })` and `delete()` too.
+
 ## Scheduled events
 
 These are the events people can sign up for at the top of the channel list. They are either in a

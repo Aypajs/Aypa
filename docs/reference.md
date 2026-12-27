@@ -12,6 +12,7 @@ Your editor shows a description for everything below as you type.
 | `allowedMentions` | Default mention rules for every message |
 | `cache` | Whether to [remember](./guide/servers#what-aypa-remembers) servers, channels and roles. Default: `true`. |
 | `shards` | How many [connections](./guide/sharding) to use. Default: `"auto"`. |
+| `errorReply` | What people see when a [handler fails](./guide/errors#errors-in-your-handlers) |
 | `rest` | `baseURL`, `timeout` (15 s), `retries` (3) and `maxWait` (60 s), in milliseconds |
 
 | Member | Purpose |
@@ -35,6 +36,7 @@ Your editor shows a description for everything below as you type.
 | `deleteMessages(channelId, messageIds, reason)` | Deletes many messages at once |
 | `sendDirectMessage(userId, message)` | Sends a direct message |
 | `fetchInvite(codeOrLink)` | Looks up an [invite](./guide/server-tools#invites) |
+| `fetchEmojis()`, `createEmoji({ name, image })` | The [bot's own emojis](./guide/server-tools#emojis-of-your-bot) |
 | `fetchUser(id)`, `fetchChannel(id)`, `fetchGuild(id)` | Asks Discord for a user, channel or server |
 | `rest` | Calls [any endpoint](./guide/rest) |
 
@@ -43,22 +45,27 @@ Your editor shows a description for everything below as you type.
 `id`, `channelId`, `channel`, `guildId`, `guild`, `content`, `author`, `member`, `embeds`,
 `attachments`, `poll`, `forwarded`, `createdAt`, `editedAt`, `raw`, `reply()`, `edit()`, `delete()`,
 `forward()`, `react()`, `removeReaction()`, `fetchReactions()`, `pin()`, `unpin()`, `startThread()`,
-`waitForClick()`, `fetchVoters()`, `endPoll()`
+`waitForClick()`, `fetchVoters()`, `endPoll()`, `publish()`
 
 ## Guild
 
 `id`, `name`, `description`, `ownerId`, `iconURL`, `memberCount`, `roles`, `channels`,
 `emojis`, `voiceStates`, `raw`, `edit()`, `leave()`, `fetchMember()`, `fetchMembers()`,
-`searchMembers()`, `fetchVoiceState()`, `fetchChannels()`, `fetchBans()`, `ban()`, `unban()`,
+`searchMembers()`, `fetchVoiceState()`, `fetchChannels()`, `fetchBans()`, `ban()`, `banMany()`, `unban()`,
 `createChannel()`, `createRole()`, `createEmoji()`, `fetchEmojis()`, `createScheduledEvent()`,
-`fetchScheduledEvents()`, `fetchInvites()`, `fetchAuditLog()`, `fetchWebhooks()`
+`fetchScheduledEvents()`, `fetchInvites()`, `fetchAuditLog()`, `fetchWebhooks()`,
+`createAutoModRule()`, `fetchAutoModRules()`, `fetchActiveThreads()`
 
 ## Channel
 
 `id`, `name`, `type`, `topic`, `position`, `nsfw`, `isThread`, `parentId`, `guildId`, `guild`,
 `voiceStates`, `raw`, `send()`, `fetchMessage()`, `fetchMessages()`, `fetchPins()`,
 `deleteMessages()`, `createThread()`, `edit()`, `delete()`, `waitForMessage()`, `createInvite()`,
-`fetchInvites()`, `createWebhook()`, `fetchWebhooks()`
+`fetchInvites()`, `createWebhook()`, `fetchWebhooks()`, `sendTyping()`
+
+[Threads and forums](./guide/forums) add `ownerId`, `archived`, `archivedAt`, `locked`, `pinned`,
+`tagIds`, `availableTags`, `fetchArchivedThreads()`, `joinThread()`, `leaveThread()`,
+`addThreadMember()`, `removeThreadMember()` and `fetchThreadMembers()`.
 
 ## Member
 
@@ -85,6 +92,12 @@ Put a member, channel or role in a string to mention it.
 ## Emoji
 
 `id`, `name`, `animated`, `url`, `guildId`, `raw`, `edit()`, `delete()`
+
+The bot's own emojis are an `AppEmoji`, which has no `guildId`.
+
+## AutoModRule
+
+`id`, `name`, `trigger`, `enabled`, `creatorId`, `guildId`, `raw`, `edit()`, `delete()`
 
 ## ScheduledEvent
 
@@ -117,7 +130,7 @@ All have `id`, `user`, `member`, `guildId`, `guild`, `channelId`, `channel`, `lo
 | --- | --- |
 | `CommandInteraction` | `commandName`, `options`, `target`, `getMember()`, `showModal()`, `askForm()` |
 | `ComponentInteraction` | `customId`, `values`, `message`, `update()`, `deferUpdate()`, `showModal()`, `askForm()` |
-| `ModalInteraction` | `customId`, `fields`, `values`, `files` |
+| `ModalInteraction` | `customId`, `fields`, `values`, `checked`, `colors`, `files` |
 | `AutocompleteInteraction` | `commandName`, `focused`, `suggest()` |
 
 The first three also have `reply()`, `defer()`, `editReply()`, `followUp()`, `deleteReply()` and
@@ -130,7 +143,8 @@ The first three also have `reply()`, `defer()`, `editReply()`, `followUp()`, `de
 | `row(...components)` | A line of up to five buttons, or one menu |
 | `button(options)` | A button |
 | `select(options)` | A select menu |
-| `text()`, `section()`, `thumbnail()`, `gallery()`, `file()`, `separator()`, `container()` | The parts of a [layout](./guide/layouts) |
+| `overflow(...actions)` | A [list of actions](./guide/components#lists-of-actions) |
+| `text()`, `section()`, `thumbnail()`, `gallery()`, `file()`, `separator()`, `container()`, `collapsible()` | The parts of a [layout](./guide/layouts) |
 
 ## Raw types
 
@@ -144,5 +158,5 @@ const embed: RawEmbed = { title: "Report", color: 0x439cfb };
 
 They are named after what they describe: `RawUser`, `RawMember`, `RawRole`, `RawGuild`, `RawChannel`,
 `RawMessage`, `RawInteraction` and so on. They cover the fields bots commonly need, so Discord may
-send more than is listed. Less common events, such as `AUTO_MODERATION_RULE_CREATE`, are typed as
+send more than is listed. Less common events, such as `INTEGRATION_CREATE`, are typed as
 plain objects.

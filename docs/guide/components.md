@@ -76,3 +76,32 @@ client.component("toppings", (interaction) =>
 
 To let people pick from the server instead, leave out `options` and set `type` to `"user"`, `"role"`,
 `"mentionable"` or `"channel"`. `values` then holds IDs.
+
+## Lists of actions
+
+`overflow()` is a small button that opens a list of up to 8 actions. It only works in a message with a
+[layout](./layouts).
+
+```ts
+import { overflow, section } from "aypa";
+
+await client.sendMessage("CHANNEL_ID", {
+  layout: [
+    section(
+      "**Ticket 42**: I cannot log in",
+      overflow(
+        { id: "ticket:claim:42", label: "Claim", emoji: "✋" },
+        { url: "https://example.com/tickets/42", label: "Open in browser" },
+        { label: "Careful", items: [{ id: "ticket:delete:42", label: "Delete", style: "danger" }] },
+      ),
+    ),
+  ],
+});
+
+client.component("ticket:claim:*", (interaction, ticket) =>
+  interaction.reply(`${interaction.user} claimed ticket ${ticket}`),
+);
+```
+
+Every action has its own ID, and is handled like a button. Use `{ label, items }` to put actions in a
+group.

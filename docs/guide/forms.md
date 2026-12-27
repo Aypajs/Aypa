@@ -97,14 +97,47 @@ client.command({
 | --- | --- | --- |
 | `"text"`, the default | Types an answer | `fields`, a string |
 | `"select"` | Picks from your `options` | `values`, a list of option values |
+| `"radio"` | Picks one of your `options`, which are all visible | `fields`, the option's value |
+| `"checkboxes"` | Ticks any of your `options` | `values`, a list of option values |
+| `"checkbox"` | Ticks a single box | `checked`, `true` or `false` |
+| `"color"` | Picks a color | `colors`, a number you can use in embeds |
 | `"user"`, `"role"`, `"mentionable"`, `"channel"` | Picks from the server | `values`, a list of IDs |
 | `"file"` | Uploads files | `files`, a list with a `filename`, `size` and `url` |
 
-These work in `showModal()` too, where `values` and `files` are on the interaction your handler gets.
+These work in `showModal()` too, where the answers are on the interaction your handler gets.
+
+```ts
+client.command({
+  name: "profile",
+  description: "Set up your profile",
+  async run(interaction) {
+    const form = await interaction.askForm({
+      title: "Your profile",
+      fields: {
+        size: { type: "radio", label: "Shirt size", options: ["S", "M", "L"] },
+        games: { type: "checkboxes", label: "Games", options: ["Chess", "Go"], required: false },
+        color: { type: "color", label: "Favorite color", value: 0x439cfb },
+        news: { type: "checkbox", label: "Send me news", checked: true },
+        photo: { type: "file", label: "Photo", fileTypes: ["image"], required: false },
+      },
+    });
+    if (!form) return;
+
+    const { size } = form.fields;
+    const news = form.checked.news ? "with" : "without";
+    await form.reply({
+      embeds: [{ description: `Size ${size}, ${news} news`, color: form.colors.color }],
+    });
+  },
+});
+```
+
+`fileTypes` limits what people can upload: `"image"`, `"video"`, `"audio"`, or extensions such as
+`".pdf"`.
 
 ::: warning Check uploaded files
-People can upload any type of file, so check it before you use it. The links stop working after a
-while, so download the files you want to keep.
+A file can be something else than its name says, so check it before you use it. The links stop working
+after a while, so download the files you want to keep.
 :::
 
 ## Field settings
@@ -116,7 +149,9 @@ while, so download the files you want to keep.
 | `required` | Default `true` |
 | `placeholder` | Hint shown while the field is empty. Not for files. |
 | `style` | Text only. `"short"` for one line, `"paragraph"` for a large box. |
-| `value` | Text only. What is already filled in. |
+| `value` | Text and `"color"` only. What is already filled in. |
+| `checked` | `"checkbox"` only. Whether it is already ticked. It cannot be `required`. |
 | `minLength`, `maxLength` | Text only. Limits on the length. |
-| `options` | `"select"` only. The choices, as in [select menus](./components#select-menus). |
-| `min`, `max` | Menus and files. How many can be picked or uploaded. |
+| `options` | `"select"`, `"radio"` and `"checkboxes"` only. The choices, as in [select menus](./components#select-menus). |
+| `fileTypes` | Files only. The types people can upload. |
+| `min`, `max` | Menus, `"checkboxes"` and files. How many can be picked or uploaded. |

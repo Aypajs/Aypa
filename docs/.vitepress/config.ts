@@ -32,6 +32,7 @@ export default defineConfig({
         text: "Interactions",
         items: [
           { text: "Slash commands", link: "/guide/commands" },
+          { text: "Cooldowns and checks", link: "/guide/command-rules" },
           { text: "Replying", link: "/guide/replying" },
           { text: "Buttons and menus", link: "/guide/components" },
           { text: "Forms", link: "/guide/forms" },
@@ -43,6 +44,8 @@ export default defineConfig({
         items: [
           { text: "Members and moderation", link: "/guide/moderation" },
           { text: "Channels and roles", link: "/guide/servers" },
+          { text: "Threads and forums", link: "/guide/forums" },
+          { text: "AutoMod", link: "/guide/automod" },
           { text: "Voice channels", link: "/guide/voice" },
           { text: "Invites, emojis and events", link: "/guide/server-tools" },
           { text: "Webhooks", link: "/guide/webhooks" },

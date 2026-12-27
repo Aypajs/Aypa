@@ -27,6 +27,9 @@ client.on("messageCreate", async (message) => {
 | `guildRemove` | `{ id, guild }` | The bot was removed from a server | |
 | `channelCreate`, `channelDelete` | `Channel` | A channel was created or deleted | |
 | `channelUpdate` | `Channel`, old `Channel` | A channel was changed | |
+| `threadCreate` | `Channel` | A [thread](./forums) or forum post was started | |
+| `threadUpdate` | `Channel`, old `Channel` | A thread was changed, archived or opened again | |
+| `threadDelete` | `{ id, guildId, parentId, thread }` | A thread was deleted | |
 | `roleCreate` | `Role` | A role was created | |
 | `roleUpdate` | `Role`, old `Role` | A role was changed | |
 | `roleDelete` | `{ id, guildId, role }` | A role was deleted | |
@@ -43,6 +46,7 @@ client.on("messageCreate", async (message) => {
 | `emojisUpdate` | `{ guildId, emojis, old }` | The server's emojis changed | `guildExpressions` |
 | `scheduledEventCreate`, `scheduledEventUpdate`, `scheduledEventDelete` | `ScheduledEvent` | A [scheduled event](./server-tools#scheduled-events) was created, changed or deleted | `guildScheduledEvents` |
 | `auditLogEntry` | `AuditLogEntry` | Something was added to the [audit log](./server-tools#audit-log) | `guildModeration` |
+| `autoModAction` | `{ type, trigger, ruleId, userId, content, … }` | An [AutoMod](./automod) rule did something | `autoModerationExecution` |
 
 All of these need the `guilds` intent as well. The old version is `undefined` if it was not
 [remembered](./servers#what-aypa-remembers).

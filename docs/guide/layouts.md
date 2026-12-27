@@ -27,11 +27,12 @@ edits. [Buttons and menus](./components) and [waiting for clicks](./waiting) wor
 | Part | Shows |
 | --- | --- |
 | `text(content)` | Text with markdown, including headings |
-| `section(texts, accessory)` | One to three texts, with a button or `thumbnail()` on the right |
+| `section(texts, accessory)` | One to three texts, with a button, `thumbnail()` or [list of actions](./components#lists-of-actions) on the right |
 | `gallery(...images)` | One to ten images or videos |
 | `separator({ line, spacing })` | Space with a line. `line: false` hides the line, and `spacing` is `"small"` or `"large"`. |
 | `file(name)` | An uploaded file |
 | `row(...)` | [Buttons or a menu](./components) |
+| `collapsible({ label, description, expanded, parts })` | Parts that people can fold in and out. Closed unless `expanded` is `true`. |
 | `container({ color, spoiler }, parts)` | A box around other parts, but not around another box. The settings are optional. |
 
 `thumbnail()` and the images of a `gallery()` can have a `description` for screen readers and a
@@ -44,6 +45,26 @@ gallery("https://example.com/one.png", {
   image: "https://example.com/two.png",
   description: "The new logo on a dark background",
   spoiler: true,
+});
+```
+
+A `thumbnail()` also has a `size`: `"small"`, `"medium"` or `"large"`. With `fixed: true`, it keeps
+that size on small screens.
+
+## Collapsible sections
+
+```ts
+import { collapsible, text } from "aypa";
+
+await client.sendMessage("CHANNEL_ID", {
+  layout: [
+    text("# Rules"),
+    collapsible({
+      label: "Be kind",
+      description: "The most important one",
+      parts: [text("Treat others the way you want to be treated.")],
+    }),
+  ],
 });
 ```
 

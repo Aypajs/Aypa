@@ -76,15 +76,7 @@ details and `channelUpdate` is emitted.
 
 ## Threads
 
-```ts
-await message.startThread({ name: "Discussion" });
-
-const channel = client.channels.get("CHANNEL_ID")!;
-await channel.createThread({ name: "Staff only", private: true });
-
-const forum = client.channels.get("FORUM_ID")!;
-await forum.createThread({ name: "A question", message: "How do I start?" });
-```
+Threads are channels too. See [threads and forums](./forums).
 
 ## Roles
 

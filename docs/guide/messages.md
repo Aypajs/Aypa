@@ -38,6 +38,10 @@ await message.delete();
 If you only have the IDs, the client has the same actions: `editMessage`, `deleteMessage` and
 `addReaction`.
 
+While you prepare a longer answer, `channel.sendTyping()` shows that the bot is typing.
+
+In an announcement channel, `message.publish()` sends the message on to all channels that follow it.
+
 ## Older messages
 
 ```ts

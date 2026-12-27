@@ -149,6 +149,8 @@ server or, without `guildId`, for all of them. Call it when your commands change
 - **Right-click commands:** set `type` to `"user"` or `"message"`.
 - **Suggestions:** give an option an `autocomplete` function that returns them.
 - **Translations:** set `nameTranslations` and `descriptionTranslations`.
+- **Cooldowns:** set `cooldown` to the seconds each person has to wait.
+- **Checks:** give `checks` functions that return `true`, or a text that says why not.
 - **Everywhere:** with `userInstall`, people can add the bot to their account and use the command in any chat.
 
 Discord expects an answer within 3 seconds. If you need longer, call `await interaction.defer()` first
@@ -179,6 +181,32 @@ client.command({
 Members also have `timeout()`, `ban()`, `addRole()`, `setNickname()` and `can()`. Servers, channels
 and roles can be created, edited and deleted. See the
 [moderation guide](https://aypajs.github.io/Aypa/guide/moderation).
+
+### AutoMod
+
+Let Discord stop messages before anyone sees them:
+
+```ts
+await client.guilds.get("SERVER_ID")?.createAutoModRule({
+  name: "No invites",
+  trigger: "keywords",
+  keywords: ["*discord.gg/*"],
+  block: "Please do not post invites.",
+});
+```
+
+See the [AutoMod guide](https://aypajs.github.io/Aypa/guide/automod).
+
+## Threads and forums
+
+```ts
+client.on("threadCreate", async (thread) => {
+  if (thread.parentId === "FORUM_ID") await thread.send("Thanks for your post!");
+});
+```
+
+Manage tags, archived threads and thread members too. See the
+[guide](https://aypajs.github.io/Aypa/guide/forums).
 
 ## Voice channels
 
@@ -230,7 +258,7 @@ client.modal("ticket:form", async (interaction) => {
 Handlers are matched by ID, so buttons on old messages keep working after a restart. End an ID with
 `*` to match everything that starts with it: `client.component("vote:*", (interaction, choice) => ...)`.
 
-Forms can also contain menus and file uploads.
+Forms can also contain menus, radio buttons, checkboxes, color pickers and file uploads.
 
 ## Waiting for answers
 
@@ -318,6 +346,9 @@ try {
   else throw error;
 }
 ```
+
+When a command, button or form handler fails, the person gets a short private reply, and the error goes
+to the `error` event. Throw a `UserError` to show them your own message instead.
 
 Short rate limits are waited out for you. `RateLimitError` is only thrown when the wait would be
 longer than `rest.maxWait`, which is one minute by default.
