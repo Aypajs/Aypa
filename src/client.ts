@@ -2,6 +2,7 @@ import { EventEmitter } from "node:events";
 import type { Server } from "node:http";
 import { Cache } from "./cache.js";
 import type { CommandOption } from "./commands/options.js";
+import { findCommandId, type RawCommand, sameCommands } from "./commands/compare.js";
 import { loadFolder } from "./commands/folder.js";
 import { Commands, type MessageCommand, type SlashCommand, type UserCommand } from "./commands/registry.js";
 import { emojiName, emojiSegment } from "./components/emoji.js";
@@ -15,7 +16,7 @@ import type { ReplyOptions } from "./interactions/base.js";
 import { CommandInteraction } from "./interactions/command.js";
 import { ComponentInteraction } from "./interactions/component.js";
 import type { Interaction } from "./interactions/index.js";
-import { ModalInteraction } from "./interactions/modal.js";
+import { FormInteraction } from "./interactions/form.js";
 import { serve, type SignatureCheck, signatureCheck } from "./interactions/web.js";
 import { Rest, type RestOptions } from "./rest/rest.js";
 import { segment } from "./rest/route.js";
@@ -24,6 +25,7 @@ import { type AutoModAction, readAutoModAction } from "./structures/auto-mod.js"
 import { Channel, type DeletedThread, type VoiceStatusChange } from "./structures/channel.js";
 import { AppEmoji, Emoji, type EmojiChange, emojiCreateBody, type EmojiOptions } from "./structures/emoji.js";
 import { Guild } from "./structures/guild.js";
+import { imageData } from "./structures/image.js";
 import { type DeletedInvite, Invite, inviteCode } from "./structures/invite.js";
 import { Member } from "./structures/member.js";
 import {
@@ -105,6 +107,8 @@ const NEEDED_INTENTS: { [K in keyof ClientEvents]?: readonly IntentName[] } = {
 
 /** How long to wait for the next server at the start. Servers with an outage never arrive. */
 const GUILD_TIMEOUT = 5_000;
+/** The type of the command that opens an Activity. */
+const ENTRY_POINT = 4;
 /** Seconds until giving up on joining a voice channel. Discord does not say when it refuses. */
 const VOICE_TIMEOUT = 10;
 /** Stands for the channel when Discord only says that the bot joined one. */
@@ -137,7 +141,7 @@ export interface ClientOptions {
 /** Turns an error into a message for the person who used the command, button or form. */
 export type ErrorReply = (
   error: Error,
-  interaction: CommandInteraction | ComponentInteraction | ModalInteraction,
+  interaction: CommandInteraction | ComponentInteraction | FormInteraction,
 ) => string | ReplyOptions | null | undefined | void;
 
 /** Discord's error codes for an interaction that is unknown, answered already or too old. */
@@ -185,6 +189,17 @@ export interface Reaction {
 export interface AddedReaction extends Reaction {
   /** Who reacted. Null in direct messages. */
   member: Member | null;
+}
+
+export interface EditProfileOptions {
+  /** Discord only allows a few changes per hour. */
+  username?: string;
+  /** A PNG, JPEG, GIF or WebP image. Null removes it. */
+  avatar?: Uint8Array | null;
+  /** A PNG, JPEG, GIF or WebP image. Null removes it. */
+  banner?: Uint8Array | null;
+  /** The "About me" text, up to 400 characters. */
+  bio?: string;
 }
 
 /** All reactions of a message were removed, or all with one emoji. */
@@ -356,8 +371,10 @@ export class Client extends EventEmitter<ClientEvents> {
   readonly #errorReply: ErrorReply;
   readonly #commands = new Commands();
   readonly #components = new Map<string, InteractionHandler<ComponentInteraction>>();
-  readonly #modals = new Map<string, InteractionHandler<ModalInteraction>>();
+  readonly #forms = new Map<string, InteractionHandler<FormInteraction>>();
   #user: User | undefined;
+  /** The commands on Discord by server ID, or undefined for those in every server. */
+  readonly #published = new Map<string | undefined, RawCommand[]>();
 
   constructor(token: string | undefined, options: ClientOptions) {
     // Sends rejections from async event handlers to the "error" event.
@@ -518,21 +535,51 @@ export class Client extends EventEmitter<ClientEvents> {
   }
 
   /** Handles submitted forms with this ID. Supports "*" like `component()`. */
-  modal(id: string, handler: InteractionHandler<ModalInteraction>): this {
-    register(this.#modals, id, handler);
+  form(id: string, handler: InteractionHandler<FormInteraction>): this {
+    register(this.#forms, id, handler);
     return this;
   }
 
   /**
-   * Replaces the bot's command list on Discord with the registered commands. Commands that are not
-   * registered are removed. Works without connecting. Commands with `userInstall` only work outside
-   * the server when they are synced without a `guildId`.
+   * Makes the commands on Discord the same as the registered ones, for one server or, without `guildId`,
+   * for all of them. Only sends something if there is a difference, so you can call it on every start.
+   * Resolves with whether there was one. Commands that are not registered are removed. Works without
+   * connecting. Commands with `userInstall` only work outside the server without a `guildId`.
    */
-  async syncCommands(options: { guildId?: string } = {}): Promise<void> {
-    const body = this.#commands.body(options.guildId === undefined);
+  async syncCommands({ guildId }: { guildId?: string } = {}): Promise<boolean> {
+    const body = this.#commands.body(guildId === undefined);
     if (!body.length) throw new AypaError("There are no commands to sync. Register them with client.command() first");
-    const scope = options.guildId === undefined ? "" : `/guilds/${segment(options.guildId)}`;
-    await this.rest.put(`${await this.#application()}${scope}/commands`, { body });
+    const { path, commands } = await this.#fetchCommands(guildId);
+    // Discord makes this one for bots that have an Activity, and refuses lists without it.
+    const entryPoints = commands.filter(({ type }) => type === ENTRY_POINT);
+    // Commands in one server do not have these settings, but Discord may still send defaults.
+    const current = commands.filter(({ type }) => type !== ENTRY_POINT);
+    const theirs = guildId === undefined ? current : current.map(({ contexts: _, integration_types: __, ...command }) => command);
+    if (sameCommands(body, theirs)) return false;
+    this.#published.set(guildId, await this.rest.put<RawCommand[]>(path, { body: [...body, ...entryPoints] }));
+    return true;
+  }
+
+  /**
+   * A clickable command for messages: `Try ${await client.mentionCommand("tag add")}`. Works for slash
+   * commands that are on Discord, see `syncCommands()`.
+   */
+  async mentionCommand(name: string, { guildId }: { guildId?: string } = {}): Promise<string> {
+    // Something else may have published it since, such as a deploy script.
+    const id = findCommandId(this.#published.get(guildId) ?? [], name) ?? findCommandId((await this.#fetchCommands(guildId)).commands, name);
+    if (id) return `</${name}:${id}>`;
+    const where = guildId === undefined ? "Discord. If it is only in one server, pass its guildId" : "Discord for this server";
+    throw new AypaError(`There is no slash command "${name}" on ${where}. Publish commands with client.syncCommands()`);
+  }
+
+  /** Changes the bot's name and pictures everywhere. For one server, use `guild.editBotProfile()`. */
+  async editProfile({ username, avatar, banner, bio }: EditProfileOptions): Promise<User> {
+    if (bio !== undefined) await this.rest.patch("/applications/@me", { body: { description: bio } });
+    const body = { username, avatar: avatar && imageData(avatar), banner: banner && imageData(banner) };
+    const changes = Object.values(body).some((value) => value !== undefined);
+    const user = new User(changes ? await this.rest.patch<RawUser>("/users/@me", { body }) : await this.rest.get<RawUser>("/users/@me"));
+    if (this.#user) this.#user = user;
+    return user;
   }
 
   /** The bot's own emojis, which it can use in every server. */
@@ -697,12 +744,19 @@ export class Client extends EventEmitter<ClientEvents> {
         return this.#run(() => this.#commands.autocomplete(interaction));
       }
       case 5: {
-        const interaction = new ModalInteraction(context, raw);
+        const interaction = new FormInteraction(context, raw);
         this.#emit("interactionCreate", interaction);
         if (this.waiters.claim(`form:${interaction.customId}`, interaction)) return;
-        return this.#run(() => route(this.#modals, interaction), interaction);
+        return this.#run(() => route(this.#forms, interaction), interaction);
       }
     }
+  }
+
+  async #fetchCommands(guildId?: string): Promise<{ path: string; commands: RawCommand[] }> {
+    const path = `${await this.#application()}${guildId === undefined ? "" : `/guilds/${segment(guildId)}`}/commands`;
+    const commands = await this.rest.get<RawCommand[]>(path, { query: { with_localizations: true } });
+    this.#published.set(guildId, commands);
+    return { path, commands };
   }
 
   async #application(): Promise<string> {
@@ -711,7 +765,7 @@ export class Client extends EventEmitter<ClientEvents> {
   }
 
   /** Runs a handler. If it throws, that goes to "error", unless it is a message for the user, and the user gets a reply. */
-  async #run(handler: () => unknown, interaction?: CommandInteraction | ComponentInteraction | ModalInteraction): Promise<void> {
+  async #run(handler: () => unknown, interaction?: CommandInteraction | ComponentInteraction | FormInteraction): Promise<void> {
     try {
       await handler();
     } catch (error) {

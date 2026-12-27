@@ -1,4 +1,5 @@
 import type { RawUser } from "../types/index.js";
+import { createdAt } from "./snowflake.js";
 
 const CDN = "https://cdn.discordapp.com";
 
@@ -30,6 +31,11 @@ export class User {
 
   get bot(): boolean {
     return this.raw.bot ?? false;
+  }
+
+  /** When the account was made. */
+  get createdAt(): Date {
+    return createdAt(this.id);
   }
 
   /** Avatar image URL, falling back to the default avatar. */

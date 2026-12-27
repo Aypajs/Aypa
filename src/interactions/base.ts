@@ -13,7 +13,7 @@ import { confirm, type ConfirmOptions, type PagesOptions, showPages } from "./pr
 const EPHEMERAL = 1 << 6;
 
 /** What `reply()` and `followUp()` accept. */
-export interface ReplyOptions extends Omit<MessageOptions, "replyTo" | "stickers"> {
+export interface ReplyOptions extends Omit<MessageOptions, "replyTo" | "stickerIds"> {
   /** Only show the message to the user who triggered the interaction. */
   ephemeral?: boolean;
 }

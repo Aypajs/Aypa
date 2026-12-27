@@ -28,7 +28,7 @@ export interface StickerChange {
 const LOTTIE = 3;
 const GIF = 4;
 
-/** A server's own sticker. Send it with `stickers: [sticker.id]`. */
+/** A server's own sticker. Send it with `stickerIds: [sticker.id]`. */
 export class Sticker {
   readonly #client: Client;
 

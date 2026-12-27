@@ -12,7 +12,7 @@ import type {
   RawResolvedChannel,
   RawRole,
 } from "../types/index.js";
-import { FormInteraction } from "./form.js";
+import { AskableInteraction } from "./askable.js";
 
 /** A value a user filled in for a command option. */
 export type OptionValue =
@@ -26,7 +26,7 @@ export type OptionValue =
   | undefined;
 
 /** Someone used a slash command, or a user or message command. */
-export class CommandInteraction extends FormInteraction<RawCommandInteraction> {
+export class CommandInteraction extends AskableInteraction<RawCommandInteraction> {
   #options: Record<string, OptionValue> | undefined;
 
   /** The command's name, including subcommands: `"roll"` or `"tag add"`. */

@@ -1,10 +1,10 @@
 import { filesOf, Message } from "../structures/message.js";
 import type { RawComponentInteraction } from "../types/index.js";
 import type { EditOptions } from "./base.js";
-import { FormInteraction } from "./form.js";
+import { AskableInteraction } from "./askable.js";
 
 /** Someone pressed a button or used a select menu. */
-export class ComponentInteraction extends FormInteraction<RawComponentInteraction> {
+export class ComponentInteraction extends AskableInteraction<RawComponentInteraction> {
   get customId(): string {
     return this.raw.data.custom_id;
   }

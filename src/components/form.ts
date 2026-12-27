@@ -10,7 +10,7 @@ interface FieldBase {
 }
 
 /** A field the user types in. */
-export interface ModalField extends FieldBase {
+export interface FormField extends FieldBase {
   type?: "text";
   /** "short" is one line, "paragraph" is a large box. Default: "short". */
   style?: "short" | "paragraph";
@@ -22,12 +22,12 @@ export interface ModalField extends FieldBase {
 }
 
 /** A menu with your own options, or with the server's users, roles or channels. */
-export interface ModalMenuField extends FieldBase, Pick<SelectOptions, "options" | "placeholder" | "min" | "max"> {
+export interface FormMenuField extends FieldBase, Pick<SelectOptions, "options" | "placeholder" | "min" | "max"> {
   type: "select" | NonNullable<SelectOptions["type"]>;
 }
 
 /** Lets the user upload files. */
-export interface ModalFileField extends FieldBase {
+export interface FormFileField extends FieldBase {
   type: "file";
   /** Fewest files. Default: 1, or 0 if the field is not required. */
   min?: number;
@@ -37,7 +37,7 @@ export interface ModalFileField extends FieldBase {
   fileTypes?: readonly RawFileType[];
 }
 
-export interface ModalChoice {
+export interface FormChoice {
   label: string;
   value: string;
   description?: string;
@@ -46,15 +46,15 @@ export interface ModalChoice {
 }
 
 /** Shows 2 to 10 options, of which the user picks one. */
-export interface ModalRadioField extends FieldBase {
+export interface FormRadioField extends FieldBase {
   type: "radio";
-  options: readonly (string | ModalChoice)[];
+  options: readonly (string | FormChoice)[];
 }
 
 /** Shows up to 10 options, of which the user can pick several. */
-export interface ModalCheckboxesField extends FieldBase {
+export interface FormCheckboxesField extends FieldBase {
   type: "checkboxes";
-  options: readonly (string | ModalChoice)[];
+  options: readonly (string | FormChoice)[];
   /** Fewest options. Default: 1, or 0 if the field is not required. */
   min?: number;
   /** Most options. Default: all of them. */
@@ -62,32 +62,32 @@ export interface ModalCheckboxesField extends FieldBase {
 }
 
 /** A single box to tick. For one that has to be ticked, use "checkboxes" with one option. */
-export interface ModalCheckboxField extends Omit<FieldBase, "required"> {
+export interface FormCheckboxField extends Omit<FieldBase, "required"> {
   type: "checkbox";
   /** Ticked from the start. Default: false. */
   checked?: boolean;
 }
 
 /** Lets the user pick a color. */
-export interface ModalColorField extends FieldBase {
+export interface FormColorField extends FieldBase {
   type: "color";
   /** The color that is selected at first, such as `0x439cfb`. */
   value?: number;
 }
 
-export type ModalFields = Record<
+export type FormFields = Record<
   string,
-  | ModalField
-  | ModalMenuField
-  | ModalFileField
-  | ModalRadioField
-  | ModalCheckboxesField
-  | ModalCheckboxField
-  | ModalColorField
+  | FormField
+  | FormMenuField
+  | FormFileField
+  | FormRadioField
+  | FormCheckboxesField
+  | FormCheckboxField
+  | FormColorField
 >;
 
-export interface ModalOptions<F extends ModalFields = ModalFields> {
-  /** Identifies the form in `client.modal()`. Up to 100 characters. */
+export interface FormOptions<F extends FormFields = FormFields> {
+  /** Identifies the form in `client.form()`. Up to 100 characters. */
   id: string;
   title: string;
   /** One to five fields, by name. */
@@ -95,7 +95,7 @@ export interface ModalOptions<F extends ModalFields = ModalFields> {
 }
 
 /** @internal */
-export function modalBody({ id, title, fields }: ModalOptions): RawModal {
+export function formBody({ id, title, fields }: FormOptions): RawModal {
   return {
     custom_id: id,
     title,
@@ -108,11 +108,11 @@ export function modalBody({ id, title, fields }: ModalOptions): RawModal {
   };
 }
 
-function isText(field: ModalFields[string]): field is ModalField {
+function isText(field: FormFields[string]): field is FormField {
   return field.type === undefined || field.type === "text";
 }
 
-function fieldBody(name: string, field: ModalFields[string]): RawFormField {
+function fieldBody(name: string, field: FormFields[string]): RawFormField {
   if (field.type === "checkbox") return { type: 23, custom_id: name, default: field.checked };
   const { required } = field;
   if (isText(field)) {
@@ -143,6 +143,6 @@ function fieldBody(name: string, field: ModalFields[string]): RawFormField {
   return { ...select({ id: name, type: field.type === "select" ? undefined : field.type, options, placeholder, min, max }), required };
 }
 
-function choice(option: string | ModalChoice): RawChoice {
+function choice(option: string | FormChoice): RawChoice {
   return typeof option === "string" ? { label: option, value: option } : option;
 }

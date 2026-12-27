@@ -9,6 +9,7 @@ export {
   type ErrorReply,
   type GuildUser,
   type InteractionHandler,
+  type EditProfileOptions,
   type PinsChange,
   type PollVote,
   type Reaction,
@@ -46,17 +47,17 @@ export {
   type ThumbnailOptions,
 } from "./components/layout.js";
 export type {
-  ModalCheckboxesField,
-  ModalCheckboxField,
-  ModalChoice,
-  ModalColorField,
-  ModalField,
-  ModalFields,
-  ModalFileField,
-  ModalMenuField,
-  ModalOptions,
-  ModalRadioField,
-} from "./components/modal.js";
+  FormCheckboxesField,
+  FormCheckboxField,
+  FormChoice,
+  FormColorField,
+  FormField,
+  FormFields,
+  FormFileField,
+  FormMenuField,
+  FormOptions,
+  FormRadioField,
+} from "./components/form.js";
 export { overflow, type OverflowGroup, type OverflowItem } from "./components/overflow.js";
 export { row } from "./components/row.js";
 export { select, type SelectOption, type SelectOptions } from "./components/select.js";
@@ -69,7 +70,7 @@ export {
   AutocompleteInteraction,
   CommandInteraction,
   ComponentInteraction,
-  ModalInteraction,
+  FormInteraction,
   type AskOptions,
   type Choice,
   type ClickOptions,
@@ -111,8 +112,17 @@ export {
   type VoiceStatusChange,
 } from "./structures/channel.js";
 export { AppEmoji, Emoji, type EditEmojiOptions, type EmojiChange, type EmojiOptions } from "./structures/emoji.js";
-export { Guild, type EditGuildOptions, type RawGuildInfo } from "./structures/guild.js";
+export {
+  Guild,
+  type EditBotProfileOptions,
+  type EditGuildOptions,
+  type InactiveMemberOptions,
+  type PauseOptions,
+  type RawGuildInfo,
+  type VerificationLevel,
+} from "./structures/guild.js";
 export { Invite, type DeletedInvite, type InviteOptions } from "./structures/invite.js";
+export type { ChannelType } from "./structures/channel-type.js";
 export { type MediaWarning, mediaWarnings } from "./structures/media.js";
 export { Member, type BanOptions, type TimeoutOptions } from "./structures/member.js";
 export {
@@ -133,6 +143,15 @@ export {
 export { type DeletedSound, type EditSoundOptions, Sound, type SoundOptions } from "./structures/sound.js";
 export { Stage, type StageOptions } from "./structures/stage.js";
 export { type EditStickerOptions, Sticker, type StickerChange, type StickerOptions } from "./structures/sticker.js";
+export type {
+  EditOnboardingOptions,
+  EditWelcomeScreenOptions,
+  Onboarding,
+  OnboardingAnswer,
+  OnboardingQuestion,
+  WelcomeChannel,
+  WelcomeScreen,
+} from "./structures/welcome.js";
 export { User } from "./structures/user.js";
 export { VoiceState, type VoiceChange } from "./structures/voice.js";
 export {

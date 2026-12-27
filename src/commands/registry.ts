@@ -234,8 +234,8 @@ function settingsBody({ defaultMemberPermissions, guildOnly = false, nsfw = fals
 } {
   return {
     default_member_permissions: defaultMemberPermissions === undefined ? null : String(resolvePermissions(defaultMemberPermissions)),
-    contexts: guildOnly ? [0] : userInstall ? [0, 1, 2] : undefined,
-    integration_types: userInstall ? [0, 1] : undefined,
+    contexts: guildOnly ? [0] : userInstall ? [0, 1, 2] : [0, 1],
+    integration_types: userInstall ? [0, 1] : [0],
     nsfw,
   };
 }

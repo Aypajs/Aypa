@@ -2,6 +2,7 @@ import type { Client } from "../client.js";
 import { AypaError } from "../errors.js";
 import type { RawRole } from "../types/index.js";
 import { imageData } from "./image.js";
+import { positionsBody } from "./order.js";
 import { type PermissionInput, resolvePermissions } from "./permissions.js";
 
 export interface RoleOptions {
@@ -128,10 +129,7 @@ export class Role {
     const self = roles.find(({ id }) => id === this.id);
     if (!self) throw new AypaError("This role was deleted");
     order.splice(other + offset, 0, self);
-    // Positions can have gaps or repeat. Gaps stay, so that roles the bot may not be allowed to touch keep their place.
-    let last = -1;
-    const slots = roles.map(({ position }) => (last = Math.max(position, last + 1)));
-    const body = order.flatMap(({ id, position }, i) => (position === slots[i] ? [] : [{ id, position: slots[i] }]));
+    const body = positionsBody(order, roles.map(({ position }) => position));
     if (body.length) await this.#client.rest.patch(path, { body, reason });
   }
 

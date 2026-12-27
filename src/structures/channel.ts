@@ -4,10 +4,12 @@ import { AypaError } from "../errors.js";
 import { segment } from "../rest/route.js";
 import type { RawChannel, RawInvite, RawMember, RawMessage, RawStageInstance, RawThreadMember, RawWebhook } from "../types/index.js";
 import type { WaitOptions } from "../waiters.js";
+import { type ChannelType, channelTypeName, channelTypeNumber } from "./channel-type.js";
 import type { Guild } from "./guild.js";
 import { Invite, inviteBody, type InviteOptions } from "./invite.js";
 import { Member } from "./member.js";
 import { type FetchMessagesOptions, filesOf, Message, messageBody, type MessageOptions } from "./message.js";
+import { positionsBody } from "./order.js";
 import { type PermissionInput, resolvePermissions } from "./permissions.js";
 import { Stage, stageBody, type StageOptions } from "./stage.js";
 import type { VoiceState } from "./voice.js";
@@ -74,7 +76,7 @@ export interface EditChannelOptions {
    */
   availableTags?: readonly ForumTagOptions[];
   /** Forum posts only: the IDs of the post's tags, up to 5. Replaces the existing ones. */
-  tags?: readonly string[];
+  tagIds?: readonly string[];
   /** Forum posts only: keep the post at the top. A forum has one pinned post. */
   pinned?: boolean;
   /** Threads only. */
@@ -85,10 +87,10 @@ export interface EditChannelOptions {
   reason?: string;
 }
 
-export interface CreateChannelOptions extends Omit<EditChannelOptions, "archived" | "locked" | "tags" | "pinned"> {
+export interface CreateChannelOptions extends Omit<EditChannelOptions, "archived" | "locked" | "tagIds" | "pinned"> {
   name: string;
-  /** Discord's channel type number: 0 text, 2 voice, 4 category, 5 announcement, 13 stage, 15 forum. Default: 0. */
-  type?: number;
+  /** Default: "text". */
+  type?: Exclude<ChannelType, `${string}Thread` | "dm" | "groupDM">;
 }
 
 export interface ThreadOptions {
@@ -106,8 +108,8 @@ export interface CreateThreadOptions extends ThreadOptions {
   private?: boolean;
   /** The first message. Required in forum channels, and only used there. */
   message?: string | MessageOptions;
-  /** Tag IDs, for forum channels. */
-  tags?: readonly string[];
+  /** For forum channels. */
+  tagIds?: readonly string[];
 }
 
 export interface MessageWaitOptions extends WaitOptions<[message: Message]> {
@@ -128,6 +130,11 @@ const HIDDEN_FLAG = 1 << 17;
 /** Marks a post that stays at the top of its forum. */
 const PINNED_FLAG = 1 << 1;
 
+/** Discord sorts these three separately: text channels, voice channels and categories. */
+function listOf({ type }: RawChannel): "text" | "voice" | "category" {
+  return type === 4 ? "category" : type === 2 || type === 13 ? "voice" : "text";
+}
+
 /** A channel, category or thread. */
 export class Channel {
   readonly #client: Client;
@@ -144,9 +151,9 @@ export class Channel {
     return this.raw.id;
   }
 
-  /** Discord's number: 0 text, 1 DM, 2 voice, 4 category, 5 announcement, 10-12 threads, 13 stage, 15 forum. */
-  get type(): number {
-    return this.raw.type;
+  /** Null for types that Aypa does not know. Discord's number is in `raw.type`. */
+  get type(): ChannelType | null {
+    return channelTypeName(this.raw.type);
   }
 
   /** Empty in direct messages. */
@@ -181,6 +188,16 @@ export class Channel {
     return this.raw.nsfw ?? false;
   }
 
+  /** Seconds members have to wait between messages. 0 means that it is off. */
+  get slowmode(): number {
+    return this.raw.rate_limit_per_user ?? 0;
+  }
+
+  /** Voice channels: how many people can join. 0 means no limit. */
+  get userLimit(): number {
+    return this.raw.user_limit ?? 0;
+  }
+
   /**
    * Whether the bot cannot see this channel. Discord then only tells its `id`, `type`, `position` and
    * `parentId`. The other details, including the name, are placeholders.
@@ -190,7 +207,7 @@ export class Channel {
   }
 
   get isThread(): boolean {
-    return this.type >= 10 && this.type <= 12;
+    return this.raw.type >= 10 && this.raw.type <= 12;
   }
 
   /** Threads: whether it was closed or had no activity for a while. Someone writing in it opens it again. */
@@ -340,8 +357,8 @@ export class Channel {
       body: {
         ...threadBody(options),
         ...(message === undefined
-          ? { type: options.private ? 12 : this.type === 5 ? 10 : 11 }
-          : { message: messageBody(message, this.#client.allowedMentions), applied_tags: options.tags }),
+          ? { type: options.private ? 12 : this.type === "announcement" ? 10 : 11 }
+          : { message: messageBody(message, this.#client.allowedMentions), applied_tags: options.tagIds }),
       },
       files: message === undefined ? undefined : filesOf(message),
       reason: options.reason,
@@ -427,6 +444,19 @@ export class Channel {
     return new Channel(this.#client, raw);
   }
 
+  /**
+   * Moves the channel right above another one, also into its category. Discord shows text channels
+   * above voice channels, so both have to be of the same kind. Needs the `ManageChannels` permission.
+   */
+  moveAbove(channelId: string, reason?: string): Promise<void> {
+    return this.#move(channelId, 0, reason);
+  }
+
+  /** Moves the channel right below another one. The same rules as for `moveAbove()` apply. */
+  moveBelow(channelId: string, reason?: string): Promise<void> {
+    return this.#move(channelId, 1, reason);
+  }
+
   async delete(reason?: string): Promise<void> {
     await this.#client.rest.delete(`/channels/${this.id}`, { reason });
   }
@@ -434,6 +464,37 @@ export class Channel {
   /** Links to the channel when put in a message. */
   toString(): string {
     return `<#${this.id}>`;
+  }
+
+  async #move(otherId: string, offset: 0 | 1, reason?: string): Promise<void> {
+    if (!this.guildId || this.isThread) throw new AypaError("Only channels in a server can be moved");
+    const path = `/guilds/${this.guildId}/channels`;
+    const channels = await this.#client.rest.get<RawChannel[]>(path);
+    // Discord leaves out channels that the bot cannot see.
+    const seen = new Set(channels.map(({ id }) => id));
+    for (const { id, hidden, raw } of this.guild?.channels.values() ?? []) if (hidden && !seen.has(id)) channels.push(raw);
+
+    const self = channels.find(({ id }) => id === this.id);
+    const other = channels.find(({ id }) => id === otherId && id !== this.id);
+    if (!self) throw new AypaError("This channel was deleted");
+    if (!other) throw new AypaError(`There is no other channel with the ID "${otherId}" in this server`);
+    if (listOf(self) !== listOf(other)) {
+      throw new AypaError("Discord lists text channels, voice channels and categories separately, so they cannot be moved next to each other");
+    }
+    const parentId = other.parent_id ?? null;
+    const siblings = channels
+      .filter((channel) => listOf(channel) === listOf(other) && (channel.parent_id ?? null) === parentId)
+      .map(({ id, position = 0 }) => ({ id, position }))
+      .sort((a, b) => a.position - b.position || (BigInt(a.id) < BigInt(b.id) ? -1 : 1));
+    const order = siblings.filter(({ id }) => id !== this.id);
+    order.splice(order.findIndex(({ id }) => id === otherId) + offset, 0, { id: this.id, position: self.position ?? 0 });
+    const body: { id: string; position?: number; parent_id?: string | null }[] = positionsBody(order, siblings.map(({ position }) => position));
+    if ((self.parent_id ?? null) !== parentId) {
+      const own = body.find(({ id }) => id === this.id);
+      if (own) own.parent_id = parentId;
+      else body.push({ id: this.id, parent_id: parentId });
+    }
+    if (body.length) await this.#client.rest.patch(path, { body, reason });
   }
 
   get #server(): string {
@@ -452,10 +513,10 @@ export function threadBody({ name, autoArchive, slowmode }: ThreadOptions): obje
   return { name, auto_archive_duration: autoArchive, rate_limit_per_user: slowmode };
 }
 
-export function channelBody(options: EditChannelOptions & { type?: number }): object {
+export function channelBody(options: EditChannelOptions & { type?: ChannelType }): object {
   return {
     name: options.name,
-    type: options.type,
+    type: options.type && channelTypeNumber(options.type),
     topic: options.topic,
     parent_id: options.parentId,
     position: options.position,
@@ -463,7 +524,7 @@ export function channelBody(options: EditChannelOptions & { type?: number }): ob
     rate_limit_per_user: options.slowmode,
     user_limit: options.userLimit,
     available_tags: options.availableTags?.map(tagBody),
-    applied_tags: options.tags,
+    applied_tags: options.tagIds,
     archived: options.archived,
     locked: options.locked,
     permission_overwrites: options.permissionOverwrites?.map(({ id, type, allow = 0n, deny = 0n }) => ({

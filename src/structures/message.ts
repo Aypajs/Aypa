@@ -44,7 +44,7 @@ export interface MessageOptions {
   components?: RawMessageComponent[];
   /**
    * Builds the whole message out of `text()`, `section()`, `container()` and other parts, including
-   * rows of buttons. Replaces `content`, `embeds`, `components`, `poll` and `stickers`.
+   * rows of buttons. Replaces `content`, `embeds`, `components`, `poll` and `stickerIds`.
    */
   layout?: RawMessageComponent[];
   /** Files to upload. When editing, these replace the existing attachments. */
@@ -52,7 +52,7 @@ export interface MessageOptions {
   /** Lets people vote. Cannot be added to or changed in a message that was already sent. */
   poll?: PollOptions;
   /** IDs of up to 3 stickers of the same server. */
-  stickers?: readonly string[];
+  stickerIds?: readonly string[];
   allowedMentions?: AllowedMentions;
   /** Message flags bitfield. */
   flags?: number;
@@ -277,7 +277,7 @@ export function messageBody(
   if (layout && (options.content || options.embeds?.length || options.components?.length)) {
     throw new AypaError("A message with a layout cannot have content, embeds or components. Put them in the layout");
   }
-  if (layout && (options.poll || options.stickers?.length)) {
+  if (layout && (options.poll || options.stickerIds?.length)) {
     throw new AypaError("A message with a layout cannot have a poll or stickers. Send them in another message");
   }
   const overflows = options.components?.some((part) => part.type === 1 && part.components.some(({ type }) => type === 25));
@@ -294,7 +294,7 @@ export function messageBody(
     allowed_mentions: mentionBody({ ...defaults, ...options.allowedMentions }),
     message_reference: options.replyTo ? { message_id: options.replyTo } : undefined,
     poll: options.poll && pollBody(options.poll),
-    sticker_ids: options.stickers,
+    sticker_ids: options.stickerIds,
     attachments: options.files?.map((file, id) => ({ id, filename: file.name })),
   };
 }

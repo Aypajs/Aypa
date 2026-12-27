@@ -100,13 +100,13 @@ export class ScheduledEvent {
   }
 
   /** Starts the event now. */
-  start(): Promise<ScheduledEvent> {
-    return this.#patch({ status: 2 });
+  start(reason?: string): Promise<ScheduledEvent> {
+    return this.#patch({ status: 2 }, reason);
   }
 
   /** Ends an event that has started, or cancels one that has not. */
-  end(): Promise<ScheduledEvent> {
-    return this.#patch({ status: this.status === "active" ? 3 : 4 });
+  end(reason?: string): Promise<ScheduledEvent> {
+    return this.#patch({ status: this.status === "active" ? 3 : 4 }, reason);
   }
 
   async delete(): Promise<void> {
@@ -153,5 +153,5 @@ export async function scheduledEventBody(client: Client, options: EditScheduledE
 
 /** Discord wants to know which kind of channel it is. */
 async function isStage(client: Client, channelId: string): Promise<boolean> {
-  return (client.channels.get(channelId) ?? (await client.fetchChannel(channelId))).type === 13;
+  return (client.channels.get(channelId) ?? (await client.fetchChannel(channelId))).type === "stage";
 }

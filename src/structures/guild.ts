@@ -1,6 +1,7 @@
 import type { Client } from "../client.js";
 import { AypaError, DiscordAPIError } from "../errors.js";
 import { segment } from "../rest/route.js";
+import type { Locale } from "../commands/registry.js";
 import type {
   RawAuditLog,
   RawAutoModRule,
@@ -9,26 +10,40 @@ import type {
   RawGuild,
   RawInvite,
   RawMember,
+  RawOnboarding,
   RawRole,
   RawScheduledEvent,
   RawSound,
   RawSticker,
   RawUser,
   RawVoiceState,
+  RawWelcomeScreen,
   RawWebhook,
 } from "../types/index.js";
 import { AuditLogActions, AuditLogEntry, type FetchAuditLogOptions } from "./audit-log.js";
 import { AutoModRule, autoModRuleBody, type AutoModRuleOptions } from "./auto-mod.js";
 import { Channel, channelBody, type CreateChannelOptions } from "./channel.js";
 import { Emoji, emojiCreateBody, type EmojiOptions } from "./emoji.js";
+import { imageData } from "./image.js";
 import { Invite } from "./invite.js";
 import { banBody, type BanOptions, banUser, Member } from "./member.js";
 import { Role, roleBody, type RoleOptions } from "./role.js";
 import { ScheduledEvent, scheduledEventBody, type ScheduledEventOptions } from "./scheduled-event.js";
+import { createdAt } from "./snowflake.js";
 import { Sound, soundBody, type SoundOptions } from "./sound.js";
 import { Sticker, stickerForm, type StickerOptions } from "./sticker.js";
 import { User } from "./user.js";
 import { VoiceState } from "./voice.js";
+import {
+  type EditOnboardingOptions,
+  type EditWelcomeScreenOptions,
+  type Onboarding,
+  onboardingBody,
+  readOnboarding,
+  readWelcomeScreen,
+  type WelcomeScreen,
+  welcomeScreenBody,
+} from "./welcome.js";
 import { Webhook } from "./webhook.js";
 
 /** The most members Discord returns at once. */
@@ -38,11 +53,70 @@ const BAN_BATCH = 200;
 /** Discord's error code for when none of the users could be banned. */
 const NOBODY_BANNED = 500000;
 
+/** From Discord's least to its most strict setting. */
+const VERIFICATION_LEVELS = ["none", "low", "medium", "high", "highest"] as const;
+const MEDIA_FILTERS = ["off", "membersWithoutRoles", "everyone"] as const;
+const NOTIFICATIONS = ["all", "mentions"] as const;
+/** The longest Discord pauses invites or direct messages. */
+const MAX_PAUSE_HOURS = 24;
+
+/** What people need before they can write: "low" an email address, "medium" an account older than 5 minutes, "high" 10 minutes in the server, "highest" a phone number. */
+export type VerificationLevel = (typeof VERIFICATION_LEVELS)[number];
+
+export interface PauseOptions {
+  /** How many hours nobody can join with an invite, up to 24. 0 ends the pause. */
+  invites?: number;
+  /** How many hours members who are not friends cannot send each other direct messages, up to 24. 0 ends the pause. */
+  directMessages?: number;
+}
+
+export interface InactiveMemberOptions {
+  /** Who was not online for this many days, from 1 to 30. */
+  days: number;
+  /** Discord skips members who have a role. Those who only have some of these roles are included. */
+  roleIds?: readonly string[];
+}
+
+export interface EditBotProfileOptions {
+  nickname?: string | null;
+  /** A PNG, JPEG, GIF or WebP image. Null shows the bot's normal one. */
+  avatar?: Uint8Array | null;
+  /** A PNG, JPEG, GIF or WebP image. Null shows the bot's normal one. */
+  banner?: Uint8Array | null;
+  /** The text on the bot's profile. */
+  bio?: string | null;
+  /** Shown in the server's audit log. */
+  reason?: string;
+}
+
 export interface EditGuildOptions {
   name?: string;
   description?: string | null;
   /** Where Discord posts join and boost messages. Null turns them off. */
   systemChannelId?: string | null;
+  /** A PNG, JPEG or GIF image. Null removes it. */
+  icon?: Uint8Array | null;
+  /** Shown above the channels. A PNG, JPEG or GIF image. Needs a server with enough boosts. */
+  banner?: Uint8Array | null;
+  /** Shown behind invites. A PNG or JPEG image. Needs a server with enough boosts. */
+  inviteBackground?: Uint8Array | null;
+  verificationLevel?: VerificationLevel;
+  /** Whose images and videos Discord scans for explicit content. */
+  mediaFilter?: (typeof MEDIA_FILTERS)[number];
+  /** What members get notifications for, unless they change it. */
+  notifications?: (typeof NOTIFICATIONS)[number];
+  /** The voice channel for people who are away. Null for none. */
+  afkChannelId?: string | null;
+  /** After how many minutes people count as away. */
+  afkMinutes?: 1 | 5 | 15 | 30 | 60;
+  /** Community servers only. */
+  rulesChannelId?: string | null;
+  /** Community servers only: where moderators get news from Discord. */
+  updatesChannelId?: string | null;
+  /** Community servers only: where moderators get warnings about raids. */
+  alertsChannelId?: string | null;
+  /** Community servers only: the main language. */
+  locale?: Locale;
   /** Shown in the server's audit log. */
   reason?: string;
 }
@@ -102,6 +176,30 @@ export class Guild {
     return icon && `https://cdn.discordapp.com/icons/${id}/${icon}.${icon.startsWith("a_") ? "gif" : "png"}`;
   }
 
+  /** Null if the server has no banner. */
+  get bannerURL(): string | null {
+    const { id, banner } = this.raw;
+    return banner && `https://cdn.discordapp.com/banners/${id}/${banner}.${banner.startsWith("a_") ? "gif" : "png"}`;
+  }
+
+  get createdAt(): Date {
+    return createdAt(this.id);
+  }
+
+  get verificationLevel(): VerificationLevel {
+    return VERIFICATION_LEVELS[this.raw.verification_level] ?? "highest";
+  }
+
+  /** When invites work again. Null if they are not paused. */
+  get invitesPausedUntil(): Date | null {
+    return future(this.raw.incidents_data?.invites_disabled_until);
+  }
+
+  /** When members can send each other direct messages again. Null if they are not paused. */
+  get directMessagesPausedUntil(): Date | null {
+    return future(this.raw.incidents_data?.dms_disabled_until);
+  }
+
   /** The server's own emojis. Only kept up to date with the `guildExpressions` intent. */
   get emojis(): Emoji[] {
     return this.raw.emojis.map((raw) => new Emoji(this.#client, this.id, raw));
@@ -114,10 +212,88 @@ export class Guild {
 
   async edit(options: EditGuildOptions): Promise<Guild> {
     const raw = await this.#client.rest.patch<RawGuild>(`/guilds/${this.id}`, {
-      body: { name: options.name, description: options.description, system_channel_id: options.systemChannelId },
+      body: guildBody(options),
       reason: options.reason,
     });
     return new Guild(this.#client, raw, this.channels, this.memberCount, this.voiceStates);
+  }
+
+  /**
+   * Stops a raid: nobody can join with an invite, or members cannot send each other direct messages.
+   * What you leave out stays as it is. Needs the `ManageGuild` permission.
+   */
+  async pause({ invites, directMessages }: PauseOptions): Promise<void> {
+    // Discord ends a pause that is left out, so the current one is sent again. It may be newer than this object.
+    const complete = invites !== undefined && directMessages !== undefined;
+    const now = complete ? this : new Guild(this.#client, await this.#client.rest.get<RawGuild>(`/guilds/${this.id}`));
+    await this.#client.rest.put(`/guilds/${this.id}/incident-actions`, {
+      body: {
+        invites_disabled_until: pauseEnd(invites, now.invitesPausedUntil),
+        dms_disabled_until: pauseEnd(directMessages, now.directMessagesPausedUntil),
+      },
+    });
+  }
+
+  /** How many members `removeInactiveMembers()` would remove. Needs the same permissions. */
+  async countInactiveMembers({ days, roleIds }: InactiveMemberOptions): Promise<number> {
+    const { pruned } = await this.#client.rest.get<{ pruned: number }>(`/guilds/${this.id}/prune`, {
+      query: { days: checkDays(days), include_roles: roleIds?.join(",") || undefined },
+    });
+    return pruned;
+  }
+
+  /**
+   * Removes everyone who was not online for some days. They can join again. Discord skips members who
+   * have a role. Needs the `KickMembers` and `ManageGuild` permissions, or `Administrator` if the owner
+   * chose that. In large servers this goes on in the background, and this resolves before it is done.
+   */
+  async removeInactiveMembers({ days, roleIds, reason }: InactiveMemberOptions & { reason?: string }): Promise<void> {
+    await this.#client.rest.post(`/guilds/${this.id}/prune`, {
+      body: { days: checkDays(days), include_roles: roleIds, compute_prune_count: false },
+      reason,
+    });
+  }
+
+  /** How many members have each role, by role ID. Without @everyone. */
+  async fetchRoleMemberCounts(): Promise<Map<string, number>> {
+    return new Map(Object.entries(await this.#client.rest.get<Record<string, number>>(`/guilds/${this.id}/roles/member-counts`)));
+  }
+
+  /** Changes how the bot looks in this server only. For everywhere, use `client.editProfile()`. */
+  async editBotProfile({ nickname, avatar, banner, bio, reason }: EditBotProfileOptions): Promise<Member> {
+    const raw = await this.#client.rest.patch<RawMember>(`/guilds/${this.id}/members/@me`, {
+      body: { nick: nickname, avatar: avatar && imageData(avatar), banner: banner && imageData(banner), bio },
+      reason,
+    });
+    return new Member(this.#client, this.id, raw);
+  }
+
+  /** What new members see first. Needs the `ManageGuild` permission while it is turned off. */
+  async fetchWelcomeScreen(): Promise<WelcomeScreen> {
+    return readWelcomeScreen(await this.#client.rest.get<RawWelcomeScreen>(`/guilds/${this.id}/welcome-screen`));
+  }
+
+  /** Community servers only. Needs the `ManageGuild` permission. */
+  async editWelcomeScreen(options: EditWelcomeScreenOptions): Promise<WelcomeScreen> {
+    const raw = await this.#client.rest.patch<RawWelcomeScreen>(`/guilds/${this.id}/welcome-screen`, {
+      body: welcomeScreenBody(options),
+      reason: options.reason,
+    });
+    return readWelcomeScreen(raw);
+  }
+
+  /** The questions new members get, and the channels everyone sees. */
+  async fetchOnboarding(): Promise<Onboarding> {
+    return readOnboarding(await this.#client.rest.get<RawOnboarding>(`/guilds/${this.id}/onboarding`));
+  }
+
+  /** Community servers only. Needs the `ManageGuild` and `ManageRoles` permissions. */
+  async editOnboarding(options: EditOnboardingOptions): Promise<Onboarding> {
+    const raw = await this.#client.rest.put<RawOnboarding>(`/guilds/${this.id}/onboarding`, {
+      body: onboardingBody(options),
+      reason: options.reason,
+    });
+    return readOnboarding(raw);
   }
 
   /** Makes the bot leave the server. */
@@ -339,4 +515,50 @@ export class Guild {
   toString(): string {
     return this.name;
   }
+}
+
+function guildBody(options: EditGuildOptions): object {
+  const { icon, banner, inviteBackground, verificationLevel, mediaFilter, notifications, afkMinutes } = options;
+  return {
+    name: options.name,
+    description: options.description,
+    system_channel_id: options.systemChannelId,
+    icon: icon && imageData(icon),
+    banner: banner && imageData(banner),
+    splash: inviteBackground && imageData(inviteBackground),
+    verification_level: levelBody("verificationLevel", VERIFICATION_LEVELS, verificationLevel),
+    explicit_content_filter: levelBody("mediaFilter", MEDIA_FILTERS, mediaFilter),
+    default_message_notifications: levelBody("notifications", NOTIFICATIONS, notifications),
+    afk_channel_id: options.afkChannelId,
+    afk_timeout: afkMinutes && afkMinutes * 60,
+    rules_channel_id: options.rulesChannelId,
+    public_updates_channel_id: options.updatesChannelId,
+    safety_alerts_channel_id: options.alertsChannelId,
+    preferred_locale: options.locale,
+  };
+}
+
+/** Discord has numbers for these, starting at 0. */
+function levelBody<T extends string>(option: string, levels: readonly T[], level: T | undefined): number | undefined {
+  if (level === undefined) return undefined;
+  const number = levels.indexOf(level);
+  if (number < 0) throw new AypaError(`"${option}" has to be one of ${levels.join(", ")}, got "${level}"`);
+  return number;
+}
+
+function future(time: string | null | undefined): Date | null {
+  const date = time ? new Date(time) : null;
+  return date && date.getTime() > Date.now() ? date : null;
+}
+
+function pauseEnd(hours: number | undefined, current: Date | null): string | null {
+  if (hours === undefined) return current?.toISOString() ?? null;
+  if (!(hours >= 0 && hours <= MAX_PAUSE_HOURS)) throw new AypaError(`A pause can be up to ${MAX_PAUSE_HOURS} hours, got ${hours}`);
+  return hours ? new Date(Date.now() + hours * 3_600_000).toISOString() : null;
+}
+
+/** Discord uses 7 days if there is no number, which would remove far more people than expected. */
+function checkDays(days: number): number {
+  if (!Number.isInteger(days) || days < 1 || days > 30) throw new AypaError(`"days" has to be a whole number from 1 to 30, got ${days}`);
+  return days;
 }

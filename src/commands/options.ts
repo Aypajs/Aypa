@@ -1,5 +1,6 @@
 import { type AutocompleteInteraction, type Choice, choiceBody } from "../interactions/autocomplete.js";
 import type { Channel } from "../structures/channel.js";
+import { type ChannelType, channelTypeNumber } from "../structures/channel-type.js";
 import type { Member } from "../structures/member.js";
 import type { Role } from "../structures/role.js";
 import type { User } from "../structures/user.js";
@@ -54,8 +55,8 @@ export interface NumberOption extends OptionBase {
 
 export interface ChannelOption extends OptionBase {
   type: "channel";
-  /** Discord's channel type numbers, e.g. `[0]` for text channels. */
-  channelTypes?: readonly number[];
+  /** Only offer these kinds of channels, e.g. `["text", "forum"]`. */
+  channelTypes?: readonly ChannelType[];
 }
 
 export interface AttachmentOption extends OptionBase {
@@ -118,7 +119,7 @@ export function optionsBody(options: Record<string, CommandOption> = {}): Option
       ...("autocomplete" in option && { autocomplete: option.autocomplete !== undefined }),
       ...(option.type === "string" && { min_length: option.minLength, max_length: option.maxLength }),
       ...((option.type === "integer" || option.type === "number") && { min_value: option.min, max_value: option.max }),
-      ...(option.type === "channel" && { channel_types: option.channelTypes }),
+      ...(option.type === "channel" && { channel_types: option.channelTypes?.map(channelTypeNumber) }),
       ...(option.type === "attachment" && { file_types: option.fileTypes }),
     }))
     .sort((a, b) => Number(b.required) - Number(a.required));

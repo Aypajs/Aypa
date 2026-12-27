@@ -39,9 +39,9 @@ export interface EditAutoModRuleOptions {
   /** Default: true. */
   enabled?: boolean;
   /** IDs of roles the rule ignores, up to 20. */
-  exemptRoles?: readonly string[];
+  exemptRoleIds?: readonly string[];
   /** IDs of channels the rule ignores, up to 50. */
-  exemptChannels?: readonly string[];
+  exemptChannelIds?: readonly string[];
   /** Shown in the server's audit log. */
   reason?: string;
 }
@@ -154,8 +154,8 @@ export function autoModRuleBody(options: EditAutoModRuleOptions & { trigger?: Au
     actions: actionsBody(options, type, current?.actions),
     // Discord's own default is off.
     enabled: options.enabled ?? (current ? undefined : true),
-    exempt_roles: options.exemptRoles,
-    exempt_channels: options.exemptChannels,
+    exempt_roles: options.exemptRoleIds,
+    exempt_channels: options.exemptChannelIds,
   };
 }
 

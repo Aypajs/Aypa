@@ -30,7 +30,7 @@ export interface EditWebhookOptions {
   reason?: string;
 }
 
-export interface WebhookMessageOptions extends Omit<MessageOptions, "replyTo" | "stickers"> {
+export interface WebhookMessageOptions extends Omit<MessageOptions, "replyTo" | "stickerIds"> {
   /** Replaces the webhook's name for this message. */
   username?: string;
   /** Replaces the webhook's avatar for this message. */
@@ -40,7 +40,7 @@ export interface WebhookMessageOptions extends Omit<MessageOptions, "replyTo" | 
   /** Forum channels: starts a post with this title. */
   threadName?: string;
   /** Forum channels: tag IDs for the new post. */
-  tags?: readonly string[];
+  tagIds?: readonly string[];
 }
 
 /** Posts messages in one channel, under any name. Needs no bot. */
@@ -99,7 +99,7 @@ export class Webhook {
         username: options.username,
         avatar_url: options.avatarURL,
         thread_name: options.threadName,
-        applied_tags: options.tags,
+        applied_tags: options.tagIds,
       },
       files: filesOf(options),
       // Without this, Discord drops components from webhooks that do not belong to the bot.

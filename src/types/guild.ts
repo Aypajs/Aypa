@@ -120,6 +120,47 @@ export interface RawGuild {
   premium_subscription_count?: number;
   premium_progress_bar_enabled: boolean;
   preferred_locale: string;
+  /** Null if nothing is paused and no raid was detected. */
+  incidents_data?: RawIncidents | null;
+}
+
+export interface RawIncidents {
+  invites_disabled_until: string | null;
+  dms_disabled_until: string | null;
+  dm_spam_detected_at?: string | null;
+  raid_detected_at?: string | null;
+}
+
+export interface RawWelcomeScreen {
+  description: string | null;
+  welcome_channels: { channel_id: string; description: string; emoji_id: string | null; emoji_name: string | null }[];
+}
+
+export interface RawOnboarding {
+  guild_id: string;
+  prompts: RawOnboardingPrompt[];
+  default_channel_ids: string[];
+  enabled: boolean;
+  /** 1 also counts the channels from questions as default channels. */
+  mode: number;
+}
+
+export interface RawOnboardingPrompt {
+  id: string;
+  /** 0 buttons, 1 dropdown. */
+  type: number;
+  title: string;
+  single_select: boolean;
+  required: boolean;
+  in_onboarding: boolean;
+  options: {
+    id: string;
+    channel_ids: string[];
+    role_ids: string[];
+    emoji?: { id: string | null; name: string | null; animated?: boolean };
+    title: string;
+    description: string | null;
+  }[];
 }
 
 export interface RawVoiceState {
