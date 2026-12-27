@@ -30,7 +30,8 @@ const tone = (s) => `sine=440:duration=${s}`;
 const mp3 = ff("a.mp3", tone(3)),
   ogg = ff("b.ogg", tone(1), "-c:a", "libopus", "-ar", "48000", "-ac", "2"),
   long = ff("long.mp3", tone(30));
-test.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+// Windows needs a moment to let go of the files after FFmpeg ends. If it never does, FFmpeg was left running.
+test.after(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }));
 /** A voice server: everything but end-to-end encryption, which needs Discord. */
 async function voiceServer({
   modes = ["aead_xchacha20_poly1305_rtpsize", "aead_aes256_gcm_rtpsize"],
