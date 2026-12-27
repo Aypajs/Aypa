@@ -100,8 +100,8 @@ Discord's and only sends changes.
 ## Events
 
 Events that Discord calls "guild member" are called "member" here, so `guildMemberAdd` becomes
-`memberAdd`. See [all events](./events). Deleted and edited messages arrive without the old text, because
-Aypa does not remember messages.
+`memberAdd`. See [all events](./events). Deleted and edited messages arrive without the old text,
+unless you let Aypa [remember messages](./remembering#deleted-and-edited-messages).
 
 ## Good to know
 

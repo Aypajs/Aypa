@@ -174,8 +174,8 @@ for each server, so a second call waits.
 Aypa does not remember the members, so keep the result if you need it again, or
 [turn that on](./remembering#members).
 
-`guild.fetchMembers({ limit, after })` asks for up to 1,000 members at a time, in order of user ID. It also
-works without `connect()`.
+`guild.fetchMembers({ limit, after })` gets members in order of user ID, 1,000 unless you set a `limit`. It needs
+the same intent, and asks Discord once for every 1,000. Use it if your bot does not `connect()`.
 
 ## Voice channels
 
