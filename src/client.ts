@@ -668,6 +668,15 @@ export class Client extends EventEmitter<ClientEvents> {
 
   /** Resolves when the handler is done. `onResponse` is called when the person got the first answer. */
   async #interaction(raw: RawInteraction, onResponse?: () => void): Promise<void> {
+    try {
+      await this.#route(raw, onResponse);
+    } catch (error) {
+      // Nobody waits for this promise, so an error would stop the process.
+      this.#report(error);
+    }
+  }
+
+  async #route(raw: RawInteraction, onResponse?: () => void): Promise<void> {
     const context = { client: this, allowedMentions: this.allowedMentions, onResponse };
     switch (raw.type) {
       case 2: {

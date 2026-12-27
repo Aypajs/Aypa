@@ -125,9 +125,13 @@ export class Role {
     const other = order.findIndex(({ id }) => id === otherId);
     if (other < 0) throw new AypaError(`There is no other role with the ID "${otherId}" in this server`);
     if (otherId === this.guildId && !offset) throw new AypaError("No role can be below @everyone");
-    order.splice(other + offset, 0, roles.find(({ id }) => id === this.id) ?? this.raw);
-    // Only the roles that change places, because the bot may not be allowed to touch the ones above.
-    const body = order.flatMap((role, position) => (role.position === position ? [] : [{ id: role.id, position }]));
+    const self = roles.find(({ id }) => id === this.id);
+    if (!self) throw new AypaError("This role was deleted");
+    order.splice(other + offset, 0, self);
+    // Positions can have gaps or repeat. Gaps stay, so that roles the bot may not be allowed to touch keep their place.
+    let last = -1;
+    const slots = roles.map(({ position }) => (last = Math.max(position, last + 1)));
+    const body = order.flatMap(({ id, position }, i) => (position === slots[i] ? [] : [{ id, position: slots[i] }]));
     if (body.length) await this.#client.rest.patch(path, { body, reason });
   }
 
