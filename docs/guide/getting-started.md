@@ -2,7 +2,7 @@
 
 This page takes you from an empty folder to a bot that answers a slash command.
 
-You need [Node.js](https://nodejs.org) 22.12 or newer.
+You need [Node.js](https://nodejs.org) 22.12 or newer, or 22.18 for a bot in TypeScript.
 
 ## 1. Create the bot on Discord
 

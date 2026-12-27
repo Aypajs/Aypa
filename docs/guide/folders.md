@@ -18,6 +18,7 @@ client.on("error", console.error);
 
 await client.load(new URL("./commands", import.meta.url));
 await client.connect();
+await client.syncCommands();
 ```
 
 Each file exports a function as default. It gets the client, and registers what belongs together:

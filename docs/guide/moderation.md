@@ -78,8 +78,8 @@ await guild.pause({ invites: 2, directMessages: 2 });
 await guild.pause({ invites: 0, directMessages: 0 });
 ```
 
-This needs the `ManageGuild` permission. `invitesPausedUntil` and `directMessagesPausedUntil` are
-updated when Discord confirms the change.
+This needs the `ManageGuild` permission. To see whether something is paused, get the server
+from `client.guilds` again and read `invitesPausedUntil` or `directMessagesPausedUntil`.
 
 Ban many people at once:
 

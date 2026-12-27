@@ -1,0 +1,2 @@
+# A script that starts with "#!" does not run on Linux and macOS with Windows line endings.
+index.js eol=lf

@@ -32,7 +32,13 @@ Aypa compares your commands with those on Discord and only sends them if somethi
 can do this on every start. It returns whether there was a change.
 
 To try commands in one server first, use `syncCommands({ guildId: "SERVER_ID" })`. Do not sync the same
-commands both ways, or that server shows them twice.
+commands both ways, or that server shows them twice. If it already does, remove the ones that are only
+there:
+
+```ts
+const { id } = await client.rest.get<{ id: string }>("/applications/@me");
+await client.rest.put(`/applications/${id}/guilds/SERVER_ID/commands`, { body: [] });
+```
 
 ::: warning Other commands are removed
 Commands on Discord that you have not registered are removed. If several programs share one bot, sync
