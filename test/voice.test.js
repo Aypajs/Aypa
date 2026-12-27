@@ -23,7 +23,7 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), "aypa-voice-"));
 const ff = (name, ...a) => {
   const f = path.join(dir, name);
   const r = spawnSync("ffmpeg", ["-loglevel", "error", "-y", "-f", "lavfi", "-i", ...a, f]);
-  assert.equal(r.status, 0, String(r.stderr));
+  assert.equal(r.status, 0, r.error ? "The voice tests need FFmpeg: https://ffmpeg.org/download.html" : String(r.stderr));
   return f;
 };
 const tone = (s) => `sine=440:duration=${s}`;

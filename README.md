@@ -436,7 +436,7 @@ longer than `rest.maxWait`, which is one minute by default.
 ## Tests
 
 Every change runs the tests on Windows and Linux. They use an imitation of Discord, so you do not need a
-token to run them: `yarn install`, then `yarn test`. `yarn test:types` checks the types and every example in
+token to run them: `yarn install`, then `yarn test`. The voice tests also need [FFmpeg](https://ffmpeg.org/download.html). `yarn test:types` checks the types and every example in
 the documentation, and `yarn test:bots` runs the example bots and the starters.
 
 ## Links
