@@ -1,0 +1,195 @@
+# Testing
+
+`aypa/testing` runs your bot in an imitation of Discord. Your tests need no token, no server and no internet, and take a
+few milliseconds. It works with every test tool. The examples use the one that is part of Node.js.
+
+A bot from `yarn create aypa` already has a test. Run it with `yarn test`.
+
+```ts
+// test/bot.test.ts
+import assert from "node:assert/strict";
+import { after, test } from "node:test";
+import { testBot } from "aypa/testing";
+import client from "../src/client/client.js";
+
+await client.load(new URL("../src/commands", import.meta.url), new URL("../src/events", import.meta.url));
+const bot = await testBot(client);
+after(() => bot.close());
+
+test("/ping answers", async () => {
+  const reply = await bot.command("ping");
+  assert.equal(reply.content, "Pong!");
+});
+```
+
+::: warning
+Import `aypa/testing` above the file with your client. From then on, no client in this test sends anything to
+Discord, even if a real token is set.
+:::
+
+`testBot()` connects the bot to a server with one channel. If your file calls `client.connect()` itself, that works too.
+
+## Commands
+
+```ts
+import { testBot } from "aypa/testing";
+
+const bot = await testBot(client);
+
+const reply = await bot.command("ban", {
+  by: bot.owner,
+  options: { member: bot.tester, reason: "spam" },
+});
+
+console.log(reply.content, reply.ephemeral, reply.embeds);
+```
+
+Everything is ready when the promise resolves: the bot has answered, or is waiting for something such as a click.
+
+| | |
+| --- | --- |
+| `by` | Who uses it. Default: `bot.tester`, a member without special permissions |
+| `options` | What they fill in. Members, roles, channels and files (`{ name, data }`) work too |
+| `channel`, `direct` | Where: in another channel, or in direct messages with `direct: true` |
+| `target` | The member or message, for commands in the right-click menu |
+
+A test fails if Discord would not accept the command: when a required option is missing, a number is too high, or
+the person cannot see the command because of `defaultMemberPermissions` or `guildOnly`. Write subcommands with a space:
+`bot.command("tag add")`.
+
+`bot.autocomplete("search", "word", "ap")` returns what your bot suggests.
+
+## Buttons, menus and forms
+
+Name a button by its ID or its text, and a menu by its ID or placeholder:
+
+```ts
+import { testBot } from "aypa/testing";
+
+const bot = await testBot(client);
+
+const question = await bot.command("delete");
+await bot.click("Yes");
+console.log(question.content);
+
+await bot.select("color", ["red", "blue"]);
+
+const opened = await bot.command("feedback");
+const thanks = await bot.submit(opened, { message: "I like it", rating: "5" });
+console.log(thanks.content);
+```
+
+`question` always shows how the message looks now, so you see what the click changed. The same person clicks, unless you
+set `by`. With `on: reply`, you choose the message if several have such a button.
+
+## Messages and other events
+
+```ts
+import { testBot } from "aypa/testing";
+
+const bot = await testBot(client);
+
+const anna = await bot.join({ name: "anna" });
+await bot.message("hello", { by: anna });
+await bot.leave(anna);
+
+console.log(bot.messages.map((message) => message.content));
+```
+
+`bot.messages` has everything the bot sent. These functions fail if your bot has not turned on the intent for the event, and
+the text is empty without `messageContent`, as on Discord.
+
+`bot.event("CHANNEL_PINS_UPDATE", { … })` sends any other event, with the data as in
+[Discord's documentation](https://docs.discord.com/developers/events/gateway-events).
+
+## People, roles and channels
+
+```ts
+import { testBot } from "aypa/testing";
+
+const bot = await testBot(client);
+
+const helpers = bot.addRole({ name: "Helpers", permissions: ["ManageMessages"] });
+const ben = bot.addMember({ name: "ben", roles: [helpers] });
+const logs = bot.addChannel({ name: "logs", id: "123456789012345678" });
+
+await bot.command("clear", { by: ben, channel: logs, options: { count: 5 } });
+console.log(bot.member(ben.id).roleIds);
+```
+
+They appear without an event. Give an `id` if your bot looks for a certain one. `bot.member(id)` shows someone as they
+are now, and `bot.hasMember(id)` tells whether they are still in the server.
+
+## What the bot asked Discord to do
+
+```ts
+import { testBot } from "aypa/testing";
+
+const bot = await testBot(client);
+
+const [ban] = bot.requestsTo("PUT", "/guilds/*/bans/*");
+console.log(ban?.reason);
+```
+
+`*` stands for any ID. `bot.clear()` forgets the messages and requests so far, for example before each test.
+
+The imitation knows messages, channels, threads, roles, members and bans. For anything else, the test fails and names the
+request. Say what Discord should answer:
+
+```ts
+import { testBot } from "aypa/testing";
+
+const bot = await testBot(client);
+
+bot.answer("GET", "/guilds/*/invites", [{ code: "abc", uses: 3 }]);
+```
+
+## When something goes wrong
+
+An error in one of your handlers makes the test fail with that error. A [`UserError`](./errors) does not, because it is an
+answer for the person.
+
+Let a request fail to see what your bot does then:
+
+```ts
+import { testBot } from "aypa/testing";
+
+const bot = await testBot(client);
+
+bot.refuse("PUT", "/guilds/*/bans/*");
+bot.refuse("POST", "/users/@me/channels", { code: 50007, message: "Cannot send messages to this user" });
+```
+
+To try what happens when a permission is missing, use `testBot(client, { botPermissions: ["SendMessages"] })`.
+
+## Time
+
+Replace the timers to skip a wait, and call `bot.settle()` so that the bot can go on:
+
+```ts
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { testBot } from "aypa/testing";
+
+test("nobody answers", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const bot = await testBot(client);
+
+  const question = await bot.command("delete");
+  t.mock.timers.tick(60_000);
+  await bot.settle();
+  assert.equal(question.buttons.length, 0);
+});
+```
+
+A test fails if a handler takes longer than 5 seconds. Change that with `testBot(client, { timeout: 20 })`.
+
+## What tests cannot check
+
+- **Permissions of your real server.** The imitation lets the bot do everything, unless you use `refuse()`.
+- **Everything that Discord refuses.** It finds empty and too long messages, but not every rule for embeds, buttons and
+  layouts.
+- **Events after the bot's own actions.** For example, `memberRemove` does not follow a kick. Use `bot.leave()`.
+- **Rate limits, connections and voice.** A bot cannot join voice channels in a test.
+
+So try new things once on a real server too.

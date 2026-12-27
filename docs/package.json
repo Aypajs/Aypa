@@ -4,11 +4,15 @@
   "type": "module",
   "packageManager": "yarn@1.22.22",
   "scripts": {
-    "dev": "vitepress dev",
-    "build": "vitepress build",
+    "api": "typedoc",
+    "dev": "yarn api && vitepress dev",
+    "build": "yarn api && vitepress build",
     "preview": "vitepress preview"
   },
   "devDependencies": {
+    "typedoc": "0.28.20",
+    "typedoc-plugin-markdown": "4.14.1",
+    "typescript": "6",
     "vitepress": "^1.6.4"
   }
 }

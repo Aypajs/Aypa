@@ -1,0 +1,42 @@
+{
+  "$schema": "https://typedoc.org/schema.json",
+  "name": "Aypa",
+  "entryPoints": [
+    "../dist/index.d.ts",
+    "../dist/voice/index.d.ts",
+    "../dist/testing/index.d.ts"
+  ],
+  "tsconfig": "typedoc.tsconfig.json",
+  "plugin": [
+    "typedoc-plugin-markdown",
+    "./typedoc-plugin.mjs"
+  ],
+  "out": "api",
+  "readme": "none",
+  "excludePrivate": true,
+  "excludeInternal": true,
+  "excludeExternals": true,
+  "disableSources": true,
+  "hidePageHeader": true,
+  "hideBreadcrumbs": true,
+  "useCodeBlocks": true,
+  "parametersFormat": "table",
+  "interfacePropertiesFormat": "table",
+  "typeDeclarationFormat": "table",
+  "classPropertiesFormat": "table",
+  "enumMembersFormat": "table",
+  "tableColumnSettings": {
+    "hideSources": true,
+    "hideInherited": true,
+    "hideOverrides": true,
+    "hideModifiers": true
+  },
+  "sort": [
+    "alphabetical"
+  ],
+  "validation": {
+    "notExported": false,
+    "invalidLink": true,
+    "notDocumented": false
+  }
+}

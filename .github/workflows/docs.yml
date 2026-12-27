@@ -3,7 +3,7 @@ name: Docs
 on:
   push:
     branches: [main]
-    paths: ["docs/**"]
+    paths: ["docs/**", "src/**"]
   workflow_dispatch:
 
 permissions:
@@ -29,6 +29,9 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
+      # The reference is made from the built package.
+      - run: yarn install --frozen-lockfile && yarn build
+        working-directory: .
       - run: yarn install --frozen-lockfile
       - run: yarn build
       - uses: actions/configure-pages@v6

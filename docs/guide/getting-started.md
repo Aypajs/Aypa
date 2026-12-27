@@ -121,3 +121,5 @@ Type `/ping` in your server and the bot answers.
 - Give each command [its own file](./folders).
 - Add [buttons and menus](./components) to a message.
 - React to [events](./events) such as new messages.
+- [Test](./testing) your bot, [save data](./databases) and put it [online](./hosting).
+- Something does not work? See [Common mistakes](./common-mistakes).

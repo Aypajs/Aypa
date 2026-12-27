@@ -1,6 +1,11 @@
 # Reference
 
-Your editor shows a description for everything below as you type.
+This page is a short overview. Your editor shows a description for everything as you type, and every class, function and
+option has its own page:
+
+- [`aypa`](./api/aypa/README)
+- [`aypa/voice`](./api/aypa/voice/README)
+- [`aypa/testing`](./api/aypa/testing/README)
 
 ## Client
 
@@ -186,6 +191,11 @@ See [Selling things](./guide/shop). A `Purchase` has `consume()`, and `delete()`
 ## Voice
 
 `voice()` from `aypa/voice` is a [plugin](./guide/audio) with `join()`, `get()` and `players`. The guide lists everything a `Player` can do.
+
+## Testing
+
+`testBot(client, { botPermissions, timeout })` from `aypa/testing` returns a [`TestBot`](./api/aypa/testing/interfaces/TestBot). See
+[Testing](./guide/testing).
 
 ## Interactions
 

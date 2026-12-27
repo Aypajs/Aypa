@@ -10,6 +10,10 @@ for (const f of ["../README.md", "index.md", ...readdirSync("docs/guide").map((x
     let c = code
       .replace(/\r/g, "")
       .replaceAll('"aypa"', lib)
+      .replaceAll('"aypa/testing"', '"../../../dist/testing/index.js"')
+      // The reader's own files. The client is declared below.
+      .replace(/^import client from .*$/m, "")
+      .replace('"../../utils/database.js"', '"./guide_databases_md_0.js"')
       .replaceAll('"aypa/voice"', '"../../../dist/voice/index.js"')
       .replace(/^export (?=function)/m, "")
       .replace(/^export default (?=(command|event)\()/m, "const _x = ")
@@ -19,6 +23,12 @@ for (const f of ["../README.md", "index.md", ...readdirSync("docs/guide").map((x
       .replace(/^export (?=const)/m, "");
     if (/^size: /.test(c))
       c = `client.command({ name: "x", description: "d", options: { ${c} }, run(i, { size }) { const s: "small" | "xl" = size; s; } });`;
+    // A whole file, which other examples import from.
+    if (/^export (async )?function/m.test(c) && /^import .*(sqlite|postgres)"/m.test(c)) {
+      writeFileSync(`test/types/docs-tmp/${f.replace(/\W/g, "_")}_${i++}.ts`, code);
+      n++;
+      continue;
+    }
     const imports = (c.match(/^import .*$/gm) ?? []).join("\n");
     c = c.replace(/^import .*$/gm, "");
     const helpers = ["button", "row"].filter(
@@ -38,4 +48,5 @@ export async function example() {\n${c}\n}\n`,
     n++;
   }
 }
+writeFileSync("test/types/docs-tmp/packages.d.ts", 'declare module "postgres";\n');
 console.log(n, "examples");

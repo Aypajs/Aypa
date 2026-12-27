@@ -30,7 +30,7 @@ bun create aypa
 ```
 
 This makes a bot with folders for commands and events, in JavaScript or TypeScript, and with moderation,
-welcome messages or music if you want. Add more with `yarn aypa add`. The
+welcome messages or music if you want. `yarn test` tries it without Discord. Add more with `yarn aypa add`. The
 [guide](https://aypajs.github.io/Aypa/guide/getting-started) shows how to get a token. Coming from
 Discord.js? See [what is different](https://aypajs.github.io/Aypa/guide/from-discord-js).
 
@@ -433,8 +433,30 @@ to the `error` event. Throw a `UserError` to show them your own message instead.
 Short rate limits are waited out for you. `RateLimitError` is only thrown when the wait would be
 longer than `rest.maxWait`, which is one minute by default.
 
-## Tests
+## Test your bot
 
+`aypa/testing` tries your bot without Discord. It needs no token and works with every test tool:
+
+```ts
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { testBot } from "aypa/testing";
+import client from "../src/client/client.js";
+
+test("/ping answers", async () => {
+  const bot = await testBot(client);
+  const reply = await bot.command("ping");
+  assert.equal(reply.content, "Pong!");
+  bot.close();
+});
+```
+
+You can press buttons, pick in menus, fill in forms, let people join, and choose what Discord answers. See the
+[guide](https://aypajs.github.io/Aypa/guide/testing).
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for how to help, and [SECURITY.md](SECURITY.md) for how to report a security problem.
 Every change runs the tests on Windows and Linux. They use an imitation of Discord, so you do not need a
 token to run them: `yarn install`, then `yarn test`. The voice tests also need [FFmpeg](https://ffmpeg.org/download.html). `yarn test:types` checks the types and every example in
 the documentation, and `yarn test:bots` runs the example bots and the starters.
@@ -446,6 +468,7 @@ the documentation, and `yarn test:bots` runs the example bots and the starters.
 - [npm](https://www.npmjs.com/package/aypa)
 - [Changelog](https://github.com/Aypajs/Aypa/releases)
 - [Issues](https://github.com/Aypajs/Aypa/issues)
+- [Documentation as plain text](https://aypajs.github.io/Aypa/llms.txt), for AI assistants
 
 ## Versions
 
