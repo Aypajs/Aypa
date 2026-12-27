@@ -40,3 +40,6 @@ public/dist
 *.swp
 *.tgz
 *.zip
+
+# Made by the tests
+test/types/docs-tmp

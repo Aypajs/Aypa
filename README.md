@@ -433,6 +433,12 @@ to the `error` event. Throw a `UserError` to show them your own message instead.
 Short rate limits are waited out for you. `RateLimitError` is only thrown when the wait would be
 longer than `rest.maxWait`, which is one minute by default.
 
+## Tests
+
+Every change runs the tests on Windows and Linux. They use an imitation of Discord, so you do not need a
+token to run them: `yarn install`, then `yarn test`. `yarn test:types` checks the types and every example in
+the documentation, and `yarn test:bots` runs the example bots and the starters.
+
 ## Links
 
 - [Documentation](https://aypajs.github.io/Aypa/)
