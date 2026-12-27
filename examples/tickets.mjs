@@ -9,7 +9,8 @@ client.command({
   description: "Put the ticket button in this channel",
   guildOnly: true,
   defaultMemberPermissions: ["ManageGuild"],
-  botPermissions: ["CreatePrivateThreads", "SendMessagesInThreads"],
+  // ManageThreads closes the tickets. MentionEveryone lets the bot mention the team, which adds them to the thread.
+  botPermissions: ["SendMessages", "CreatePrivateThreads", "SendMessagesInThreads", "ManageThreads", "MentionEveryone"],
   options: {
     team: { type: "role", description: "Who answers the tickets", required: true },
   },
