@@ -27,6 +27,7 @@ async function check(name, language, extras) {
   symlinkSync(root, join(folder, "node_modules/aypa"), "junction");
   for (const own of ["@types", "@snazzah"]) symlinkSync(join(root, "node_modules", own), join(folder, "node_modules", own), "junction");
 
+  await run(folder, "--test", `test/*.test.${language}`);
   await run(import.meta.dirname, extras === "none" ? "basic.mjs" : "extras.mjs", folder, `src/bot.${language}`);
 
   // After that, because these files only print something.

@@ -19,12 +19,13 @@ my-bot/
     commands/general/PingCommand.ts, HelpCommand.ts, RollCommand.ts
     events/ReadyEvent.ts, ErrorEvent.ts
     utils/checks.ts
+  test/bot.test.ts
   aypa.json
   .env
 ```
 
 You can add moderation commands, a greeting for new members, and music. Later, `yarn aypa add command` and
-`yarn aypa add event` make more files in the right place.
+`yarn aypa add event` make more files in the right place, and `yarn test` tries your bot without Discord.
 
 To answer in advance:
 

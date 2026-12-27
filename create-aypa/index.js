@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { askText, askYesNo, canAsk, choose, chooseMany, paint } from "./prompts.js";
 
-const AYPA = "^1.0.0";
+const AYPA = "^1.2.0";
 const DEFAULT_FOLDER = "my-bot";
 const MANAGERS = ["yarn", "npm", "pnpm", "bun"];
 const EXTRAS = {
@@ -191,6 +191,7 @@ function packageFile(name, ending, extras) {
     scripts: {
       start: `node --env-file=.env src/bot.${ending}`,
       dev: `node --watch --env-file=.env src/bot.${ending}`,
+      test: `node --test "test/*.test.${ending}"`,
       ...(typescript && { check: "tsc" }),
     },
     // Older versions of Node.js cannot run TypeScript files.
@@ -237,6 +238,7 @@ While you work on the bot, \`${runWith(manager, "dev")}\` starts it again after 
 | \`src/commands\` | One file for each command, in a folder for each category |
 | \`src/events\` | One file for each event |
 | \`src/utils\` | Your own helpers |
+| \`test\` | Tests for the bot |
 
 Everything in \`src/commands\` and \`src/events\` is loaded by itself, except names that start with \`_\`.
 
@@ -246,6 +248,11 @@ Everything in \`src/commands\` and \`src/events\` is loaded by itself, except na
 ${runWith(manager, "aypa add command")}
 ${runWith(manager, "aypa add event")}
 \`\`\`
+
+## Test the bot
+
+\`${runWith(manager, "test")}\` tries the bot without Discord. It needs no token. See the
+[guide about tests](https://aypajs.github.io/Aypa/guide/testing) to add your own.
 `;
 }
 
