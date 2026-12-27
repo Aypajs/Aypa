@@ -217,6 +217,25 @@ test("events, and what the bot does then", async (t) => {
   assert.deepEqual([bot.messages.length, bot.requests.length], [0, 0]);
 });
 
+test("waiting for the next message, and deleting a reply", async (t) => {
+  const bot = await start(t, (client) => {
+    client.on("messageCreate", async (message) => {
+      if (message.content !== "name?") return;
+      const next = await client.waitFor("messageCreate");
+      await message.reply(`Hi ${next.content}`);
+    });
+    ping(async (i) => {
+      await i.reply("a");
+      await i.deleteReply();
+    })(client);
+  });
+  await bot.message("name?");
+  assert.equal(bot.messages.length, 0);
+  await bot.message("anna");
+  assert.equal(bot.messages[0].content, "Hi anna");
+  assert.equal((await bot.command("ping")).message, undefined);
+});
+
 test("events that a bot would not get", async (t) => {
   const seen = [];
   const bot = await start(t, (client) => client.on("messageCreate", ({ content }) => seen.push(content)), { intents: ["guilds", "guildMessages"] });

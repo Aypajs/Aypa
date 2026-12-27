@@ -636,12 +636,13 @@ export class Client extends EventEmitter<ClientEvents> {
 
   /** Emits an event, sending anything a handler throws to "error" so it cannot break the connection. */
   #emit<K extends Exclude<keyof ClientEvents, "error">>(event: K, ...args: ClientEvents[K]): void {
+    // Before the listeners, so that one that starts to wait gets the next event and not this one again.
+    this.waiters.offer(`event:${event}`, ...args);
     try {
       (this.emit as (event: K, ...args: ClientEvents[K]) => boolean).call(this, event, ...args);
     } catch (error) {
       this.#report(error);
     }
-    this.waiters.offer(`event:${event}`, ...args);
   }
 
   async #fetchCommands(guildId?: string): Promise<{ path: string; commands: RawCommand[] }> {

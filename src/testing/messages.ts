@@ -150,10 +150,10 @@ export class TestReply {
     this.#stored = stored;
   }
 
-  /** The reply, or the message with the button if the bot changed that. Undefined if there is none. */
+  /** The reply, or the message with the button if the bot changed that. Undefined if there is none, or it was deleted. */
   get message(): TestMessage | undefined {
     const { message, thinking } = this.#stored;
-    return message && !thinking ? new TestMessage(message) : undefined;
+    return message && !thinking && !message.deleted ? new TestMessage(message) : undefined;
   }
 
   /** Empty if there is no reply. */
