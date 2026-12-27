@@ -92,6 +92,32 @@ await role.edit({ hoist: true });
 await role.delete();
 ```
 
+### Colors and icons
+
+Servers with enough boosts can give roles two colors, Discord's holographic style, or an icon:
+
+```ts
+import { readFile } from "node:fs/promises";
+
+const role = client.guilds.get("SERVER_ID")!.roles.get("ROLE_ID")!;
+
+await role.edit({ color: [0x439cfb, 0xff5c8a], icon: "👑" });
+await role.edit({ color: "holographic", icon: await readFile("crown.png") });
+```
+
+The icon is an emoji, or an image of up to 256 KB. `icon: null` removes it.
+
+### Order
+
+```ts
+const role = client.guilds.get("SERVER_ID")!.roles.get("ROLE_ID")!;
+
+await role.moveAbove("OTHER_ROLE_ID");
+await role.moveBelow("OTHER_ROLE_ID");
+```
+
+The bot can only move roles that are below its own highest role.
+
 To give a role to someone, see [Members and moderation](./moderation#roles).
 
 ## What Aypa remembers

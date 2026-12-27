@@ -30,6 +30,19 @@ for (const invite of await guild.fetchInvites()) {
 `client.fetchInvite("https://discord.gg/CODE")` looks up any invite. The `inviteCreate` and
 `inviteDelete` events need the `guildInvites` intent and the `ManageChannels` permission.
 
+### For certain people
+
+```ts
+const channel = client.channels.get("CHANNEL_ID")!;
+
+const invite = await channel.createInvite({ userIds: ["USER_ID"], roleIds: ["ROLE_ID"] });
+await invite.addUsers(["ANOTHER_USER_ID"]);
+await invite.removeUsers(["USER_ID"]);
+```
+
+With `userIds`, only these people can use the invite. With `roleIds`, everyone who joins with it gets the
+roles, which needs the `ManageRoles` permission.
+
 ## Emojis
 
 ```ts
@@ -64,6 +77,8 @@ for (const emoji of await client.fetchEmojis()) console.log(emoji.name, String(e
 ```
 
 They have `edit({ name })` and `delete()` too.
+
+Servers can also have [stickers and sounds](./expressions).
 
 ## Scheduled events
 

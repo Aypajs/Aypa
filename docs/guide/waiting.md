@@ -3,8 +3,6 @@
 Ask something, wait, and carry on in the same function:
 
 ```ts
-import { button, row } from "aypa";
-
 client.command({
   name: "ban",
   description: "Ban someone",
@@ -18,38 +16,79 @@ client.command({
       return interaction.reply({ content: "You can't ban them.", ephemeral: true });
     }
 
-    await interaction.reply({
-      content: `Ban ${member.displayName}?`,
-      components: [
-        row(
-          button({ id: "yes", label: "Ban", style: "danger" }),
-          button({ id: "no", label: "Cancel" }),
-        ),
-      ],
-    });
-
-    const click = await interaction.waitForClick({ seconds: 30 });
-    if (!click) {
-      await interaction.editReply({ content: "No answer.", components: [] });
-    } else if (click.customId === "no") {
-      await click.update({ content: "Cancelled.", components: [] });
-    } else {
+    if (await interaction.confirm(`Ban ${member.displayName}?`, { danger: true })) {
       await member.ban({ reason: `By ${interaction.user.tag}` });
-      await click.update({ content: "Banned.", components: [] });
+      await interaction.editReply("Banned.");
+    } else {
+      await interaction.editReply("Cancelled.");
     }
   },
 });
 ```
-
-If nobody answers in time, you get `undefined` instead of an error. The default is 60 seconds, and
-`seconds` changes it.
 
 ::: warning Waiting ends when the bot restarts
 For buttons that should keep working for days, such as "Open a ticket", use
 [`client.component()`](./components#handling-presses).
 :::
 
+## Yes or no
+
+`interaction.confirm()` shows a question with two buttons, as in the example above. You get `true` for
+"Yes", and `false` for "No" or if nobody answers in time. The buttons are gone by then, and the question
+stays until you change it with `editReply()`.
+
+| Option | Meaning |
+| --- | --- |
+| `seconds` | How long to wait. Default: 60. |
+| `labels` | Your own texts, such as `{ yes: "Delete", no: "Keep" }` |
+| `danger` | Makes the "Yes" button red |
+| `anyone` | Lets everyone answer, not only the person who used the command |
+| `denied` | What other people see when they press a button |
+
+The question can also be a whole [message](./messages), with `embeds` or `ephemeral: true`.
+
+## Several pages
+
+```ts
+client.command({
+  name: "help",
+  description: "Read the help pages",
+  run: (interaction) => interaction.pages(["First page", "Second page", "Third page"]),
+});
+```
+
+Aypa adds the buttons and shows which page you are on. Each page is a text or a message, for example
+with `embeds` or its own `components`. For [layouts](./layouts), use them on every page.
+
+The buttons go away 120 seconds after the last click. Change that with `seconds`. `labels`
+(`{ back, next }`), `anyone`, `denied` and `ephemeral` work too. `pages()` resolves when the buttons are
+gone, so do not wait for it if you have something else to do.
+
 ## Clicks
+
+For anything else, add your own buttons and wait for a click:
+
+```ts
+import { button, row } from "aypa";
+
+client.command({
+  name: "side",
+  description: "Pick a side",
+  async run(interaction) {
+    await interaction.reply({
+      content: "Heads or tails?",
+      components: [row(button({ id: "heads", label: "Heads" }), button({ id: "tails", label: "Tails" }))],
+    });
+
+    const click = await interaction.waitForClick({ seconds: 30 });
+    if (click) await click.update({ content: `You picked ${click.customId}.`, components: [] });
+    else await interaction.editReply({ content: "No answer.", components: [] });
+  },
+});
+```
+
+If nobody answers in time, you get `undefined` instead of an error. The default is 60 seconds, and
+`seconds` changes it.
 
 `interaction.waitForClick()` waits for a button or menu on the reply. Only the person who used the
 command can answer. Set `anyone: true` to accept everyone.
@@ -58,37 +97,6 @@ command can answer. Set `anyone: true` to accept everyone.
 
 Answer the click you get, for example with `update()`, or Discord shows the user an error. A click
 that you waited for does not go to your `client.component()` handlers. Other clicks still do.
-
-### Several pages
-
-```ts
-const pages = ["First page", "Second page", "Third page"];
-
-client.command({
-  name: "help",
-  description: "Read the help pages",
-  async run(interaction) {
-    let page = 0;
-    const view = () => ({
-      content: pages[page],
-      components: [
-        row(
-          button({ id: "back", label: "Back", disabled: page === 0 }),
-          button({ id: "next", label: "Next", disabled: page === pages.length - 1 }),
-        ),
-      ],
-    });
-
-    await interaction.reply(view());
-    let click;
-    while ((click = await interaction.waitForClick())) {
-      page += click.customId === "next" ? 1 : -1;
-      await click.update(view());
-    }
-    await interaction.editReply({ components: [] });
-  },
-});
-```
 
 An interaction can be edited for 15 minutes. After that, `editReply()` fails.
 

@@ -25,6 +25,7 @@ Each entry is a `VoiceState`. It mentions the user when you put it in a message,
 | `muted`, `deafened` | Done by a moderator |
 | `selfMuted`, `selfDeafened` | Done by the user |
 | `streaming`, `camera` | Whether they share their screen or camera |
+| `inAudience`, `askedToSpeakAt` | For [stages](#stages) |
 
 `guild.voiceStates` has everyone in the server's voice channels by user ID, and `member.voice` is
 `null` for members who are in none.
@@ -75,4 +76,47 @@ client.command({
 Without the intent, `guild.fetchVoiceState(userId)` asks Discord for one user. It fails with a
 [`DiscordAPIError`](./errors) if they are not in a voice channel.
 
-Aypa cannot play or record audio.
+## Channel status
+
+The status is the text below the name of a voice channel:
+
+```ts
+const channel = client.channels.get("VOICE_CHANNEL_ID")!;
+
+await channel.setVoiceStatus("Playing chess");
+await channel.setVoiceStatus(null);
+```
+
+This needs the `SetVoiceChannelStatus` permission, and `ManageChannels` if the bot is not in the
+channel. `voiceStatusUpdate` tells you about changes.
+
+## Stages
+
+In a stage channel, a few people speak and everyone else listens. Going live gives it a topic:
+
+```ts
+const channel = client.channels.get("STAGE_CHANNEL_ID")!;
+
+const stage = await channel.startStage({ topic: "Questions and answers" });
+await stage.edit({ topic: "One last question" });
+await stage.end();
+```
+
+`notify: true` tells everyone in the server that it started, which needs the `MentionEveryone`
+permission. `channel.fetchStage()` gets the stage that is live now.
+
+Bring people who raise their hand on stage. This needs the `guildVoiceStates` intent:
+
+```ts
+client.on("voiceChange", async ({ before, after }) => {
+  if (after?.askedToSpeakAt && !before?.askedToSpeakAt) await after.setSpeaker(true);
+});
+```
+
+They still have to accept. `setSpeaker(false)` moves them back to the audience. The bot needs the
+`ManageChannels`, `MuteMembers` and `MoveMembers` permissions.
+
+## Audio
+
+The bot can join a voice channel and [play soundboard sounds](./expressions#playing-a-sound). Aypa
+cannot play other audio, or record it.

@@ -8,7 +8,8 @@ Your editor shows a description for everything below as you type.
 
 | Option | Meaning |
 | --- | --- |
-| `intents` | Which events to receive. Required. |
+| `intents` | Which events to receive. Required, unless there is a `publicKey`. |
+| `publicKey` | For [web mode](./guide/web) |
 | `allowedMentions` | Default mention rules for every message |
 | `cache` | Whether to [remember](./guide/servers#what-aypa-remembers) servers, channels and roles. Default: `true`. |
 | `shards` | How many [connections](./guide/sharding) to use. Default: `"auto"`. |
@@ -18,10 +19,12 @@ Your editor shows a description for everything below as you type.
 | Member | Purpose |
 | --- | --- |
 | `connect()` | Connects, and resolves when the bot is ready |
-| `close()` | Disconnects |
+| `listen(port)`, `handleRequest(request, { waitUntil })` | [Web mode](./guide/web), instead of `connect()` |
+| `close()` | Disconnects, and stops the web server |
 | `user` | The bot's own user, once connected |
 | `guilds`, `channels` | The bot's [servers and channels](./guide/servers), by ID |
 | `command(command)` | Registers a [command](./guide/commands) |
+| `load(folder)` | Loads [commands from a folder](./guide/folders) |
 | `component(id, handler)` | Handles [buttons and menus](./guide/components) |
 | `modal(id, handler)` | Handles [forms](./guide/forms) |
 | `setStatus({ status, type, text, url })` | Sets the [bot's status](./guide/status) |
@@ -37,22 +40,24 @@ Your editor shows a description for everything below as you type.
 | `sendDirectMessage(userId, message)` | Sends a direct message |
 | `fetchInvite(codeOrLink)` | Looks up an [invite](./guide/server-tools#invites) |
 | `fetchEmojis()`, `createEmoji({ name, image })` | The [bot's own emojis](./guide/server-tools#emojis-of-your-bot) |
+| `fetchDefaultSounds()` | The [sounds](./guide/expressions#playing-a-sound) every server can use |
 | `fetchUser(id)`, `fetchChannel(id)`, `fetchGuild(id)` | Asks Discord for a user, channel or server |
 | `rest` | Calls [any endpoint](./guide/rest) |
 
 ## Message
 
 `id`, `channelId`, `channel`, `guildId`, `guild`, `content`, `author`, `member`, `embeds`,
-`attachments`, `poll`, `forwarded`, `createdAt`, `editedAt`, `raw`, `reply()`, `edit()`, `delete()`,
-`forward()`, `react()`, `removeReaction()`, `fetchReactions()`, `pin()`, `unpin()`, `startThread()`,
+`attachments`, `mediaWarnings`, `poll`, `forwarded`, `createdAt`, `editedAt`, `raw`, `reply()`, `edit()`, `delete()`,
+`forward()`, `react()`, `removeReaction()`, `clearReactions()`, `fetchReactions()`, `pin()`, `unpin()`, `startThread()`,
 `waitForClick()`, `fetchVoters()`, `endPoll()`, `publish()`
 
 ## Guild
 
 `id`, `name`, `description`, `ownerId`, `iconURL`, `memberCount`, `roles`, `channels`,
-`emojis`, `voiceStates`, `raw`, `edit()`, `leave()`, `fetchMember()`, `fetchMembers()`,
+`emojis`, `stickers`, `voiceStates`, `raw`, `edit()`, `leave()`, `fetchMember()`, `fetchMembers()`,
 `searchMembers()`, `fetchVoiceState()`, `fetchChannels()`, `fetchBans()`, `ban()`, `banMany()`, `unban()`,
-`createChannel()`, `createRole()`, `createEmoji()`, `fetchEmojis()`, `createScheduledEvent()`,
+`createChannel()`, `createRole()`, `createEmoji()`, `fetchEmojis()`, `createSticker()`,
+`fetchStickers()`, `createSound()`, `fetchSounds()`, `createScheduledEvent()`,
 `fetchScheduledEvents()`, `fetchInvites()`, `fetchAuditLog()`, `fetchWebhooks()`,
 `createAutoModRule()`, `fetchAutoModRules()`, `fetchActiveThreads()`
 
@@ -62,6 +67,9 @@ Your editor shows a description for everything below as you type.
 `voiceStates`, `raw`, `send()`, `fetchMessage()`, `fetchMessages()`, `fetchPins()`,
 `deleteMessages()`, `createThread()`, `edit()`, `delete()`, `waitForMessage()`, `createInvite()`,
 `fetchInvites()`, `createWebhook()`, `fetchWebhooks()`, `sendTyping()`
+
+[Voice and stage channels](./guide/voice) add `joinVoice()`, `leaveVoice()`, `playSound()`,
+`setVoiceStatus()`, `startStage()` and `fetchStage()`.
 
 [Threads and forums](./guide/forums) add `ownerId`, `archived`, `archivedAt`, `locked`, `pinned`,
 `tagIds`, `availableTags`, `fetchArchivedThreads()`, `joinThread()`, `leaveThread()`,
@@ -75,25 +83,41 @@ Your editor shows a description for everything below as you type.
 
 ## Role
 
-`id`, `name`, `color`, `position`, `permissions`, `hoist`, `mentionable`, `managed`, `guildId`, `raw`,
-`edit()`, `delete()`
+`id`, `name`, `color`, `colors`, `iconURL`, `emoji`, `position`, `permissions`, `hoist`, `mentionable`, `managed`, `guildId`, `raw`,
+`edit()`, `moveAbove()`, `moveBelow()`, `delete()`
 
 Put a member, channel or role in a string to mention it.
 
 ## VoiceState
 
 `userId`, `channelId`, `channel`, `guildId`, `guild`, `muted`, `deafened`, `selfMuted`,
-`selfDeafened`, `streaming`, `camera`, `raw`, `moveTo()`, `disconnect()`, `setMuted()`, `setDeafened()`
+`selfDeafened`, `streaming`, `camera`, `inAudience`, `askedToSpeakAt`, `raw`, `moveTo()`,
+`disconnect()`, `setMuted()`, `setDeafened()`, `setSpeaker()`
+
+## Stage
+
+`id`, `topic`, `channelId`, `scheduledEventId`, `guildId`, `raw`, `edit()`, `end()`
 
 ## Invite
 
-`code`, `url`, `guildId`, `channelId`, `inviter`, `uses`, `maxUses`, `expiresAt`, `raw`, `delete()`
+`code`, `url`, `guildId`, `channelId`, `inviter`, `uses`, `maxUses`, `expiresAt`, `raw`, `addUsers()`,
+`removeUsers()`, `delete()`
 
 ## Emoji
 
 `id`, `name`, `animated`, `url`, `guildId`, `raw`, `edit()`, `delete()`
 
 The bot's own emojis are an `AppEmoji`, which has no `guildId`.
+
+## Sticker
+
+`id`, `name`, `description`, `emoji`, `url`, `guildId`, `raw`, `edit()`, `delete()`
+
+## Sound
+
+`id`, `name`, `volume`, `emoji`, `url`, `guildId`, `raw`, `edit()`, `delete()`
+
+Discord's own sounds have `null` as `guildId`, and cannot be changed.
 
 ## AutoModRule
 
@@ -133,8 +157,8 @@ All have `id`, `user`, `member`, `guildId`, `guild`, `channelId`, `channel`, `lo
 | `ModalInteraction` | `customId`, `fields`, `values`, `checked`, `colors`, `files` |
 | `AutocompleteInteraction` | `commandName`, `focused`, `suggest()` |
 
-The first three also have `reply()`, `defer()`, `editReply()`, `followUp()`, `deleteReply()` and
-`waitForClick()`.
+The first three also have `reply()`, `defer()`, `editReply()`, `followUp()`, `deleteReply()`,
+`waitForClick()`, `pages()` and `confirm()`.
 
 ## Builders
 

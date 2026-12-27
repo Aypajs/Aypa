@@ -39,11 +39,19 @@ client.on("messageCreate", async (message) => {
 | `banAdd`, `banRemove` | `{ guildId, user }` | Someone was banned or unbanned | `guildModeration` |
 | `reactionAdd` | `{ userId, channelId, messageId, guildId, emoji, member }` | Someone reacted | `guildMessageReactions` |
 | `reactionRemove` | The same, without `member` | A reaction was removed | `guildMessageReactions` |
+| `reactionsClear` | `{ channelId, messageId, guildId, emoji }` | All reactions were removed, or all with one `emoji` | `guildMessageReactions` |
+| `typingStart` | `{ userId, channelId, guildId, member }` | Someone started typing | `guildMessageTyping` |
+| `pinsUpdate` | `{ channelId, guildId, lastPinnedAt }` | A message was pinned or unpinned | |
 | `voiceChange` | `{ guildId, userId, member, before, after }` | Someone [joined, left or moved](./voice#joining-and-leaving) in voice channels | `guildVoiceStates` |
+| `voiceStatusUpdate` | `{ channelId, guildId, status }` | The [status](./voice#channel-status) of a voice channel changed | |
+| `stageStart`, `stageUpdate`, `stageEnd` | `Stage` | A [stage](./voice#stages) went live, changed or ended | |
 | `pollVoteAdd`, `pollVoteRemove` | `{ userId, channelId, messageId, guildId, answerId }` | Someone voted in a [poll](./polls), or took it back | `guildMessagePolls` |
 | `inviteCreate` | `Invite` | An [invite](./server-tools#invites) was made | `guildInvites` |
 | `inviteDelete` | `{ code, channelId, guildId }` | An invite was deleted | `guildInvites` |
 | `emojisUpdate` | `{ guildId, emojis, old }` | The server's emojis changed | `guildExpressions` |
+| `stickersUpdate` | `{ guildId, stickers, old }` | The server's [stickers](./expressions) changed | `guildExpressions` |
+| `soundCreate`, `soundUpdate` | `Sound` | A [sound](./expressions#soundboard) was added or changed | `guildExpressions` |
+| `soundDelete` | `{ id, guildId }` | A sound was deleted | `guildExpressions` |
 | `scheduledEventCreate`, `scheduledEventUpdate`, `scheduledEventDelete` | `ScheduledEvent` | A [scheduled event](./server-tools#scheduled-events) was created, changed or deleted | `guildScheduledEvents` |
 | `auditLogEntry` | `AuditLogEntry` | Something was added to the [audit log](./server-tools#audit-log) | `guildModeration` |
 | `autoModAction` | `{ type, trigger, ruleId, userId, content, … }` | An [AutoMod](./automod) rule did something | `autoModerationExecution` |
@@ -76,8 +84,8 @@ tells you which one is missing.
 
 ```ts
 client.on("raw", (packet) => {
-  if (packet.t === "TYPING_START") {
-    console.log(`${packet.d.user_id} is typing`);
+  if (packet.t === "PRESENCE_UPDATE") {
+    console.log(`${packet.d.user.id} is ${packet.d.status}`);
   }
 });
 ```

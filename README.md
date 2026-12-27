@@ -153,6 +153,9 @@ server or, without `guildId`, for all of them. Call it when your commands change
 - **Checks:** give `checks` functions that return `true`, or a text that says why not.
 - **Everywhere:** with `userInstall`, people can add the bot to their account and use the command in any chat.
 
+Give each command its own file, and load them all with `await client.load("./commands")`. See the
+[folder guide](https://aypajs.github.io/Aypa/guide/folders).
+
 Discord expects an answer within 3 seconds. If you need longer, call `await interaction.defer()` first
 and `await interaction.editReply(...)` when you are done. Add `ephemeral: true` to a reply to show it
 only to the user.
@@ -221,7 +224,9 @@ client.on("voiceChange", ({ userId, before, after }) => {
 This needs the `guildVoiceStates` intent. See the
 [voice guide](https://aypajs.github.io/Aypa/guide/voice).
 
-## Invites, emojis, scheduled events and the audit log
+Stage channels can go live, and the bot can play soundboard sounds. Aypa cannot play other audio.
+
+## Invites, emojis, stickers, sounds, scheduled events and the audit log
 
 ```ts
 const guild = client.guilds.get("SERVER_ID");
@@ -230,7 +235,8 @@ const kicks = await guild?.fetchAuditLog({ action: "memberKick" });
 const events = await guild?.fetchScheduledEvents();
 ```
 
-See the [guide](https://aypajs.github.io/Aypa/guide/server-tools).
+See the guides for [server tools](https://aypajs.github.io/Aypa/guide/server-tools) and
+[stickers and sounds](https://aypajs.github.io/Aypa/guide/expressions).
 
 ## Buttons, menus and forms
 
@@ -269,19 +275,23 @@ client.command({
   name: "reset",
   description: "Reset your score",
   async run(interaction) {
-    await interaction.reply({
-      content: "Are you sure?",
-      components: [row(button({ id: "yes", label: "Reset", style: "danger" }))],
-    });
-
-    const click = await interaction.waitForClick({ seconds: 30 });
-    if (click) await click.update({ content: "Done.", components: [] });
-    else await interaction.editReply({ content: "Nothing changed.", components: [] });
+    const sure = await interaction.confirm("Are you sure?", { danger: true });
+    await interaction.editReply(sure ? "Done." : "Nothing changed.");
   },
 });
 ```
 
-You can also wait for a message with `channel.waitForMessage()`, a form with `interaction.askForm()`
+Show a list with Back and Next buttons:
+
+```ts
+client.command({
+  name: "help",
+  description: "Read the help pages",
+  run: (interaction) => interaction.pages(["First page", "Second page", "Third page"]),
+});
+```
+
+You can also wait for a click with `interaction.waitForClick()`, a message with `channel.waitForMessage()`, a form with `interaction.askForm()`
 and any event with `client.waitFor()`. See the
 [guide](https://aypajs.github.io/Aypa/guide/waiting).
 
@@ -318,6 +328,19 @@ stops the process.
 Bots in more than 2,500 servers need several connections to Discord, called shards. Aypa opens as
 many as Discord recommends, and your code stays the same. See the
 [guide](https://aypajs.github.io/Aypa/guide/sharding).
+
+## Web mode
+
+Let Discord send commands and clicks to a web address instead of keeping a connection open:
+
+```ts
+import { Client } from "aypa";
+
+const client = new Client(process.env.BOT_TOKEN, { publicKey: process.env.PUBLIC_KEY });
+await client.listen(3000);
+```
+
+See the [guide](https://aypajs.github.io/Aypa/guide/web).
 
 ## Any Discord endpoint
 

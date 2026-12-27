@@ -82,5 +82,6 @@ Type `/ping` in your server and the bot answers.
 ## Next steps
 
 - Add options and subcommands to your [slash commands](./commands).
+- Give each command [its own file](./folders).
 - Add [buttons and menus](./components) to a message.
 - React to [events](./events) such as new messages.

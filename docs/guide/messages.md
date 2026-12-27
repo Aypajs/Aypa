@@ -72,6 +72,23 @@ console.log(fans.map((user) => user.tag));
 You get up to 50 pins and 100 users at a time. For the next ones, pass the last `pinnedAt` as
 `before`, or the last user's ID as `after`.
 
+`message.clearReactions()` removes all reactions, and `message.clearReactions("👍")` those with one
+emoji. This needs the `ManageMessages` permission.
+
+## Warnings about images
+
+Discord scans images and videos. `message.mediaWarnings` has what it found: `"explicit"`, `"gore"` or
+`"selfHarm"`.
+
+```ts
+client.on("messageCreate", async (message) => {
+  if (message.mediaWarnings.length) await message.delete();
+});
+```
+
+The scan can finish after the message was sent. Then the warnings come with `messageUpdate`. This needs
+the `messageContent` intent.
+
 ## Forwarded messages
 
 A forwarded message has no content of its own. The copy is in `message.forwarded`:
