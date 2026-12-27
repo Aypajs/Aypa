@@ -21,6 +21,7 @@ export default defineConfig({
         text: "Start here",
         items: [
           { text: "Getting started", link: "/guide/getting-started" },
+          { text: "Moving from Discord.js", link: "/guide/from-discord-js" },
           { text: "Messages", link: "/guide/messages" },
           { text: "Message layouts", link: "/guide/layouts" },
           { text: "Polls", link: "/guide/polls" },
@@ -45,6 +46,7 @@ export default defineConfig({
         items: [
           { text: "Members and moderation", link: "/guide/moderation" },
           { text: "Channels and roles", link: "/guide/servers" },
+          { text: "Server setup", link: "/guide/server-setup" },
           { text: "Threads and forums", link: "/guide/forums" },
           { text: "AutoMod", link: "/guide/automod" },
           { text: "Voice and stage channels", link: "/guide/voice" },

@@ -22,7 +22,20 @@
 
 > Aypa is in early development. Until 1.0, minor versions may include breaking changes.
 
-## Installation
+## Start a new bot
+
+```sh
+yarn create aypa
+npm create aypa@latest
+pnpm create aypa
+bun create aypa
+```
+
+This makes a bot with two commands, in JavaScript or TypeScript. The
+[guide](https://aypajs.github.io/Aypa/guide/getting-started) shows how to get a token. Coming from
+Discord.js? See [what is different](https://aypajs.github.io/Aypa/guide/from-discord-js).
+
+## Add it to a project
 
 Requires Node.js 22.12 or newer.
 
@@ -136,14 +149,15 @@ client.command({
   },
 });
 
-await client.syncCommands({ guildId: "SERVER_ID" });
+await client.syncCommands();
 ```
 
 The option values are typed for you: `sides` is a `number` here, and would be `number | undefined`
 if it were not required.
 
-`syncCommands()` replaces the bot's command list on Discord with the commands you registered, for one
-server or, without `guildId`, for all of them. Call it when your commands change, not on every start.
+`syncCommands()` makes the commands on Discord the same as the ones you registered. It only sends
+something when there is a difference, so you can call it on every start. To try commands in one server,
+use `syncCommands({ guildId: "SERVER_ID" })`.
 
 - **Subcommands:** put a space in the name, like `"tag add"`.
 - **Right-click commands:** set `type` to `"user"` or `"message"`.
@@ -185,6 +199,15 @@ Members also have `timeout()`, `ban()`, `addRole()`, `setNickname()` and `can()`
 and roles can be created, edited and deleted. See the
 [moderation guide](https://aypajs.github.io/Aypa/guide/moderation).
 
+### Raids and inactive members
+
+```ts
+const guild = client.guilds.get("SERVER_ID");
+
+await guild?.pause({ invites: 2, directMessages: 2 }); // hours
+console.log(await guild?.countInactiveMembers({ days: 30 }));
+```
+
 ### AutoMod
 
 Let Discord stop messages before anyone sees them:
@@ -199,6 +222,19 @@ await client.guilds.get("SERVER_ID")?.createAutoModRule({
 ```
 
 See the [AutoMod guide](https://aypajs.github.io/Aypa/guide/automod).
+
+## Server setup
+
+Change a server's settings, welcome screen and questions for new members, and your bot's own look:
+
+```ts
+const guild = client.guilds.get("SERVER_ID");
+
+await guild?.edit({ verificationLevel: "medium", notifications: "mentions" });
+await guild?.editBotProfile({ nickname: "Helper" });
+```
+
+See the [guide](https://aypajs.github.io/Aypa/guide/server-setup).
 
 ## Threads and forums
 
@@ -249,14 +285,14 @@ await client.sendMessage("CHANNEL_ID", {
 });
 
 client.component("ticket:open", async (interaction) => {
-  await interaction.showModal({
+  await interaction.showForm({
     id: "ticket:form",
     title: "New ticket",
     fields: { problem: { label: "What is wrong?", style: "paragraph" } },
   });
 });
 
-client.modal("ticket:form", async (interaction) => {
+client.form("ticket:form", async (interaction) => {
   await interaction.reply({ content: `Thanks! You wrote: ${interaction.fields.problem}`, ephemeral: true });
 });
 ```

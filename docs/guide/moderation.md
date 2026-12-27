@@ -64,7 +64,24 @@ await guild.unban("USER_ID");
 
 The reason shows up in the server's audit log.
 
-During a raid, ban many people at once:
+### During a raid
+
+Stop new people from joining, and members from writing to each other in private. You choose for how many
+hours, up to 24:
+
+```ts
+const guild = client.guilds.get("SERVER_ID")!;
+
+await guild.pause({ invites: 2, directMessages: 2 });
+
+// End it early
+await guild.pause({ invites: 0, directMessages: 0 });
+```
+
+This needs the `ManageGuild` permission. `invitesPausedUntil` and `directMessagesPausedUntil` are
+updated when Discord confirms the change.
+
+Ban many people at once:
 
 ```ts
 const guild = client.guilds.get("SERVER_ID")!;
@@ -75,6 +92,20 @@ console.log(`Banned ${banned.length}, could not ban ${failed.length}`);
 
 This needs the `BanMembers` and `ManageGuild` permissions. To stop bad messages before anyone sees
 them, use [AutoMod](./automod).
+
+### Removing inactive members
+
+Discord calls this pruning. Always count first, because these people have to join again:
+
+```ts
+const guild = client.guilds.get("SERVER_ID")!;
+
+const count = await guild.countInactiveMembers({ days: 30 });
+if (count < 100) await guild.removeInactiveMembers({ days: 30, reason: "Not here for a month" });
+```
+
+This is about people who were not online for that many days, from 1 to 30. Members with a role stay,
+unless they only have roles from `roleIds`. It needs the `KickMembers` and `ManageGuild` permissions.
 
 If Discord refuses, you get a [`DiscordAPIError`](./errors). The bot needs the matching permission,
 and its highest role has to be above the member's.

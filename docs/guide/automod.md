@@ -15,7 +15,7 @@ await guild.createAutoModRule({
   block: "Please do not post invites.",
   alertChannelId: "MOD_CHANNEL_ID",
   timeoutMinutes: 10,
-  exemptRoles: ["MOD_ROLE_ID"],
+  exemptRoleIds: ["MOD_ROLE_ID"],
 });
 ```
 

@@ -20,7 +20,7 @@ await client.sendMessage("CHANNEL_ID", {
 `data` can be a string, a `Buffer` or a `Blob`.
 
 To arrange text, images and buttons yourself, use a [layout](./layouts) instead of `content` and
-`embeds`. There are also [polls](./polls), and `stickers` takes the IDs of up to three stickers of the
+`embeds`. There are also [polls](./polls), and `stickerIds` takes the IDs of up to three stickers of the
 server.
 
 ## Working with a message

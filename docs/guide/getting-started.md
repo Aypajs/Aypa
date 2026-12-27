@@ -14,7 +14,34 @@ You need [Node.js](https://nodejs.org) 22.12 or newer.
 Anyone with the token controls your bot. Never put it in your code or commit it.
 :::
 
-## 2. Install Aypa
+## 2. Make the project
+
+The starter makes a bot with two commands, in JavaScript or TypeScript:
+
+::: code-group
+
+```sh [yarn]
+yarn create aypa my-bot
+```
+
+```sh [npm]
+npm create aypa@latest my-bot
+```
+
+```sh [pnpm]
+pnpm create aypa my-bot
+```
+
+```sh [bun]
+bun create aypa my-bot
+```
+
+:::
+
+Follow the steps it prints: install, put your token in `.env`, and start the bot. Then type `/ping` in
+your server and the bot answers. To add a command, make another file in the `commands` folder.
+
+## Or start from scratch
 
 ::: code-group
 
@@ -35,8 +62,6 @@ bun add aypa
 ```
 
 :::
-
-## 3. Write the bot
 
 Put your token in a file named `.env`, and add that file to `.gitignore`:
 
@@ -64,14 +89,13 @@ client.command({
 client.on("error", console.error);
 
 await client.connect();
-await client.syncCommands({ guildId: "SERVER_ID" });
+await client.syncCommands();
 console.log(`${client.user.tag} is online`);
 ```
 
-Replace `SERVER_ID` with your server's ID. To copy it, turn on **Developer Mode** in Discord's
-advanced settings, then right-click the server.
+`syncCommands()` shows your commands on Discord. It only sends something when they have changed.
 
-## 4. Run it
+Run it:
 
 ```sh
 node --env-file=.env bot.mjs
@@ -81,6 +105,7 @@ Type `/ping` in your server and the bot answers.
 
 ## Next steps
 
+- Coming from another library? See [Moving from Discord.js](./from-discord-js).
 - Add options and subcommands to your [slash commands](./commands).
 - Give each command [its own file](./folders).
 - Add [buttons and menus](./components) to a message.

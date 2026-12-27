@@ -39,7 +39,7 @@ always wins over a `*`.
 | `update()` | Edits the message the button is on |
 | `deferUpdate()` | Shows nothing, and lets you `editReply()` later |
 | `reply()` | Sends a new message |
-| `showModal()` | Opens a [form](./forms) |
+| `showForm()` | Opens a [form](./forms) |
 
 To ask something and carry on in the same function, [wait for the click](./waiting) instead.
 

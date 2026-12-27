@@ -46,7 +46,7 @@ Store `message.id` to do this later with `webhook.editMessage(id, message)` and
 | --- | --- |
 | `threadId` | Posts in a thread of the webhook's channel |
 | `threadName` | Forum channels: starts a new post with this title |
-| `tags` | Forum channels: tag IDs for the new post |
+| `tagIds` | Forum channels: the tags of the new post |
 
 ## Managing webhooks with a bot
 

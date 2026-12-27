@@ -26,10 +26,12 @@ Your editor shows a description for everything below as you type.
 | `command(command)` | Registers a [command](./guide/commands) |
 | `load(folder)` | Loads [commands from a folder](./guide/folders) |
 | `component(id, handler)` | Handles [buttons and menus](./guide/components) |
-| `modal(id, handler)` | Handles [forms](./guide/forms) |
+| `form(id, handler)` | Handles [forms](./guide/forms) |
 | `setStatus({ status, type, text, url })` | Sets the [bot's status](./guide/status) |
 | `waitFor(event, { seconds, filter })` | [Waits](./guide/waiting#any-event) for an event |
-| `syncCommands({ guildId })` | Publishes the registered commands |
+| `syncCommands({ guildId })` | Publishes the registered commands, if something changed |
+| `mentionCommand(name, { guildId })` | A [clickable command](./guide/commands#mention-a-command) for messages |
+| `editProfile({ username, avatar, banner, bio })` | Changes [how the bot looks](./guide/server-setup#your-bot-s-name-and-picture) |
 | `sendMessage(channelId, message)` | Sends a [message](./guide/messages) |
 | `editMessage(channelId, messageId, message)` | Edits one of the bot's messages |
 | `deleteMessage(channelId, messageId, reason)` | Deletes a message |
@@ -53,22 +55,25 @@ Your editor shows a description for everything below as you type.
 
 ## Guild
 
-`id`, `name`, `description`, `ownerId`, `iconURL`, `memberCount`, `roles`, `channels`,
+`id`, `name`, `description`, `ownerId`, `iconURL`, `bannerURL`, `createdAt`, `memberCount`, `verificationLevel`,
+`invitesPausedUntil`, `directMessagesPausedUntil`, `roles`, `channels`,
 `emojis`, `stickers`, `voiceStates`, `raw`, `edit()`, `leave()`, `fetchMember()`, `fetchMembers()`,
 `searchMembers()`, `fetchVoiceState()`, `fetchChannels()`, `fetchBans()`, `ban()`, `banMany()`, `unban()`,
 `createChannel()`, `createRole()`, `createEmoji()`, `fetchEmojis()`, `createSticker()`,
 `fetchStickers()`, `createSound()`, `fetchSounds()`, `createScheduledEvent()`,
 `fetchScheduledEvents()`, `fetchInvites()`, `fetchAuditLog()`, `fetchWebhooks()`,
-`createAutoModRule()`, `fetchAutoModRules()`, `fetchActiveThreads()`
+`createAutoModRule()`, `fetchAutoModRules()`, `fetchActiveThreads()`, `pause()`, `countInactiveMembers()`,
+`removeInactiveMembers()`, `fetchRoleMemberCounts()`, `editBotProfile()`, `fetchWelcomeScreen()`,
+`editWelcomeScreen()`, `fetchOnboarding()`, `editOnboarding()`
 
 ## Channel
 
-`id`, `name`, `type`, `topic`, `position`, `nsfw`, `isThread`, `parentId`, `guildId`, `guild`,
+`id`, `name`, `type`, `topic`, `position`, `nsfw`, `slowmode`, `isThread`, `parentId`, `guildId`, `guild`,
 `voiceStates`, `raw`, `send()`, `fetchMessage()`, `fetchMessages()`, `fetchPins()`,
-`deleteMessages()`, `createThread()`, `edit()`, `delete()`, `waitForMessage()`, `createInvite()`,
+`deleteMessages()`, `createThread()`, `edit()`, `moveAbove()`, `moveBelow()`, `delete()`, `waitForMessage()`, `createInvite()`,
 `fetchInvites()`, `createWebhook()`, `fetchWebhooks()`, `sendTyping()`
 
-[Voice and stage channels](./guide/voice) add `joinVoice()`, `leaveVoice()`, `playSound()`,
+[Voice and stage channels](./guide/voice) add `userLimit`, `joinVoice()`, `leaveVoice()`, `playSound()`,
 `setVoiceStatus()`, `startStage()` and `fetchStage()`.
 
 [Threads and forums](./guide/forums) add `ownerId`, `archived`, `archivedAt`, `locked`, `pinned`,
@@ -143,8 +148,8 @@ Discord's own sounds have `null` as `guildId`, and cannot be changed.
 
 ## User
 
-`id`, `username`, `displayName`, `tag`, `bot`, `avatarURL`, `raw`. Put a user in a string to mention
-them.
+`id`, `username`, `displayName`, `tag`, `bot`, `avatarURL`, `createdAt`, `raw`. Put a user in a string
+to mention them.
 
 ## Interactions
 
@@ -152,9 +157,9 @@ All have `id`, `user`, `member`, `guildId`, `guild`, `channelId`, `channel`, `lo
 
 | Class | Adds |
 | --- | --- |
-| `CommandInteraction` | `commandName`, `options`, `target`, `getMember()`, `showModal()`, `askForm()` |
-| `ComponentInteraction` | `customId`, `values`, `message`, `update()`, `deferUpdate()`, `showModal()`, `askForm()` |
-| `ModalInteraction` | `customId`, `fields`, `values`, `checked`, `colors`, `files` |
+| `CommandInteraction` | `commandName`, `options`, `target`, `getMember()`, `showForm()`, `askForm()` |
+| `ComponentInteraction` | `customId`, `values`, `message`, `update()`, `deferUpdate()`, `showForm()`, `askForm()` |
+| `FormInteraction` | `customId`, `fields`, `values`, `checked`, `colors`, `files` |
 | `AutocompleteInteraction` | `commandName`, `focused`, `suggest()` |
 
 The first three also have `reply()`, `defer()`, `editReply()`, `followUp()`, `deleteReply()`,

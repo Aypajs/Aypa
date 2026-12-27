@@ -32,8 +32,8 @@ await channel.edit({ slowmode: 10, reason: "Too busy" });
 await channel.delete();
 ```
 
-`type` takes Discord's number: 0 for text (the default), 2 for voice, 4 for a category and 15 for a
-forum.
+`type` can be `"text"` (the default), `"voice"`, `"category"`, `"announcement"`, `"stage"`, `"forum"` or
+`"media"`. `channel.type` uses the same names, and has `"dm"`, `"publicThread"` and a few more.
 
 To make a channel private, hide it from everyone and show it to the people you choose. The server's
 own ID stands for everyone:
@@ -58,6 +58,18 @@ client.command({
   },
 });
 ```
+
+### Order of channels
+
+```ts
+const channel = client.channels.get("CHANNEL_ID")!;
+
+await channel.moveAbove("OTHER_CHANNEL_ID");
+await channel.moveBelow("OTHER_CHANNEL_ID");
+```
+
+The channel also moves into the other one's category. Discord always shows text channels above voice
+channels, so you can only move a channel next to one of the same kind.
 
 ### Channels the bot cannot see
 
@@ -117,6 +129,15 @@ await role.moveBelow("OTHER_ROLE_ID");
 ```
 
 The bot can only move roles that are below its own highest role.
+
+### How many members have a role
+
+```ts
+const guild = client.guilds.get("SERVER_ID")!;
+
+const counts = await guild.fetchRoleMemberCounts();
+console.log(counts.get("ROLE_ID"));
+```
 
 To give a role to someone, see [Members and moderation](./moderation#roles).
 

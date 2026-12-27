@@ -41,6 +41,7 @@ client.command({
 });
 
 await client.connect();
+await client.syncCommands();
 ```
 
 </div>

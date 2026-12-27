@@ -52,7 +52,7 @@ client.command({
     }
 
     await interaction.reply("Glad it works!");
-    await post.edit({ tags: [...new Set([...post.tagIds, solved.id])] });
+    await post.edit({ tagIds: [...new Set([...post.tagIds, solved.id])] });
   },
 });
 ```

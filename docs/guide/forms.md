@@ -7,7 +7,7 @@ client.command({
   name: "feedback",
   description: "Tell us what you think",
   async run(interaction) {
-    await interaction.showModal({
+    await interaction.showForm({
       id: "feedback",
       title: "Your feedback",
       fields: {
@@ -18,7 +18,7 @@ client.command({
   },
 });
 
-client.modal("feedback", async (interaction) => {
+client.form("feedback", async (interaction) => {
   const { subject, details } = interaction.fields;
   await interaction.reply({
     content: `Thanks for writing about ${subject}!`,
@@ -29,7 +29,7 @@ client.modal("feedback", async (interaction) => {
 
 A form has one to five fields. They are required unless you set `required: false`.
 
-`showModal()` has to be the first answer, so it does not work after `defer()`. IDs support `*`, just
+`showForm()` has to be the first answer, so it does not work after `defer()`. IDs support `*`, just
 like [buttons](./components#handling-presses).
 
 ## Asking and carrying on
@@ -104,7 +104,7 @@ client.command({
 | `"user"`, `"role"`, `"mentionable"`, `"channel"` | Picks from the server | `values`, a list of IDs |
 | `"file"` | Uploads files | `files`, a list with a `filename`, `size` and `url` |
 
-These work in `showModal()` too, where the answers are on the interaction your handler gets.
+These work in `showForm()` too, where the answers are on the interaction your handler gets.
 
 ```ts
 client.command({

@@ -63,6 +63,6 @@ export const POST = (request: Request) => client.handleRequest(request);
   `client.handleRequest(request, { waitUntil })`.
 - **Waiting needs one running program.** [`pages()`, `confirm()`, `askForm()` and `waitForClick()`](./waiting)
   remember what they wait for in memory. If your host starts a new copy for every request, use
-  [`client.component()`](./components#handling-presses) and `client.modal()` instead.
+  [`client.component()`](./components#handling-presses) and `client.form()` instead.
 
 Aypa is tested on Node.js. Other platforms may work, but are not tested.

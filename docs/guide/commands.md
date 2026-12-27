@@ -24,17 +24,31 @@ a default.
 Discord only shows commands after you sync them:
 
 ```ts
-// One server, good for testing
-await client.syncCommands({ guildId: "SERVER_ID" });
-
-// Every server
+await client.connect();
 await client.syncCommands();
 ```
 
-::: warning Syncing replaces the whole list
-Commands on Discord that you have not registered are removed. Sync when your commands change, not on
-every start. You can also sync from a separate script, since it works without connecting.
+Aypa compares your commands with those on Discord and only sends them if something is different, so you
+can do this on every start. It returns whether there was a change.
+
+To try commands in one server first, use `syncCommands({ guildId: "SERVER_ID" })`. Do not sync the same
+commands both ways, or that server shows them twice.
+
+::: warning Other commands are removed
+Commands on Discord that you have not registered are removed. If several programs share one bot, sync
+from the one that knows all commands.
 :::
+
+## Mention a command
+
+People can click a mentioned command to use it:
+
+```ts
+const tag = await client.mentionCommand("tag add");
+await client.sendMessage("CHANNEL_ID", `Make your own tag with ${tag}`);
+```
+
+For a command that is only in one server, add `{ guildId: "SERVER_ID" }`.
 
 ## Option types
 
@@ -45,7 +59,7 @@ every start. You can also sync from a separate script, since it works without co
 | `boolean` | `boolean` | |
 | `user` | `User` | |
 | `member` | [`Member`](./moderation), or `undefined` if they are not in the server | |
-| `channel` | [`Channel`](./servers#channels) | `channelTypes` |
+| `channel` | [`Channel`](./servers#channels) | `channelTypes`, such as `["text", "forum"]` |
 | `role` | [`Role`](./servers#roles) | |
 | `mentionable` | `User` or `Role` | |
 | `attachment` | Discord's attachment object | `fileTypes`, as in [forms](./forms#menus-and-files) |
