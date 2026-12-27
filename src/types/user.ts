@@ -43,6 +43,8 @@ export interface RawRole {
   id: string;
   name: string;
   color: number;
+  /** The second color makes a gradient, and the third a holographic style. */
+  colors: { primary_color: number; secondary_color: number | null; tertiary_color: number | null };
   /** Shown separately in the member list. */
   hoist: boolean;
   icon?: string | null;

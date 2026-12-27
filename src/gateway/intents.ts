@@ -31,7 +31,7 @@ export const Intents = {
 export type IntentName = keyof typeof Intents;
 
 /** Turns intent names (or a ready-made bitfield) into the number Discord expects. */
-export function resolveIntents(intents: readonly IntentName[] | number): number {
+export function resolveIntents(intents: readonly IntentName[] | number | undefined): number {
   if (typeof intents === "number") return intents;
   if (!Array.isArray(intents)) {
     throw new AypaError('The "intents" option is required, for example ["guilds", "guildMessages"]');

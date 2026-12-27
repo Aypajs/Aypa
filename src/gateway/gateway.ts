@@ -108,6 +108,16 @@ export class Gateway {
     this.#syncPresence();
   }
 
+  /** Asks Discord for something. Fails while there is no connection. */
+  request(op: number, d: unknown): void {
+    if (!this.#online) throw new AypaError("The bot is not connected to Discord right now");
+    this.#send(op, d);
+  }
+
+  get shard(): Shard {
+    return this.#shard;
+  }
+
   /** Sends the latest presence if Discord does not have it yet, as soon as the rate limit allows. */
   #syncPresence(): void {
     if (!this.#online || this.#presenceTimer || this.#presence === this.#sentPresence) return;

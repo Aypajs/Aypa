@@ -1,6 +1,8 @@
 import { EventEmitter } from "node:events";
+import type { Server } from "node:http";
 import { Cache } from "./cache.js";
 import type { CommandOption } from "./commands/options.js";
+import { loadFolder } from "./commands/folder.js";
 import { Commands, type MessageCommand, type SlashCommand, type UserCommand } from "./commands/registry.js";
 import { emojiName, emojiSegment } from "./components/emoji.js";
 import { AypaError, DiscordAPIError, UserError } from "./errors.js";
@@ -14,11 +16,12 @@ import { CommandInteraction } from "./interactions/command.js";
 import { ComponentInteraction } from "./interactions/component.js";
 import type { Interaction } from "./interactions/index.js";
 import { ModalInteraction } from "./interactions/modal.js";
+import { serve, type SignatureCheck, signatureCheck } from "./interactions/web.js";
 import { Rest, type RestOptions } from "./rest/rest.js";
 import { segment } from "./rest/route.js";
 import { AuditLogEntry } from "./structures/audit-log.js";
 import { type AutoModAction, readAutoModAction } from "./structures/auto-mod.js";
-import { Channel, type DeletedThread } from "./structures/channel.js";
+import { Channel, type DeletedThread, type VoiceStatusChange } from "./structures/channel.js";
 import { AppEmoji, Emoji, type EmojiChange, emojiCreateBody, type EmojiOptions } from "./structures/emoji.js";
 import { Guild } from "./structures/guild.js";
 import { type DeletedInvite, Invite, inviteCode } from "./structures/invite.js";
@@ -33,6 +36,9 @@ import {
 } from "./structures/message.js";
 import type { Role } from "./structures/role.js";
 import { ScheduledEvent } from "./structures/scheduled-event.js";
+import { type DeletedSound, Sound } from "./structures/sound.js";
+import { Stage } from "./structures/stage.js";
+import { Sticker, type StickerChange } from "./structures/sticker.js";
 import { User } from "./structures/user.js";
 import type { VoiceChange } from "./structures/voice.js";
 import type {
@@ -44,6 +50,7 @@ import type {
   RawInvite,
   RawMember,
   RawMessage,
+  RawSound,
   RawUser,
 } from "./types/index.js";
 import { Waiters, type WaitOptions } from "./waiters.js";
@@ -72,6 +79,17 @@ const NEEDED_INTENTS: { [K in keyof ClientEvents]?: readonly IntentName[] } = {
   banRemove: ["guildModeration"],
   reactionAdd: ["guildMessageReactions", "directMessageReactions"],
   reactionRemove: ["guildMessageReactions", "directMessageReactions"],
+  reactionsClear: ["guildMessageReactions", "directMessageReactions"],
+  typingStart: ["guildMessageTyping", "directMessageTyping"],
+  pinsUpdate: ["guilds", "directMessages"],
+  voiceStatusUpdate: ["guilds"],
+  stageStart: ["guilds"],
+  stageUpdate: ["guilds"],
+  stageEnd: ["guilds"],
+  stickersUpdate: ["guildExpressions"],
+  soundCreate: ["guildExpressions"],
+  soundUpdate: ["guildExpressions"],
+  soundDelete: ["guildExpressions"],
   voiceChange: ["guildVoiceStates"],
   pollVoteAdd: ["guildMessagePolls", "directMessagePolls"],
   pollVoteRemove: ["guildMessagePolls", "directMessagePolls"],
@@ -87,10 +105,21 @@ const NEEDED_INTENTS: { [K in keyof ClientEvents]?: readonly IntentName[] } = {
 
 /** How long to wait for the next server at the start. Servers with an outage never arrive. */
 const GUILD_TIMEOUT = 5_000;
+/** Seconds until giving up on joining a voice channel. Discord does not say when it refuses. */
+const VOICE_TIMEOUT = 10;
+/** Stands for the channel when Discord only says that the bot joined one. */
+const ANY_CHANNEL = "*";
+/** When to answer a web request at the latest. Discord gives up after 3 seconds. */
+const WEB_TIMEOUT = 2_500;
 
 export interface ClientOptions {
-  /** Which events to receive: intent names, or a raw bitfield. */
-  intents: readonly IntentName[] | number;
+  /** Which events to receive: intent names, or a raw bitfield. Only optional with a `publicKey`. */
+  intents?: readonly IntentName[] | number;
+  /**
+   * The bot's public key from the Discord developer portal. Needed for `listen()` and
+   * `handleRequest()`, which work without a connection to Discord.
+   */
+  publicKey?: string | undefined;
   /** Default mention rules for every message. `@everyone` is off unless allowed here or per message. */
   allowedMentions?: AllowedMentions;
   /**
@@ -158,6 +187,33 @@ export interface AddedReaction extends Reaction {
   member: Member | null;
 }
 
+/** All reactions of a message were removed, or all with one emoji. */
+export interface ClearedReactions {
+  channelId: string;
+  messageId: string;
+  /** Null in direct messages. */
+  guildId: string | null;
+  /** Null if all of them were removed. */
+  emoji: string | null;
+}
+
+export interface Typing {
+  userId: string;
+  channelId: string;
+  /** Null in direct messages. */
+  guildId: string | null;
+  /** Null in direct messages. */
+  member: Member | null;
+}
+
+export interface PinsChange {
+  channelId: string;
+  /** Null in direct messages. */
+  guildId: string | null;
+  /** When the newest pinned message was pinned. Null if there is none. */
+  lastPinnedAt: Date | null;
+}
+
 export interface PollVote {
   userId: string;
   channelId: string;
@@ -204,11 +260,23 @@ export interface ClientEvents {
   reactionAdd: [reaction: AddedReaction];
   /** Needs the `guildMessageReactions` or `directMessageReactions` intent. */
   reactionRemove: [reaction: Reaction];
+  /** Needs the `guildMessageReactions` or `directMessageReactions` intent. */
+  reactionsClear: [reactions: ClearedReactions];
+  /** Someone started typing. Needs the `guildMessageTyping` or `directMessageTyping` intent. */
+  typingStart: [typing: Typing];
+  /** A message was pinned or unpinned. */
+  pinsUpdate: [change: PinsChange];
   /**
    * Someone joined, left or moved between voice channels, or was muted, started streaming and so on.
    * Compare the `channelId` of `before` and `after` to tell them apart. Needs the `guildVoiceStates` intent.
    */
   voiceChange: [change: VoiceChange];
+  /** The text below the name of a voice channel changed. */
+  voiceStatusUpdate: [change: VoiceStatusChange];
+  /** A stage channel went live. */
+  stageStart: [stage: Stage];
+  stageUpdate: [stage: Stage];
+  stageEnd: [stage: Stage];
   /** Needs the `guildMessagePolls` or `directMessagePolls` intent. */
   pollVoteAdd: [vote: PollVote];
   /** Needs the `guildMessagePolls` or `directMessagePolls` intent. */
@@ -219,6 +287,14 @@ export interface ClientEvents {
   inviteDelete: [invite: DeletedInvite];
   /** Emojis were added, changed or removed. Needs the `guildExpressions` intent. */
   emojisUpdate: [change: EmojiChange];
+  /** Stickers were added, changed or removed. Needs the `guildExpressions` intent. */
+  stickersUpdate: [change: StickerChange];
+  /** Needs the `guildExpressions` intent. */
+  soundCreate: [sound: Sound];
+  /** Needs the `guildExpressions` intent. */
+  soundUpdate: [sound: Sound];
+  /** Needs the `guildExpressions` intent. */
+  soundDelete: [sound: DeletedSound];
   /** Needs the `guildScheduledEvents` intent. */
   scheduledEventCreate: [event: ScheduledEvent];
   /** Also when an event starts or ends. Needs the `guildScheduledEvents` intent. */
@@ -274,6 +350,9 @@ export class Client extends EventEmitter<ClientEvents> {
   #loading:
     | { ids: Set<string>; timer: NodeJS.Timeout; resolve?: () => void; reject?: (error: Error) => void }
     | undefined;
+  /** Checks web requests. Only set with a public key. */
+  readonly #signed: SignatureCheck | undefined;
+  #server: Server | undefined;
   readonly #errorReply: ErrorReply;
   readonly #commands = new Commands();
   readonly #components = new Map<string, InteractionHandler<ComponentInteraction>>();
@@ -285,7 +364,9 @@ export class Client extends EventEmitter<ClientEvents> {
     super({ captureRejections: true });
     const clean = typeof token === "string" ? token.trim().replace(/^Bot\s+/i, "") : "";
     if (!clean) throw new AypaError("A bot token is required. Is your environment variable set?");
-    const intents = resolveIntents(options?.intents);
+    if (options && "publicKey" in options && !options.publicKey) throw new AypaError("The public key is missing");
+    const intents = options?.publicKey && options.intents === undefined ? 0 : resolveIntents(options?.intents);
+    this.#signed = options.publicKey === undefined ? undefined : signatureCheck(options.publicKey);
     // Not enumerable, so logging a client stays readable.
     Object.defineProperty(this, "allowedMentions", { value: options.allowedMentions });
     Object.defineProperty(this, "waiters", { value: new Waiters() });
@@ -339,8 +420,48 @@ export class Client extends EventEmitter<ClientEvents> {
     if (loading) await new Promise<void>((resolve, reject) => Object.assign(loading, { resolve, reject }));
   }
 
-  /** Disconnects and stops reconnecting. Anything that is still waiting gets undefined. */
+  /**
+   * Starts a web server for Discord to send commands, clicks and forms to, instead of `connect()`. Set
+   * its public address as "Interactions Endpoint URL" in the developer portal. Needs the `publicKey`
+   * option. Stop it with `close()`.
+   */
+  async listen(port: number): Promise<Server> {
+    this.#needKey("listen()");
+    if (this.#server) throw new AypaError("The client is already listening");
+    const server = await serve(port, (request) => this.handleRequest(request));
+    this.#server = server;
+    return server;
+  }
+
+  /**
+   * Handles one web request from Discord, for when you already have a web server or use a host without
+   * one. Needs the `publicKey` option, and the request's body exactly as it arrived. Hosts that stop
+   * your code after the answer have a `waitUntil` function. Pass it on to let handlers finish.
+   */
+  async handleRequest(request: Request, options: { waitUntil?: (work: Promise<unknown>) => void } = {}): Promise<Response> {
+    const signed = this.#needKey("handleRequest()");
+    if (request.method !== "POST") return new Response(null, { status: 405 });
+    const body = await request.text();
+    // Discord tests this from time to time with wrong signatures.
+    if (!signed(request.headers, body)) return new Response(null, { status: 401 });
+    const raw = JSON.parse(body) as RawInteraction | { type: 1 };
+    if (raw.type === 1) return Response.json({ type: 1 });
+    // Handlers answer the same way as with a connection. Discord then expects an empty 202 here.
+    await new Promise<void>((resolve) => {
+      const timer = setTimeout(resolve, WEB_TIMEOUT);
+      const work = this.#interaction(raw, () => {
+        clearTimeout(timer);
+        resolve();
+      });
+      options.waitUntil?.(work);
+    });
+    return new Response(null, { status: 202 });
+  }
+
+  /** Disconnects and stops reconnecting, and stops the web server. Anything that is still waiting gets undefined. */
   close(): void {
+    this.#server?.close();
+    this.#server = undefined;
     this.#shards.close();
     this.#loaded(new AypaError("The client was closed before it was ready"));
     this.waiters.cancelAll();
@@ -367,6 +488,16 @@ export class Client extends EventEmitter<ClientEvents> {
       throw new AypaError(`Discord only sends ${event} with the ${needed.join(" or ")} intent`);
     }
     return this.waiters.wait<ClientEvents[K]>(`event:${event}`, options);
+  }
+
+  /**
+   * Loads all JavaScript and TypeScript files in a folder and its subfolders. Each file exports a
+   * function as default, which gets the client and registers commands, buttons or events. Files and
+   * folders that start with "_" are left out. Use a URL for a path relative to your file:
+   * `new URL("./commands", import.meta.url)`. A text is relative to where the bot was started.
+   */
+  async load(folder: string | URL): Promise<void> {
+    await loadFolder(this, folder);
   }
 
   /** Registers a command. Discord only shows it to users after `syncCommands()`. */
@@ -416,6 +547,12 @@ export class Client extends EventEmitter<ClientEvents> {
     const body = emojiCreateBody(options);
     const path = `${await this.#application()}/emojis`;
     return new AppEmoji(this, path, await this.rest.post<RawEmoji>(path, { body }));
+  }
+
+  /** The soundboard sounds that Discord has for everyone. Play one with `channel.playSound()`. */
+  async fetchDefaultSounds(): Promise<Sound[]> {
+    const sounds = await this.rest.get<RawSound[]>("/soundboard-default-sounds");
+    return sounds.map((raw) => new Sound(this, raw));
   }
 
   async sendMessage(channelId: string, message: string | MessageOptions): Promise<Message> {
@@ -498,6 +635,27 @@ export class Client extends EventEmitter<ClientEvents> {
     );
   }
 
+  /** Joins, changes or leaves the voice channel of a server. @internal */
+  async setVoiceChannel(guildId: string, channelId: string | null, muted = false): Promise<void> {
+    this.#shards.request(guildId, 4, { guild_id: guildId, channel_id: channelId, self_mute: muted, self_deaf: false });
+    if (channelId === null) return;
+    const joined = await this.waiters.wait<[string]>(`voice:${guildId}`, {
+      seconds: VOICE_TIMEOUT,
+      filter: (id) => id === channelId || id === ANY_CHANNEL,
+    });
+    if (!joined) throw new AypaError("Discord did not let the bot join the voice channel. Is it full, or is the Connect permission missing?");
+  }
+
+  /** @internal */
+  isMe(userId: string): boolean {
+    return this.#user?.id === userId;
+  }
+
+  #needKey(name: string): SignatureCheck {
+    if (!this.#signed) throw new AypaError(`${name} needs the "publicKey" option`);
+    return this.#signed;
+  }
+
   /** Emits an event, sending anything a handler throws to "error" so it cannot break the connection. */
   #emit<K extends Exclude<keyof ClientEvents, "error">>(event: K, ...args: ClientEvents[K]): void {
     try {
@@ -508,35 +666,32 @@ export class Client extends EventEmitter<ClientEvents> {
     this.waiters.offer(`event:${event}`, ...args);
   }
 
-  #interaction(raw: RawInteraction): void {
-    const context = { client: this, allowedMentions: this.allowedMentions };
+  /** Resolves when the handler is done. `onResponse` is called when the person got the first answer. */
+  async #interaction(raw: RawInteraction, onResponse?: () => void): Promise<void> {
+    const context = { client: this, allowedMentions: this.allowedMentions, onResponse };
     switch (raw.type) {
       case 2: {
         const interaction = new CommandInteraction(context, raw);
         this.#emit("interactionCreate", interaction);
-        this.#run(() => this.#commands.run(interaction), interaction);
-        break;
+        return this.#run(() => this.#commands.run(interaction), interaction);
       }
       case 3: {
         const interaction = new ComponentInteraction(context, raw);
         this.#emit("interactionCreate", interaction);
         // Code that is waiting for this click goes before the registered handlers.
-        if (this.waiters.claim(`click:${raw.message.id}`, interaction)) break;
-        this.#run(() => route(this.#components, interaction), interaction);
-        break;
+        if (this.waiters.claim(`click:${raw.message.id}`, interaction)) return;
+        return this.#run(() => route(this.#components, interaction), interaction);
       }
       case 4: {
         const interaction = new AutocompleteInteraction(context, raw);
         this.#emit("interactionCreate", interaction);
-        this.#run(() => this.#commands.autocomplete(interaction));
-        break;
+        return this.#run(() => this.#commands.autocomplete(interaction));
       }
       case 5: {
         const interaction = new ModalInteraction(context, raw);
         this.#emit("interactionCreate", interaction);
-        if (this.waiters.claim(`form:${interaction.customId}`, interaction)) break;
-        this.#run(() => route(this.#modals, interaction), interaction);
-        break;
+        if (this.waiters.claim(`form:${interaction.customId}`, interaction)) return;
+        return this.#run(() => route(this.#modals, interaction), interaction);
       }
     }
   }
@@ -709,6 +864,21 @@ export class Client extends EventEmitter<ClientEvents> {
         const member = packet.d.member && guildId ? new Member(this, guildId, packet.d.member) : null;
         return () => this.#emit("reactionAdd", { ...reaction, member });
       }
+      case "MESSAGE_REACTION_REMOVE_ALL":
+      case "MESSAGE_REACTION_REMOVE_EMOJI": {
+        const { channel_id: channelId, message_id: messageId, guild_id: guildId = null } = packet.d;
+        const emoji = "emoji" in packet.d ? emojiName(packet.d.emoji) : null;
+        return () => this.#emit("reactionsClear", { channelId, messageId, guildId, emoji });
+      }
+      case "TYPING_START": {
+        const { user_id: userId, channel_id: channelId, guild_id: guildId = null, member: raw } = packet.d;
+        const member = raw && guildId ? new Member(this, guildId, raw) : null;
+        return () => this.#emit("typingStart", { userId, channelId, guildId, member });
+      }
+      case "CHANNEL_PINS_UPDATE": {
+        const { channel_id: channelId, guild_id: guildId = null, last_pin_timestamp: last } = packet.d;
+        return () => this.#emit("pinsUpdate", { channelId, guildId, lastPinnedAt: last ? new Date(last) : null });
+      }
 
       case "MESSAGE_POLL_VOTE_ADD":
       case "MESSAGE_POLL_VOTE_REMOVE": {
@@ -722,8 +892,24 @@ export class Client extends EventEmitter<ClientEvents> {
         if (!guildId) return undefined;
         const states = cache.setVoiceState(guildId, packet.d);
         const member = raw ? new Member(this, guildId, raw) : null;
-        return () => this.#emit("voiceChange", { guildId, userId, member, ...states });
+        return () => {
+          if (this.isMe(userId) && states.after) this.waiters.offer(`voice:${guildId}`, states.after.channelId);
+          this.#emit("voiceChange", { guildId, userId, member, ...states });
+        };
       }
+      case "VOICE_SERVER_UPDATE":
+        // Unlike voice states, this comes without an intent.
+        return () => this.waiters.offer(`voice:${packet.d.guild_id}`, ANY_CHANNEL);
+      case "VOICE_CHANNEL_STATUS_UPDATE": {
+        const { id: channelId, guild_id: guildId, status } = packet.d;
+        return () => this.#emit("voiceStatusUpdate", { channelId, guildId, status: status || null });
+      }
+      case "STAGE_INSTANCE_CREATE":
+        return () => this.#emit("stageStart", new Stage(this, packet.d));
+      case "STAGE_INSTANCE_UPDATE":
+        return () => this.#emit("stageUpdate", new Stage(this, packet.d));
+      case "STAGE_INSTANCE_DELETE":
+        return () => this.#emit("stageEnd", new Stage(this, packet.d));
       case "INVITE_CREATE":
         return () => this.#emit("inviteCreate", new Invite(this, packet.d));
       case "INVITE_DELETE": {
@@ -735,6 +921,26 @@ export class Client extends EventEmitter<ClientEvents> {
         const emojis = packet.d.emojis.map((raw) => new Emoji(this, guildId, raw));
         const old = cache.setEmojis(guildId, packet.d.emojis);
         return () => this.#emit("emojisUpdate", { guildId, emojis, old });
+      }
+      case "GUILD_STICKERS_UPDATE": {
+        const { guild_id: guildId } = packet.d;
+        const stickers = packet.d.stickers.map((raw) => new Sticker(this, guildId, raw));
+        const old = cache.setStickers(guildId, packet.d.stickers);
+        return () => this.#emit("stickersUpdate", { guildId, stickers, old });
+      }
+      case "GUILD_SOUNDBOARD_SOUND_CREATE":
+        return () => this.#emit("soundCreate", new Sound(this, packet.d));
+      case "GUILD_SOUNDBOARD_SOUND_UPDATE":
+        return () => this.#emit("soundUpdate", new Sound(this, packet.d));
+      case "GUILD_SOUNDBOARD_SOUNDS_UPDATE": {
+        const { guild_id, soundboard_sounds: sounds } = packet.d;
+        return () => {
+          for (const raw of sounds) this.#emit("soundUpdate", new Sound(this, { ...raw, guild_id }));
+        };
+      }
+      case "GUILD_SOUNDBOARD_SOUND_DELETE": {
+        const { sound_id: id, guild_id: guildId } = packet.d;
+        return () => this.#emit("soundDelete", { id, guildId });
       }
       case "GUILD_SCHEDULED_EVENT_CREATE":
         return () => this.#emit("scheduledEventCreate", new ScheduledEvent(this, packet.d));
@@ -750,7 +956,7 @@ export class Client extends EventEmitter<ClientEvents> {
         return () => this.#emit("autoModAction", readAutoModAction(packet.d));
 
       case "INTERACTION_CREATE":
-        return () => this.#interaction(packet.d);
+        return () => void this.#interaction(packet.d);
       default:
         return undefined;
     }

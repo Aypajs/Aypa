@@ -3,7 +3,7 @@ import { AypaError, DiscordAPIError, RateLimitError } from "../errors.js";
 import { parseRoute } from "./route.js";
 
 /** Keep in sync with package.json. */
-const VERSION = "0.7.0";
+const VERSION = "0.8.0";
 const USER_AGENT = `DiscordBot (https://github.com/Aypajs/Aypa, ${VERSION})`;
 const GLOBAL_LIMIT = 50;
 const MAX_TIMER = 2 ** 31 - 1;
@@ -14,7 +14,7 @@ export interface FileUpload {
 }
 
 export interface RequestOptions {
-  /** JSON body. */
+  /** Sent as JSON, unless it is a `FormData`. */
   body?: unknown;
   query?: Record<string, string | number | boolean | undefined>;
   files?: readonly FileUpload[];
@@ -125,6 +125,8 @@ export class Rest {
         form.set(`files[${i}]`, file.data instanceof Blob ? file.data : new Blob([file.data]), file.name);
       });
       body = form;
+    } else if (options.body instanceof FormData) {
+      body = options.body;
     } else if (options.body !== undefined) {
       headers["content-type"] = "application/json";
       body = JSON.stringify(options.body);

@@ -77,6 +77,27 @@ export class VoiceState {
     return this.raw.self_video;
   }
 
+  /** Stage channels only: whether they are in the audience, and nobody can hear them. */
+  get inAudience(): boolean {
+    return this.raw.suppress;
+  }
+
+  /** Stage channels only: when they asked to speak. Null if they did not. */
+  get askedToSpeakAt(): Date | null {
+    return this.raw.request_to_speak_timestamp ? new Date(this.raw.request_to_speak_timestamp) : null;
+  }
+
+  /**
+   * Stage channels only: brings them on stage, or back to the audience. People have to accept before
+   * they can speak, but bots do not. Needs the `MuteMembers` permission.
+   */
+  async setSpeaker(speaker: boolean): Promise<void> {
+    const user = this.#client.isMe(this.userId) ? "@me" : this.userId;
+    await this.#client.rest.patch(`/guilds/${this.guildId}/voice-states/${user}`, {
+      body: { channel_id: this.channelId, suppress: !speaker },
+    });
+  }
+
   /** Moves them to another voice channel. Needs the `MoveMembers` permission. */
   moveTo(channelId: string, reason?: string): Promise<void> {
     return this.#edit({ channel_id: channelId }, reason);

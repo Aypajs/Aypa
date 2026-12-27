@@ -3,8 +3,9 @@ import { Channel } from "./structures/channel.js";
 import type { Emoji } from "./structures/emoji.js";
 import { Guild } from "./structures/guild.js";
 import { Role } from "./structures/role.js";
+import type { Sticker } from "./structures/sticker.js";
 import { VoiceState } from "./structures/voice.js";
-import type { GatewayEvents, RawChannel, RawEmoji, RawGuild, RawRole, RawVoiceState } from "./types/index.js";
+import type { GatewayEvents, RawChannel, RawEmoji, RawGuild, RawRole, RawSticker, RawVoiceState } from "./types/index.js";
 
 /** Remembers servers, channels, roles and who is in a voice channel. Members and messages are left out, as they need the most memory. */
 export class Cache {
@@ -107,6 +108,14 @@ export class Cache {
     const guild = this.guilds.get(guildId);
     const old = guild?.emojis;
     if (guild) guild.raw.emojis = emojis;
+    return old;
+  }
+
+  /** Returns the stickers from before, if the server is cached. */
+  setStickers(guildId: string, stickers: RawSticker[]): Sticker[] | undefined {
+    const guild = this.guilds.get(guildId);
+    const old = guild?.stickers;
+    if (guild) guild.raw.stickers = stickers;
     return old;
   }
 

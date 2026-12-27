@@ -12,6 +12,10 @@ export interface InviteOptions {
   temporary?: boolean;
   /** Always make a new invite, also if there is a similar one. Default: false. */
   unique?: boolean;
+  /** Only these users can see and use the invite. Up to 1000 IDs. */
+  userIds?: readonly string[];
+  /** Roles that people get when they join with the invite. Needs the `ManageRoles` permission. */
+  roleIds?: readonly string[];
   /** Shown in the server's audit log. */
   reason?: string;
 }
@@ -22,6 +26,9 @@ export interface DeletedInvite {
   /** Null for group chats. */
   guildId: string | null;
 }
+
+/** The most users Discord adds to an invite at once. */
+const USER_BATCH = 1000;
 
 /** An invite to a server. */
 export class Invite {
@@ -73,9 +80,26 @@ export class Invite {
     return raw.max_age && raw.created_at ? new Date(Date.parse(raw.created_at) + raw.max_age * 1000) : null;
   }
 
+  /** Lets more users in, for invites that were made with `userIds`. Needs `ManageGuild`, unless the bot made the invite. */
+  addUsers(userIds: readonly string[]): Promise<void> {
+    return this.#changeUsers("bulk-add", userIds);
+  }
+
+  /** The opposite of `addUsers()`. */
+  removeUsers(userIds: readonly string[]): Promise<void> {
+    return this.#changeUsers("bulk-delete", userIds);
+  }
+
   /** Needs the `ManageChannels` permission in the channel, or `ManageGuild`. */
   async delete(reason?: string): Promise<void> {
     await this.#client.rest.delete(`/invites/${segment(this.code)}`, { reason });
+  }
+
+  async #changeUsers(action: string, userIds: readonly string[]): Promise<void> {
+    for (let i = 0; i < userIds.length; i += USER_BATCH) {
+      const body = { user_ids: userIds.slice(i, i + USER_BATCH) };
+      await this.#client.rest.post(`/invites/${segment(this.code)}/target-users/${action}`, { body });
+    }
   }
 
   /** The link. */
@@ -84,12 +108,14 @@ export class Invite {
   }
 }
 
-export function inviteBody({ hours, maxUses, temporary, unique }: InviteOptions): object {
+export function inviteBody({ hours, maxUses, temporary, unique, userIds, roleIds }: InviteOptions): object {
   return {
     max_age: hours === undefined ? undefined : Math.round(hours * 3600),
     max_uses: maxUses,
     temporary,
     unique,
+    target_user_ids: userIds,
+    role_ids: roleIds,
   };
 }
 

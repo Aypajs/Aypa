@@ -8,6 +8,7 @@ import { User } from "../structures/user.js";
 import type { RawChannel, RawInteraction, RawMessage } from "../types/index.js";
 import type { WaitOptions } from "../waiters.js";
 import type { ComponentInteraction } from "./component.js";
+import { confirm, type ConfirmOptions, type PagesOptions, showPages } from "./prompts.js";
 
 const EPHEMERAL = 1 << 6;
 
@@ -34,6 +35,8 @@ interface CallbackResult {
 export interface InteractionContext {
   client: Client;
   allowedMentions: AllowedMentions | undefined;
+  /** Called once Discord has the first response. */
+  onResponse?: () => void;
 }
 
 /** What every interaction has in common. */
@@ -122,6 +125,7 @@ export abstract class BaseInteraction<Raw extends RawInteraction = RawInteractio
         query: type === 4 && data && "components" in data && data.components ? { with_response: true } : undefined,
       });
       this.replyId = result?.interaction?.response_message_id;
+      this.context.onResponse?.();
     } catch (error) {
       this.#response = undefined;
       throw error;
@@ -179,6 +183,22 @@ export abstract class ReplyableInteraction<Raw extends RawInteraction = RawInter
       seconds,
       filter: (click) => (anyone || click.user.id === this.user.id) && (!filter || filter(click)),
     });
+  }
+
+  /**
+   * Answers with several pages, and buttons to go back and forth. Resolves when nobody has used the
+   * buttons for a while and they are gone. Also works after `defer()`.
+   */
+  pages(pages: readonly (string | EditOptions)[], options: PagesOptions = {}): Promise<void> {
+    return showPages(this, pages, options);
+  }
+
+  /**
+   * Answers with a question and two buttons. Resolves with true for "Yes", and with false for "No" or
+   * no answer. The buttons are gone after that. Use `editReply()` or `followUp()` to go on.
+   */
+  confirm(message: string | ReplyOptions, options: ConfirmOptions = {}): Promise<boolean> {
+    return confirm(this, message, options);
   }
 
   /** Deletes the reply. */

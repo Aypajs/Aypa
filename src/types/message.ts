@@ -20,6 +20,8 @@ export interface RawEmbed {
   video?: { url?: string; width?: number; height?: number };
   /** Only on received embeds. */
   provider?: { name?: string; url?: string };
+  /** Only on received embeds. */
+  flags?: number;
 }
 
 export interface RawAttachment {
@@ -101,6 +103,8 @@ export interface RawMessage {
   /** Only in gateway events, for messages in a server. */
   member?: RawPartialMember;
   author: RawUser;
+  /** Who caused this message, if not the author. For example, who added the bot that joined. */
+  actor?: RawUser;
   content: string;
   timestamp: string;
   edited_timestamp: string | null;

@@ -72,6 +72,19 @@ export interface RawSticker {
   user?: RawUser;
 }
 
+export interface RawSound {
+  sound_id: string;
+  name: string;
+  /** From 0 to 1. */
+  volume: number;
+  emoji_id: string | null;
+  emoji_name: string | null;
+  /** Missing for Discord's own sounds. */
+  guild_id?: string;
+  available: boolean;
+  user?: RawUser;
+}
+
 export interface RawGuild {
   id: string;
   name: string;

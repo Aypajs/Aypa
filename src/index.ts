@@ -2,17 +2,21 @@ export {
   Client,
   type AddedReaction,
   type ClientEvents,
+  type ClearedReactions,
   type ClientOptions,
   type DeletedMessage,
   type DeletedRole,
   type ErrorReply,
   type GuildUser,
   type InteractionHandler,
+  type PinsChange,
   type PollVote,
   type Reaction,
   type RemovedGuild,
+  type Typing,
   type WaitableEvent,
 } from "./client.js";
+export type { Setup } from "./commands/folder.js";
 export type {
   AttachmentOption,
   Autocomplete,
@@ -69,9 +73,11 @@ export {
   type AskOptions,
   type Choice,
   type ClickOptions,
+  type ConfirmOptions,
   type EditOptions,
   type Interaction,
   type OptionValue,
+  type PagesOptions,
   type ReplyOptions,
   type SubmittedForm,
 } from "./interactions/index.js";
@@ -102,10 +108,12 @@ export {
   type MessageWaitOptions,
   type PermissionOverwrite,
   type ThreadOptions,
+  type VoiceStatusChange,
 } from "./structures/channel.js";
 export { AppEmoji, Emoji, type EditEmojiOptions, type EmojiChange, type EmojiOptions } from "./structures/emoji.js";
 export { Guild, type EditGuildOptions, type RawGuildInfo } from "./structures/guild.js";
 export { Invite, type DeletedInvite, type InviteOptions } from "./structures/invite.js";
+export { type MediaWarning, mediaWarnings } from "./structures/media.js";
 export { Member, type BanOptions, type TimeoutOptions } from "./structures/member.js";
 export {
   Message,
@@ -122,6 +130,9 @@ export {
   type EditScheduledEventOptions,
   type ScheduledEventOptions,
 } from "./structures/scheduled-event.js";
+export { type DeletedSound, type EditSoundOptions, Sound, type SoundOptions } from "./structures/sound.js";
+export { Stage, type StageOptions } from "./structures/stage.js";
+export { type EditStickerOptions, Sticker, type StickerChange, type StickerOptions } from "./structures/sticker.js";
 export { User } from "./structures/user.js";
 export { VoiceState, type VoiceChange } from "./structures/voice.js";
 export {

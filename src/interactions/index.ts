@@ -11,4 +11,5 @@ export type { ClickOptions, EditOptions, ReplyOptions } from "./base.js";
 export { CommandInteraction, type OptionValue } from "./command.js";
 export { ComponentInteraction } from "./component.js";
 export type { AskOptions } from "./form.js";
+export type { ConfirmOptions, PagesOptions } from "./prompts.js";
 export { ModalInteraction, type SubmittedForm } from "./modal.js";

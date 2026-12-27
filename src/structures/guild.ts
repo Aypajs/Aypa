@@ -11,6 +11,8 @@ import type {
   RawMember,
   RawRole,
   RawScheduledEvent,
+  RawSound,
+  RawSticker,
   RawUser,
   RawVoiceState,
   RawWebhook,
@@ -23,6 +25,8 @@ import { Invite } from "./invite.js";
 import { banBody, type BanOptions, banUser, Member } from "./member.js";
 import { Role, roleBody, type RoleOptions } from "./role.js";
 import { ScheduledEvent, scheduledEventBody, type ScheduledEventOptions } from "./scheduled-event.js";
+import { Sound, soundBody, type SoundOptions } from "./sound.js";
+import { Sticker, stickerForm, type StickerOptions } from "./sticker.js";
 import { User } from "./user.js";
 import { VoiceState } from "./voice.js";
 import { Webhook } from "./webhook.js";
@@ -101,6 +105,11 @@ export class Guild {
   /** The server's own emojis. Only kept up to date with the `guildExpressions` intent. */
   get emojis(): Emoji[] {
     return this.raw.emojis.map((raw) => new Emoji(this.#client, this.id, raw));
+  }
+
+  /** The server's own stickers. Only kept up to date with the `guildExpressions` intent. */
+  get stickers(): Sticker[] {
+    return (this.raw.stickers ?? []).map((raw) => new Sticker(this.#client, this.id, raw));
   }
 
   async edit(options: EditGuildOptions): Promise<Guild> {
@@ -255,6 +264,36 @@ export class Guild {
       reason: options.reason,
     });
     return new Emoji(this.#client, this.id, raw);
+  }
+
+  /** Asks Discord for the stickers, for when `stickers` may be out of date. */
+  async fetchStickers(): Promise<Sticker[]> {
+    const stickers = await this.#client.rest.get<RawSticker[]>(`/guilds/${this.id}/stickers`);
+    return stickers.map((raw) => new Sticker(this.#client, this.id, raw));
+  }
+
+  /** Needs the `CreateGuildExpressions` permission. */
+  async createSticker(options: StickerOptions): Promise<Sticker> {
+    const raw = await this.#client.rest.post<RawSticker>(`/guilds/${this.id}/stickers`, {
+      body: stickerForm(options),
+      reason: options.reason,
+    });
+    return new Sticker(this.#client, this.id, raw);
+  }
+
+  /** The sounds of the server's soundboard. Play one with `channel.playSound()`. */
+  async fetchSounds(): Promise<Sound[]> {
+    const { items } = await this.#client.rest.get<{ items: RawSound[] }>(`/guilds/${this.id}/soundboard-sounds`);
+    return items.map((raw) => new Sound(this.#client, raw));
+  }
+
+  /** Needs the `CreateGuildExpressions` permission. */
+  async createSound(options: SoundOptions): Promise<Sound> {
+    const raw = await this.#client.rest.post<RawSound>(`/guilds/${this.id}/soundboard-sounds`, {
+      body: soundBody(options),
+      reason: options.reason,
+    });
+    return new Sound(this.#client, raw);
   }
 
   /** The events that have not ended yet. */

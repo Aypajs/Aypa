@@ -1,13 +1,15 @@
 import type { Client } from "../client.js";
 import { emojiBody, emojiName } from "../components/emoji.js";
+import { AypaError } from "../errors.js";
 import { segment } from "../rest/route.js";
-import type { RawChannel, RawInvite, RawMember, RawMessage, RawThreadMember, RawWebhook } from "../types/index.js";
+import type { RawChannel, RawInvite, RawMember, RawMessage, RawStageInstance, RawThreadMember, RawWebhook } from "../types/index.js";
 import type { WaitOptions } from "../waiters.js";
 import type { Guild } from "./guild.js";
 import { Invite, inviteBody, type InviteOptions } from "./invite.js";
 import { Member } from "./member.js";
 import { type FetchMessagesOptions, filesOf, Message, messageBody, type MessageOptions } from "./message.js";
 import { type PermissionInput, resolvePermissions } from "./permissions.js";
+import { Stage, stageBody, type StageOptions } from "./stage.js";
 import type { VoiceState } from "./voice.js";
 import { type CreateWebhookOptions, Webhook, webhookBody } from "./webhook.js";
 
@@ -111,6 +113,14 @@ export interface CreateThreadOptions extends ThreadOptions {
 export interface MessageWaitOptions extends WaitOptions<[message: Message]> {
   /** Only accept messages from this user. */
   userId?: string;
+}
+
+/** The text below the name of a voice channel changed. */
+export interface VoiceStatusChange {
+  channelId: string;
+  guildId: string;
+  /** Null if it was removed. */
+  status: string | null;
 }
 
 /** Marks a channel whose details Discord leaves out, because the bot cannot see it. */
@@ -226,6 +236,54 @@ export class Channel {
   /** Who is in this voice channel. Needs the `guildVoiceStates` intent and the server to be cached. */
   get voiceStates(): VoiceState[] {
     return [...(this.guild?.voiceStates.values() ?? [])].filter(({ channelId }) => channelId === this.id);
+  }
+
+  /**
+   * Makes the bot join this voice or stage channel, leaving the one it was in. It can play soundboard
+   * sounds there, but no other audio. It leaves when it loses its connection to Discord for longer.
+   */
+  async joinVoice({ muted = false }: { muted?: boolean } = {}): Promise<void> {
+    await this.#client.setVoiceChannel(this.#server, this.id, muted);
+  }
+
+  /** Makes the bot leave the voice channel it is in on this server. */
+  async leaveVoice(): Promise<void> {
+    await this.#client.setVoiceChannel(this.#server, null);
+  }
+
+  /**
+   * Plays a sound from `guild.fetchSounds()` or `client.fetchDefaultSounds()` for everyone in this
+   * voice channel. The bot has to be in it, see `joinVoice()`. Needs the `Speak` and `UseSoundboard`
+   * permissions, and `UseExternalSounds` for sounds of other servers.
+   */
+  async playSound({ id, guildId }: { id: string; guildId?: string | null }): Promise<void> {
+    await this.#client.rest.post(`/channels/${this.id}/send-soundboard-sound`, {
+      body: { sound_id: id, source_guild_id: guildId ?? undefined },
+    });
+  }
+
+  /**
+   * Sets the text below the name of this voice channel, up to 500 characters. Null removes it. Needs
+   * the `SetVoiceChannelStatus` permission, and `ManageChannels` if the bot is not in the channel.
+   */
+  async setVoiceStatus(status: string | null, reason?: string): Promise<void> {
+    await this.#client.rest.put(`/channels/${this.id}/voice-status`, { body: { status }, reason });
+  }
+
+  /**
+   * Makes this stage channel live. Needs the `ManageChannels`, `MuteMembers` and `MoveMembers` permissions.
+   */
+  async startStage(options: StageOptions): Promise<Stage> {
+    const raw = await this.#client.rest.post<RawStageInstance>("/stage-instances", {
+      body: stageBody(this.id, options),
+      reason: options.reason,
+    });
+    return new Stage(this.#client, raw);
+  }
+
+  /** Fails with a `DiscordAPIError` if this stage channel is not live. */
+  async fetchStage(): Promise<Stage> {
+    return new Stage(this.#client, await this.#client.rest.get<RawStageInstance>(`/stage-instances/${this.id}`));
   }
 
   /** Shows that the bot is typing, for 10 seconds or until it sends a message. */
@@ -376,6 +434,11 @@ export class Channel {
   /** Links to the channel when put in a message. */
   toString(): string {
     return `<#${this.id}>`;
+  }
+
+  get #server(): string {
+    if (!this.guildId) throw new AypaError("Bots can only join voice channels in servers");
+    return this.guildId;
   }
 
   /** The flags after pinning or unpinning, keeping the others. */

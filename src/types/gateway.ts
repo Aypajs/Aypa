@@ -7,6 +7,7 @@ import type {
   RawGuild,
   RawPresence,
   RawScheduledEvent,
+  RawSound,
   RawStageInstance,
   RawSticker,
   RawVoiceState,
@@ -150,21 +151,21 @@ export interface GatewayEvents {
   ENTITLEMENT_CREATE: UntypedEvent;
   ENTITLEMENT_DELETE: UntypedEvent;
   ENTITLEMENT_UPDATE: UntypedEvent;
-  GUILD_SOUNDBOARD_SOUND_CREATE: UntypedEvent;
-  GUILD_SOUNDBOARD_SOUND_DELETE: UntypedEvent;
-  GUILD_SOUNDBOARD_SOUND_UPDATE: UntypedEvent;
-  GUILD_SOUNDBOARD_SOUNDS_UPDATE: UntypedEvent;
+  GUILD_SOUNDBOARD_SOUND_CREATE: RawSound;
+  GUILD_SOUNDBOARD_SOUND_DELETE: { sound_id: string; guild_id: string };
+  GUILD_SOUNDBOARD_SOUND_UPDATE: RawSound;
+  GUILD_SOUNDBOARD_SOUNDS_UPDATE: { soundboard_sounds: RawSound[]; guild_id: string };
   INTEGRATION_CREATE: UntypedEvent;
   INTEGRATION_DELETE: UntypedEvent;
   INTEGRATION_UPDATE: UntypedEvent;
   RATE_LIMITED: UntypedEvent;
-  SOUNDBOARD_SOUNDS: UntypedEvent;
+  SOUNDBOARD_SOUNDS: { soundboard_sounds: RawSound[]; guild_id: string };
   SUBSCRIPTION_CREATE: UntypedEvent;
   SUBSCRIPTION_DELETE: UntypedEvent;
   SUBSCRIPTION_UPDATE: UntypedEvent;
   VOICE_CHANNEL_EFFECT_SEND: UntypedEvent;
   VOICE_CHANNEL_START_TIME_UPDATE: UntypedEvent;
-  VOICE_CHANNEL_STATUS_UPDATE: UntypedEvent;
+  VOICE_CHANNEL_STATUS_UPDATE: { id: string; guild_id: string; status: string | null };
 }
 
 /** An event from Discord's gateway. Check `t` to narrow the type of `d`. */

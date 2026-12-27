@@ -17,6 +17,7 @@ import type {
 } from "../types/index.js";
 import { Channel, threadBody, type ThreadOptions } from "./channel.js";
 import type { Guild } from "./guild.js";
+import { type MediaWarning, mediaWarnings } from "./media.js";
 import { Member } from "./member.js";
 import { type Poll, pollBody, type PollOptions, readPoll } from "./poll.js";
 import { createdAt } from "./snowflake.js";
@@ -142,6 +143,11 @@ export class Message {
     return this.raw.attachments;
   }
 
+  /** What Discord's own scan found in the images and videos. Can also arrive later, with `messageUpdate`. */
+  get mediaWarnings(): MediaWarning[] {
+    return [...new Set([...this.attachments, ...this.embeds].flatMap(mediaWarnings))];
+  }
+
   /** The poll and its votes. Null if the message has none. */
   get poll(): Poll | null {
     return this.raw.poll ? readPoll(this.raw.poll) : null;
@@ -196,6 +202,11 @@ export class Message {
   async removeReaction(emoji: string, userId = "@me"): Promise<void> {
     const user = userId === "@me" ? userId : segment(userId);
     await this.#client.rest.delete(`${this.#path}/reactions/${emojiSegment(emoji)}/${user}`);
+  }
+
+  /** Removes everyone's reactions, or only those with one emoji. Needs the `ManageMessages` permission. */
+  async clearReactions(emoji?: string): Promise<void> {
+    await this.#client.rest.delete(`${this.#path}/reactions${emoji === undefined ? "" : `/${emojiSegment(emoji)}`}`);
   }
 
   /** The users who reacted with an emoji, up to 100 at a time in order of user ID. */
