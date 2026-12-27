@@ -17,7 +17,8 @@ export {
   type Typing,
   type WaitableEvent,
 } from "./client.js";
-export type { Setup } from "./commands/folder.js";
+export { command, component, event, type EventOptions, form, type Setup } from "./commands/folder.js";
+export type { Plugin } from "./plugin.js";
 export type {
   AttachmentOption,
   Autocomplete,
@@ -28,7 +29,7 @@ export type {
   OtherOption,
   StringOption,
 } from "./commands/options.js";
-export type { CommandCheck, Cooldown, Locale, MessageCommand, SlashCommand, Translations, UserCommand } from "./commands/registry.js";
+export type { CommandCheck, CommandInfo, Cooldown, Locale, MessageCommand, SlashCommand, Translations, UserCommand } from "./commands/registry.js";
 export { button, type ButtonOptions } from "./components/button.js";
 export {
   collapsible,
@@ -122,6 +123,7 @@ export {
   type VerificationLevel,
 } from "./structures/guild.js";
 export { Invite, type DeletedInvite, type InviteOptions } from "./structures/invite.js";
+export type { LinkedRoleField, LinkedRoleOptions } from "./structures/linked-role.js";
 export type { ChannelType } from "./structures/channel-type.js";
 export { type MediaWarning, mediaWarnings } from "./structures/media.js";
 export { Member, type BanOptions, type TimeoutOptions } from "./structures/member.js";
@@ -140,6 +142,15 @@ export {
   type EditScheduledEventOptions,
   type ScheduledEventOptions,
 } from "./structures/scheduled-event.js";
+export type { SearchMessagesOptions } from "./structures/search.js";
+export {
+  Product,
+  Purchase,
+  Subscription,
+  type FetchPurchasesOptions,
+  type ProductType,
+  type TestPurchaseOptions,
+} from "./structures/shop.js";
 export { type DeletedSound, type EditSoundOptions, Sound, type SoundOptions } from "./structures/sound.js";
 export { Stage, type StageOptions } from "./structures/stage.js";
 export { type EditStickerOptions, Sticker, type StickerChange, type StickerOptions } from "./structures/sticker.js";
@@ -152,6 +163,7 @@ export type {
   WelcomeChannel,
   WelcomeScreen,
 } from "./structures/welcome.js";
+export { Template, type TemplateOptions } from "./structures/template.js";
 export { User } from "./structures/user.js";
 export { VoiceState, type VoiceChange } from "./structures/voice.js";
 export {

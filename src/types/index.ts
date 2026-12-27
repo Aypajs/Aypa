@@ -9,5 +9,6 @@ export type * from "./gateway.js";
 export type * from "./guild.js";
 export type * from "./interaction.js";
 export type * from "./message.js";
+export type * from "./shop.js";
 export type * from "./user.js";
 export type * from "./webhook.js";

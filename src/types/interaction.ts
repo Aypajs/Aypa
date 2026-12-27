@@ -1,3 +1,4 @@
+import type { RawEntitlement } from "./shop.js";
 import type { RawThreadMetadata } from "./channel.js";
 import type { RawAttachment, RawMessage } from "./message.js";
 import type { RawInteractionMember, RawPartialMember, RawRole, RawUser } from "./user.js";
@@ -82,6 +83,8 @@ interface RawInteractionBase {
   locale: string;
   guild_locale?: string;
   app_permissions: string;
+  /** What the person or the server bought from the bot. */
+  entitlements?: RawEntitlement[];
   /** 0 in a server, 1 in the bot's direct messages, 2 in other direct messages and group chats. */
   context?: number;
   /** Who installed the bot for this command, by kind: "0" has the server's ID, "1" the user's ID. */

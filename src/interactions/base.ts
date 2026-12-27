@@ -4,6 +4,7 @@ import { Channel } from "../structures/channel.js";
 import type { Guild } from "../structures/guild.js";
 import { Member } from "../structures/member.js";
 import { type AllowedMentions, filesOf, Message, messageBody, type MessageOptions } from "../structures/message.js";
+import { owns, Purchase } from "../structures/shop.js";
 import { User } from "../structures/user.js";
 import type { RawChannel, RawInteraction, RawMessage } from "../types/index.js";
 import type { WaitOptions } from "../waiters.js";
@@ -56,6 +57,21 @@ export abstract class BaseInteraction<Raw extends RawInteraction = RawInteractio
     this.raw = raw;
     // Not enumerable, so logging an interaction does not print the whole client.
     Object.defineProperty(this, "context", { value: context });
+  }
+
+  /** The bot, for commands in their own files. */
+  get client(): Client {
+    return this.context.client;
+  }
+
+  /** What this person, or the server, has bought from the bot. */
+  get purchases(): Purchase[] {
+    return (this.raw.entitlements ?? []).map((raw) => new Purchase(this.client, raw));
+  }
+
+  /** Whether this person or the server has a product right now. */
+  hasProduct(productId: string): boolean {
+    return owns(this.purchases, productId);
   }
 
   get id(): string {

@@ -2,7 +2,7 @@ import { AypaError, CooldownError, UserError } from "../errors.js";
 import type { AutocompleteInteraction } from "../interactions/autocomplete.js";
 import type { CommandInteraction } from "../interactions/command.js";
 import type { Message } from "../structures/message.js";
-import { type PermissionInput, resolvePermissions } from "../structures/permissions.js";
+import { permissionBit, type PermissionInput, type PermissionName, Permissions, resolvePermissions } from "../structures/permissions.js";
 import { User } from "../structures/user.js";
 import { type CommandOption, type OptionBody, optionsBody, type OptionValues } from "./options.js";
 
@@ -23,6 +23,8 @@ export type CommandCheck = (interaction: CommandInteraction) => boolean | string
 
 export interface Cooldown {
   seconds: number;
+  /** How often they can use the command in that time, which starts with the first use. Default: 1. */
+  uses?: number;
   /** Who has to wait: the person, everyone in the channel, or everyone in the server. Default: "user". */
   per?: "user" | "channel" | "guild";
 }
@@ -41,6 +43,12 @@ interface CommandSettings {
   userInstall?: boolean;
   /** The name in other languages. For subcommands, translate all parts: `"tag add"` and `"etikett neu"`. */
   nameTranslations?: Translations;
+  /** For your own help command, see `client.commands`. */
+  category?: string;
+  /** Only the bot's owner can use it, or everyone in its team except read-only members. Others still see it. Default: false. */
+  ownerOnly?: boolean;
+  /** What the bot itself has to be allowed to do in the channel. If it is not, the person sees what is missing. */
+  botPermissions?: readonly PermissionName[];
   /** Run one after another before the command. It only runs if all of them return true. */
   checks?: readonly CommandCheck[];
   /** How long to wait before using the command again, in seconds. Forgotten when the bot restarts. */
@@ -78,6 +86,16 @@ type StoredCommand =
   | UserCommand
   | MessageCommand;
 
+/** A command that the bot knows, for example for a help command. */
+export interface CommandInfo {
+  type: "slash" | "user" | "message";
+  name: string;
+  /** Null for user and message commands. */
+  description: string | null;
+  category: string | null;
+  ownerOnly: boolean;
+}
+
 const TYPE_NUMBERS = { slash: 1, user: 2, message: 3 } as const;
 
 interface CommandBody extends Partial<OptionBody> {
@@ -89,7 +107,17 @@ interface CommandBody extends Partial<OptionBody> {
 export class Commands {
   readonly #commands = new Map<string, StoredCommand>();
   /** When each cooldown ends, by command and then by who has to wait. The first ones end first. */
-  readonly #cooldowns = new Map<StoredCommand, Map<string, number>>();
+  readonly #cooldowns = new Map<StoredCommand, Map<string, { end: number; uses: number }>>();
+
+  list(): CommandInfo[] {
+    return [...this.#commands.values()].map((command) => ({
+      type: command.type ?? "slash",
+      name: command.name,
+      description: "description" in command ? command.description : null,
+      category: command.category ?? null,
+      ownerOnly: command.ownerOnly ?? false,
+    }));
+  }
 
   add(command: StoredCommand): void {
     const type = command.type ?? "slash";
@@ -98,6 +126,12 @@ export class Commands {
     const { cooldown } = command;
     const seconds = typeof cooldown === "object" ? cooldown.seconds : cooldown;
     if (seconds !== undefined && !(seconds > 0)) throw new AypaError(`The cooldown of "${command.name}" has to be above 0, got ${seconds}`);
+    const uses = typeof cooldown === "object" ? cooldown.uses : undefined;
+    if (uses !== undefined && !(Number.isInteger(uses) && uses > 0)) {
+      throw new AypaError(`The uses of "${command.name}" have to be a whole number above 0, got ${uses}`);
+    }
+    // Finds typing mistakes at the start instead of when someone uses the command.
+    for (const name of command.botPermissions ?? []) permissionBit(name);
     if (type === "slash") {
       const [root, ...path] = command.name.split(" ");
       if (path.length > 2) throw new AypaError(`"${command.name}" has too many parts. Discord allows up to three`);
@@ -128,6 +162,10 @@ export class Commands {
     const command = this.#commands.get(`${type}:${interaction.commandName}`);
     if (!command) return;
     const input = command.type === "user" || command.type === "message" ? interaction.target : slashInput(command.options, interaction);
+    if (command.ownerOnly && !(await interaction.client.isOwner(interaction.user.id))) {
+      throw new UserError("Only the owner of this bot can use this command.");
+    }
+    if (command.botPermissions) checkBot(command.botPermissions, interaction);
     for (const check of command.checks ?? []) {
       const result = await check(interaction);
       if (result !== true) throw new UserError(result || "You cannot use this command.");
@@ -138,18 +176,19 @@ export class Commands {
 
   /** Starts a cooldown, or throws if there already is one. */
   #cool(command: StoredCommand, cooldown: number | Cooldown, { user, channelId, guildId }: CommandInteraction): void {
-    const { seconds, per = "user" } = typeof cooldown === "number" ? { seconds: cooldown } : cooldown;
+    const { seconds, uses = 1, per = "user" } = typeof cooldown === "number" ? { seconds: cooldown } : cooldown;
     const key = { user: user.id, channel: channelId, guild: guildId }[per] ?? user.id;
     let ends = this.#cooldowns.get(command);
     if (!ends) this.#cooldowns.set(command, (ends = new Map()));
     const now = performance.now();
-    for (const [other, end] of ends) {
+    for (const [other, { end }] of ends) {
       if (end > now) break;
       ends.delete(other);
     }
-    const end = ends.get(key);
-    if (end !== undefined) throw new CooldownError(end - now);
-    ends.set(key, now + seconds * 1000);
+    const current = ends.get(key);
+    if (!current) ends.set(key, { end: now + seconds * 1000, uses: 1 });
+    else if (current.uses < uses) current.uses++;
+    else throw new CooldownError(current.end - now);
   }
 
   async autocomplete(interaction: AutocompleteInteraction): Promise<void> {
@@ -214,6 +253,17 @@ function translate(body: OptionBody | CommandBody, command: StoredCommand, part:
       throw new AypaError(`"${body.name}" is translated to both "${names[locale]}" and "${translation}" for ${locale}`);
     }
   }
+}
+
+/** Direct messages have no permissions, so nothing can be missing there. */
+function checkBot(needed: readonly PermissionName[], { guildId, raw }: CommandInteraction): void {
+  const allowed = BigInt(raw.app_permissions);
+  if (!guildId || allowed & Permissions.Administrator) return;
+  const missing = needed.filter((name) => !(allowed & permissionBit(name)));
+  if (!missing.length) return;
+  // "BanMembers" is "Ban Members" in Discord's settings.
+  const names = missing.map((name) => name.replace(/([a-z])([A-Z])/g, "$1 $2"));
+  throw new UserError(`I need more permissions in this channel for that: ${names.join(", ")}.`);
 }
 
 /** Discord has no option type for members, so the users picked in those options are swapped here. */

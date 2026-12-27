@@ -1,3 +1,4 @@
+import { setTimeout } from "node:timers/promises";
 import type { Client } from "../client.js";
 import { AypaError, DiscordAPIError } from "../errors.js";
 import { segment } from "../rest/route.js";
@@ -8,6 +9,7 @@ import type {
   RawChannel,
   RawEmoji,
   RawGuild,
+  RawGuildTemplate,
   RawInvite,
   RawMember,
   RawOnboarding,
@@ -27,11 +29,14 @@ import { Emoji, emojiCreateBody, type EmojiOptions } from "./emoji.js";
 import { imageData } from "./image.js";
 import { Invite } from "./invite.js";
 import { banBody, type BanOptions, banUser, Member } from "./member.js";
+import { Message } from "./message.js";
 import { Role, roleBody, type RoleOptions } from "./role.js";
 import { ScheduledEvent, scheduledEventBody, type ScheduledEventOptions } from "./scheduled-event.js";
+import { type RawSearchResult, type SearchMessagesOptions, searchQuery } from "./search.js";
 import { createdAt } from "./snowflake.js";
 import { Sound, soundBody, type SoundOptions } from "./sound.js";
 import { Sticker, stickerForm, type StickerOptions } from "./sticker.js";
+import { Template, type TemplateOptions } from "./template.js";
 import { User } from "./user.js";
 import { VoiceState } from "./voice.js";
 import {
@@ -54,6 +59,9 @@ const BAN_BATCH = 200;
 const NOBODY_BANNED = 500000;
 /** Discord's error code for a server that never set up its welcome screen. */
 const NO_WELCOME_SCREEN = 10069;
+
+/** How often to ask again while Discord prepares a search. */
+const SEARCH_ATTEMPTS = 5;
 
 /** From Discord's least to its most strict setting. */
 const VERIFICATION_LEVELS = ["none", "low", "medium", "high", "highest"] as const;
@@ -166,6 +174,21 @@ export class Guild {
 
   get ownerId(): string {
     return this.raw.owner_id;
+  }
+
+  /** Where Discord announces new members and boosts. */
+  get systemChannelId(): string | null {
+    return this.raw.system_channel_id;
+  }
+
+  /** Where a Community server has its rules. */
+  get rulesChannelId(): string | null {
+    return this.raw.rules_channel_id;
+  }
+
+  /** The voice channel for people who are away. */
+  get afkChannelId(): string | null {
+    return this.raw.afk_channel_id;
   }
 
   get description(): string | null {
@@ -337,6 +360,48 @@ export class Guild {
       query: { query, limit },
     });
     return members.map((raw) => new Member(this.#client, this.id, raw));
+  }
+
+  /**
+   * Searches the messages of the whole server, 25 at a time. Needs the `ReadMessageHistory` permission,
+   * and the Message Content Intent turned on for the bot. `total` can be a little off. If nobody has
+   * searched the server for a while, Discord prepares it first, and this waits.
+   */
+  async searchMessages(options: SearchMessagesOptions = {}): Promise<{ messages: Message[]; total: number }> {
+    for (let attempt = 1; ; attempt++) {
+      const result = await this.#client.rest.get<RawSearchResult>(`/guilds/${this.id}/messages/search`, { query: searchQuery(options) });
+      if (result.messages) {
+        return { messages: result.messages.flat().map((raw) => new Message(this.#client, raw)), total: result.total_results ?? 0 };
+      }
+      if (attempt === SEARCH_ATTEMPTS) throw new AypaError("Discord is still preparing the search for this server. Try again in a few minutes");
+      await setTimeout((result.retry_after || attempt) * 1000);
+    }
+  }
+
+  /** A member's permissions in the whole server, as Discord calculates them. If the server is cached, `member.can()` is faster. */
+  async fetchMemberPermissions(userId: string): Promise<bigint> {
+    return this.#fetchPermissions(`member/${segment(userId)}`);
+  }
+
+  /** The permissions of a role together with @everyone in the whole server. */
+  async fetchRolePermissions(roleId: string): Promise<bigint> {
+    return this.#fetchPermissions(`role/${segment(roleId)}`);
+  }
+
+  async #fetchPermissions(who: string): Promise<bigint> {
+    return BigInt((await this.#client.rest.get<{ permissions: string }>(`/guilds/${this.id}/permissions/${who}`)).permissions);
+  }
+
+  /** The server's templates. Needs the `ManageGuild` permission. */
+  async fetchTemplates(): Promise<Template[]> {
+    const templates = await this.#client.rest.get<RawGuildTemplate[]>(`/guilds/${this.id}/templates`);
+    return templates.map((raw) => new Template(this.#client, raw));
+  }
+
+  /** Makes a template of the server, without its messages and members. Needs the `ManageGuild` permission. */
+  async createTemplate({ name, description }: TemplateOptions): Promise<Template> {
+    const raw = await this.#client.rest.post<RawGuildTemplate>(`/guilds/${this.id}/templates`, { body: { name, description } });
+    return new Template(this.#client, raw);
   }
 
   /** Works without the `guildVoiceStates` intent. Fails with a `DiscordAPIError` if the user is not in a voice channel. */

@@ -256,11 +256,11 @@ export class Channel {
   }
 
   /**
-   * Makes the bot join this voice or stage channel, leaving the one it was in. It can play soundboard
-   * sounds there, but no other audio. It leaves when it loses its connection to Discord for longer.
+   * Makes the bot join this voice or stage channel, leaving the one it was in. For
+   * soundboard sounds. To play other audio, use the voice plugin from "aypa/voice". It leaves when it loses its connection to Discord for longer.
    */
   async joinVoice({ muted = false }: { muted?: boolean } = {}): Promise<void> {
-    await this.#client.setVoiceChannel(this.#server, this.id, muted);
+    await this.#client.setVoiceChannel(this.#server, this.id, { muted });
   }
 
   /** Makes the bot leave the voice channel it is in on this server. */
@@ -404,6 +404,24 @@ export class Channel {
       query: { with_member: true, limit, after },
     });
     return members.map(({ member }) => new Member(this.#client, this.guildId ?? "", member));
+  }
+
+  /**
+   * A member's permissions in this channel, as Discord calculates them. If someone cannot see the channel
+   * or connect to it, they have none of the others either. Set `implicit` to false to ignore that.
+   */
+  async fetchMemberPermissions(userId: string, options: { implicit?: boolean } = {}): Promise<bigint> {
+    return this.#fetchPermissions(`member/${segment(userId)}`, options);
+  }
+
+  /** The permissions of a role together with @everyone in this channel. */
+  async fetchRolePermissions(roleId: string, options: { implicit?: boolean } = {}): Promise<bigint> {
+    return this.#fetchPermissions(`role/${segment(roleId)}`, options);
+  }
+
+  async #fetchPermissions(who: string, { implicit }: { implicit?: boolean }): Promise<bigint> {
+    const { permissions } = await this.#client.rest.get<{ permissions: string }>(`/channels/${this.id}/permissions/${who}`, { query: { implicit } });
+    return BigInt(permissions);
   }
 
   /** Needs the `CreateInstantInvite` permission. */

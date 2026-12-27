@@ -3,7 +3,7 @@ import { AypaError, DiscordAPIError, RateLimitError } from "../errors.js";
 import { parseRoute } from "./route.js";
 
 /** Keep in sync with package.json. */
-const VERSION = "0.9.0";
+const VERSION = "1.0.0";
 const USER_AGENT = `DiscordBot (https://github.com/Aypajs/Aypa, ${VERSION})`;
 const GLOBAL_LIMIT = 50;
 const MAX_TIMER = 2 ** 31 - 1;
@@ -16,10 +16,13 @@ export interface FileUpload {
 export interface RequestOptions {
   /** Sent as JSON, unless it is a `FormData`. */
   body?: unknown;
-  query?: Record<string, string | number | boolean | undefined>;
+  /** Lists are sent as several values with the same name. */
+  query?: Record<string, string | number | boolean | readonly string[] | undefined>;
   files?: readonly FileUpload[];
   /** Shown in the server's audit log. */
   reason?: string;
+  /** Acts for a person who logged in with Discord, instead of the bot. */
+  accessToken?: string;
 }
 
 export interface RestOptions {
@@ -112,11 +115,13 @@ export class Rest {
 
     const url = new URL(this.#baseURL + path);
     for (const [key, value] of Object.entries(options.query ?? {})) {
-      if (value !== undefined) url.searchParams.set(key, String(value));
+      if (value === undefined) continue;
+      for (const item of typeof value === "object" ? value : [value]) url.searchParams.append(key, String(item));
     }
 
     const headers = { ...this.#headers };
     if (options.reason) headers["x-audit-log-reason"] = encodeURIComponent(options.reason);
+    if (options.accessToken !== undefined) headers.authorization = `Bearer ${options.accessToken}`;
     let body: string | FormData | undefined;
     if (options.files?.length) {
       const form = new FormData();

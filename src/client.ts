@@ -4,7 +4,7 @@ import { Cache } from "./cache.js";
 import type { CommandOption } from "./commands/options.js";
 import { findCommandId, type RawCommand, sameCommands } from "./commands/compare.js";
 import { loadFolder } from "./commands/folder.js";
-import { Commands, type MessageCommand, type SlashCommand, type UserCommand } from "./commands/registry.js";
+import { type CommandInfo, Commands, type MessageCommand, type SlashCommand, type UserCommand } from "./commands/registry.js";
 import { emojiName, emojiSegment } from "./components/emoji.js";
 import { AypaError, DiscordAPIError, UserError } from "./errors.js";
 import type { DisconnectInfo } from "./gateway/gateway.js";
@@ -18,6 +18,7 @@ import { ComponentInteraction } from "./interactions/component.js";
 import type { Interaction } from "./interactions/index.js";
 import { FormInteraction } from "./interactions/form.js";
 import { serve, type SignatureCheck, signatureCheck } from "./interactions/web.js";
+import type { Plugin } from "./plugin.js";
 import { Rest, type RestOptions } from "./rest/rest.js";
 import { segment } from "./rest/route.js";
 import { AuditLogEntry } from "./structures/audit-log.js";
@@ -38,7 +39,17 @@ import {
 } from "./structures/message.js";
 import type { Role } from "./structures/role.js";
 import { ScheduledEvent } from "./structures/scheduled-event.js";
+import { linkedRoleBody, type LinkedRoleField, linkedRoleFieldBody, type LinkedRoleOptions, readLinkedRoleField } from "./structures/linked-role.js";
+import {
+  type FetchPurchasesOptions,
+  Product,
+  Purchase,
+  Subscription,
+  SUBSCRIPTION_GROUP,
+  type TestPurchaseOptions,
+} from "./structures/shop.js";
 import { type DeletedSound, Sound } from "./structures/sound.js";
+import { Template } from "./structures/template.js";
 import { Stage } from "./structures/stage.js";
 import { Sticker, type StickerChange } from "./structures/sticker.js";
 import { User } from "./structures/user.js";
@@ -47,18 +58,22 @@ import type {
   GatewayPacket,
   RawChannel,
   RawEmoji,
+  RawEntitlement,
   RawGuild,
+  RawGuildTemplate,
   RawInteraction,
   RawInvite,
   RawMember,
   RawMessage,
+  RawSku,
   RawSound,
+  RawSubscription,
   RawUser,
 } from "./types/index.js";
 import { Waiters, type WaitOptions } from "./waiters.js";
 
-/** Events that never arrive without one of these intents. */
-const NEEDED_INTENTS: { [K in keyof ClientEvents]?: readonly IntentName[] } = {
+/** Events that never arrive without one of these intents. @internal */
+export const NEEDED_INTENTS: { [K in keyof ClientEvents]?: readonly IntentName[] } = {
   messageCreate: ["guildMessages", "directMessages"],
   messageUpdate: ["guildMessages", "directMessages"],
   messageDelete: ["guildMessages", "directMessages"],
@@ -136,6 +151,19 @@ export interface ClientOptions {
   /** How many connections to use. Only bots in many servers need more than one. Default: "auto". */
   shards?: ShardOptions;
   rest?: RestOptions;
+}
+
+interface RawApplicationOwner {
+  owner?: { id: string };
+  team?: { owner_user_id: string; members: { role: string; membership_state: number; user: { id: string } }[] } | null;
+}
+
+/** The state of team members who accepted the invitation. */
+const JOINED = 2;
+
+interface VoiceStateOptions {
+  muted?: boolean;
+  deaf?: boolean;
 }
 
 /** Turns an error into a message for the person who used the command, button or form. */
@@ -277,6 +305,16 @@ export interface ClientEvents {
   reactionRemove: [reaction: Reaction];
   /** Needs the `guildMessageReactions` or `directMessageReactions` intent. */
   reactionsClear: [reactions: ClearedReactions];
+  /** Someone bought something from the bot, or got it for free. */
+  purchaseCreate: [purchase: Purchase];
+  /** Usually because a subscription has ended. */
+  purchaseUpdate: [purchase: Purchase];
+  /** Discord gave the money back, or a test purchase was deleted. */
+  purchaseDelete: [purchase: Purchase];
+  subscriptionCreate: [subscription: Subscription];
+  /** For example, it was renewed or canceled. */
+  subscriptionUpdate: [subscription: Subscription];
+  subscriptionDelete: [subscription: Subscription];
   /** Someone started typing. Needs the `guildMessageTyping` or `directMessageTyping` intent. */
   typingStart: [typing: Typing];
   /** A message was pinned or unpinned. */
@@ -373,6 +411,8 @@ export class Client extends EventEmitter<ClientEvents> {
   readonly #components = new Map<string, InteractionHandler<ComponentInteraction>>();
   readonly #forms = new Map<string, InteractionHandler<FormInteraction>>();
   #user: User | undefined;
+  #owners: Promise<ReadonlySet<string>> | undefined;
+  readonly #plugins = new Map<string, Plugin<unknown>>();
   /** The commands on Discord by server ID, or undefined for those in every server. */
   readonly #published = new Map<string | undefined, RawCommand[]>();
 
@@ -477,6 +517,7 @@ export class Client extends EventEmitter<ClientEvents> {
 
   /** Disconnects and stops reconnecting, and stops the web server. Anything that is still waiting gets undefined. */
   close(): void {
+    for (const plugin of this.#plugins.values()) plugin.close?.();
     this.#server?.close();
     this.#server = undefined;
     this.#shards.close();
@@ -508,13 +549,26 @@ export class Client extends EventEmitter<ClientEvents> {
   }
 
   /**
-   * Loads all JavaScript and TypeScript files in a folder and its subfolders. Each file exports a
-   * function as default, which gets the client and registers commands, buttons or events. Files and
-   * folders that start with "_" are left out. Use a URL for a path relative to your file:
-   * `new URL("./commands", import.meta.url)`. A text is relative to where the bot was started.
+   * Loads all JavaScript and TypeScript files in one or more folders and their subfolders. Each file
+   * exports a `command()`, an `event()`, a function that gets the client, or a list of these as
+   * default. Files and folders that start with "_" are left out. Use a URL for a path relative to your
+   * file: `new URL("./commands", import.meta.url)`. A text is relative to where the bot was started.
    */
-  async load(folder: string | URL): Promise<void> {
-    await loadFolder(this, folder);
+  async load(...folders: (string | URL)[]): Promise<void> {
+    for (const folder of folders) await loadFolder(this, folder);
+  }
+
+  /** Adds a plugin, and returns what it offers: `const audio = client.use(voice())`. */
+  use<T>(plugin: Plugin<T>): T {
+    if (this.#plugins.has(plugin.name)) throw new AypaError(`The plugin "${plugin.name}" is already in use`);
+    const result = plugin.setup(this);
+    this.#plugins.set(plugin.name, plugin);
+    return result;
+  }
+
+  /** Whether the bot has this intent, for plugins that need one. */
+  hasIntent(name: IntentName): boolean {
+    return (this.#intents & Intents[name]) !== 0;
   }
 
   /** Registers a command. Discord only shows it to users after `syncCommands()`. */
@@ -523,6 +577,26 @@ export class Client extends EventEmitter<ClientEvents> {
   command(command: SlashCommand<{}> | UserCommand | MessageCommand): this {
     this.#commands.add(command);
     return this;
+  }
+
+  /** The registered commands, for example for a help command. */
+  get commands(): readonly CommandInfo[] {
+    return this.#commands.list();
+  }
+
+  /**
+   * Whether someone owns the bot, or is in the team that does and not limited to reading. Asks Discord
+   * once, so restart the bot after changing the team.
+   */
+  async isOwner(userId: string): Promise<boolean> {
+    this.#owners ??= fetchOwners(this.rest);
+    try {
+      return (await this.#owners).has(userId);
+    } catch (error) {
+      // Tries again the next time.
+      this.#owners = undefined;
+      throw error;
+    }
   }
 
   /**
@@ -600,6 +674,59 @@ export class Client extends EventEmitter<ClientEvents> {
   async fetchDefaultSounds(): Promise<Sound[]> {
     const sounds = await this.rest.get<RawSound[]>("/soundboard-default-sounds");
     return sounds.map((raw) => new Sound(this, raw));
+  }
+
+  /** What the bot sells. */
+  async fetchProducts(): Promise<Product[]> {
+    const products = await this.rest.get<RawSku[]>(`${await this.#application()}/skus`);
+    return products.filter(({ type }) => type !== SUBSCRIPTION_GROUP).map((raw) => new Product(raw));
+  }
+
+  /** What people and servers have bought, up to 100 at a time. In a command, use `interaction.hasProduct()` instead. */
+  async fetchPurchases({ userId, guildId, productIds, ended = false, limit, before, after }: FetchPurchasesOptions = {}): Promise<Purchase[]> {
+    const purchases = await this.rest.get<RawEntitlement[]>(`${await this.#application()}/entitlements`, {
+      // Unlike elsewhere, this list is one text with commas.
+      query: { user_id: userId, guild_id: guildId, sku_ids: productIds?.join(","), exclude_ended: !ended, limit, before, after },
+    });
+    return purchases.map((raw) => new Purchase(this, raw));
+  }
+
+  /** Gives someone a product for free, to try what buying it does. Take it back with `purchase.delete()`. */
+  async createTestPurchase({ productId, userId, guildId }: TestPurchaseOptions): Promise<Purchase> {
+    if ((userId === undefined) === (guildId === undefined)) throw new AypaError("A test purchase needs either a userId or a guildId");
+    const body = { sku_id: productId, owner_id: userId ?? guildId, owner_type: guildId === undefined ? 2 : 1 };
+    return new Purchase(this, await this.rest.post<RawEntitlement>(`${await this.#application()}/entitlements`, { body }));
+  }
+
+  /** Someone's payments for a subscription. */
+  async fetchSubscriptions(productId: string, userId: string): Promise<Subscription[]> {
+    const subscriptions = await this.rest.get<RawSubscription[]>(`/skus/${segment(productId)}/subscriptions`, { query: { user_id: userId } });
+    return subscriptions.map((raw) => new Subscription(raw));
+  }
+
+  /** Looks up a server template by its code or link. */
+  async fetchTemplate(template: string): Promise<Template> {
+    const code = template.trim().replace(/^.*\//, "");
+    return new Template(this, await this.rest.get<RawGuildTemplate>(`/guilds/templates/${segment(code)}`));
+  }
+
+  /** What server admins can require for a linked role. */
+  async fetchLinkedRoleFields(): Promise<LinkedRoleField[]> {
+    const fields = await this.rest.get<Parameters<typeof readLinkedRoleField>[0][]>(`${await this.#application()}/role-connections/metadata`);
+    return fields.map(readLinkedRoleField);
+  }
+
+  /** Sets what server admins can require for a linked role, up to 5 fields. Replaces all existing ones. */
+  async setLinkedRoleFields(fields: readonly LinkedRoleField[]): Promise<void> {
+    await this.rest.put(`${await this.#application()}/role-connections/metadata`, { body: fields.map(linkedRoleFieldBody) });
+  }
+
+  /**
+   * Tells Discord about someone's account on your website, which decides whether they get a linked role.
+   * The access token comes from logging in with Discord there, with the `role_connections.write` scope.
+   */
+  async setLinkedRole(accessToken: string, options: LinkedRoleOptions): Promise<void> {
+    await this.rest.put(`/users/@me${await this.#application()}/role-connection`, { body: linkedRoleBody(options), accessToken });
   }
 
   async sendMessage(channelId: string, message: string | MessageOptions): Promise<Message> {
@@ -682,9 +809,14 @@ export class Client extends EventEmitter<ClientEvents> {
     );
   }
 
+  /** Asks Discord to change the bot's voice channel in a server. @internal */
+  sendVoiceState(guildId: string, channelId: string | null, { muted = false, deaf = false }: VoiceStateOptions): void {
+    this.#shards.request(guildId, 4, { guild_id: guildId, channel_id: channelId, self_mute: muted, self_deaf: deaf });
+  }
+
   /** Joins, changes or leaves the voice channel of a server. @internal */
-  async setVoiceChannel(guildId: string, channelId: string | null, muted = false): Promise<void> {
-    this.#shards.request(guildId, 4, { guild_id: guildId, channel_id: channelId, self_mute: muted, self_deaf: false });
+  async setVoiceChannel(guildId: string, channelId: string | null, options: VoiceStateOptions = {}): Promise<void> {
+    this.sendVoiceState(guildId, channelId, options);
     if (channelId === null) return;
     const joined = await this.waiters.wait<[string]>(`voice:${guildId}`, {
       seconds: VOICE_TIMEOUT,
@@ -973,6 +1105,18 @@ export class Client extends EventEmitter<ClientEvents> {
         return () => this.#emit("stageUpdate", new Stage(this, packet.d));
       case "STAGE_INSTANCE_DELETE":
         return () => this.#emit("stageEnd", new Stage(this, packet.d));
+      case "ENTITLEMENT_CREATE":
+        return () => this.#emit("purchaseCreate", new Purchase(this, packet.d));
+      case "ENTITLEMENT_UPDATE":
+        return () => this.#emit("purchaseUpdate", new Purchase(this, packet.d));
+      case "ENTITLEMENT_DELETE":
+        return () => this.#emit("purchaseDelete", new Purchase(this, packet.d));
+      case "SUBSCRIPTION_CREATE":
+        return () => this.#emit("subscriptionCreate", new Subscription(packet.d));
+      case "SUBSCRIPTION_UPDATE":
+        return () => this.#emit("subscriptionUpdate", new Subscription(packet.d));
+      case "SUBSCRIPTION_DELETE":
+        return () => this.#emit("subscriptionDelete", new Subscription(packet.d));
       case "INVITE_CREATE":
         return () => this.#emit("inviteCreate", new Invite(this, packet.d));
       case "INVITE_DELETE": {
@@ -1066,6 +1210,14 @@ export class Client extends EventEmitter<ClientEvents> {
 
 function toError(error: unknown): Error {
   return error instanceof Error ? error : new AypaError(String(error), { cause: error });
+}
+
+async function fetchOwners(rest: Rest): Promise<ReadonlySet<string>> {
+  const { owner, team } = await rest.get<RawApplicationOwner>("/applications/@me");
+  // The owner of a bot that belongs to a team is an account that nobody uses.
+  if (!team) return new Set(owner && [owner.id]);
+  const members = team.members.filter(({ role, membership_state: state }) => role !== "read_only" && state === JOINED);
+  return new Set([team.owner_user_id, ...members.map(({ user }) => user.id)]);
 }
 
 function register<T>(handlers: Map<string, InteractionHandler<T>>, id: string, handler: InteractionHandler<T>): void {

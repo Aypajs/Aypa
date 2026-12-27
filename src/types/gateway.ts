@@ -1,3 +1,4 @@
+import type { RawEntitlement, RawSubscription } from "./shop.js";
 import type { RawChannel, RawThreadMember } from "./channel.js";
 import type {
   RawAuditLogEntry,
@@ -148,9 +149,9 @@ export interface GatewayEvents {
   AUTO_MODERATION_RULE_DELETE: RawAutoModRule;
   AUTO_MODERATION_RULE_UPDATE: RawAutoModRule;
   CHANNEL_INFO: UntypedEvent;
-  ENTITLEMENT_CREATE: UntypedEvent;
-  ENTITLEMENT_DELETE: UntypedEvent;
-  ENTITLEMENT_UPDATE: UntypedEvent;
+  ENTITLEMENT_CREATE: RawEntitlement;
+  ENTITLEMENT_DELETE: RawEntitlement;
+  ENTITLEMENT_UPDATE: RawEntitlement;
   GUILD_SOUNDBOARD_SOUND_CREATE: RawSound;
   GUILD_SOUNDBOARD_SOUND_DELETE: { sound_id: string; guild_id: string };
   GUILD_SOUNDBOARD_SOUND_UPDATE: RawSound;
@@ -160,9 +161,9 @@ export interface GatewayEvents {
   INTEGRATION_UPDATE: UntypedEvent;
   RATE_LIMITED: UntypedEvent;
   SOUNDBOARD_SOUNDS: { soundboard_sounds: RawSound[]; guild_id: string };
-  SUBSCRIPTION_CREATE: UntypedEvent;
-  SUBSCRIPTION_DELETE: UntypedEvent;
-  SUBSCRIPTION_UPDATE: UntypedEvent;
+  SUBSCRIPTION_CREATE: RawSubscription;
+  SUBSCRIPTION_DELETE: RawSubscription;
+  SUBSCRIPTION_UPDATE: RawSubscription;
   VOICE_CHANNEL_EFFECT_SEND: UntypedEvent;
   VOICE_CHANNEL_START_TIME_UPDATE: UntypedEvent;
   VOICE_CHANNEL_STATUS_UPDATE: { id: string; guild_id: string; status: string | null };
