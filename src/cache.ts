@@ -1,13 +1,35 @@
 import type { Client } from "./client.js";
+import { AypaError } from "./errors.js";
+import type { IntentName } from "./gateway/intents.js";
 import { Channel } from "./structures/channel.js";
 import type { Emoji } from "./structures/emoji.js";
 import { Guild } from "./structures/guild.js";
+import { Member } from "./structures/member.js";
+import { Message } from "./structures/message.js";
+import { Presence } from "./structures/presence.js";
 import { Role } from "./structures/role.js";
 import type { Sticker } from "./structures/sticker.js";
 import { VoiceState } from "./structures/voice.js";
-import type { GatewayEvents, RawChannel, RawEmoji, RawGuild, RawRole, RawSticker, RawVoiceState } from "./types/index.js";
+import type { GatewayEvents, RawChannel, RawEmoji, RawGuild, RawMember, RawPresence, RawRole, RawSticker, RawVoiceState } from "./types/index.js";
 
-/** Remembers servers, channels, roles and who is in a voice channel. Members and messages are left out, as they need the most memory. */
+/** What to remember besides servers, channels and roles. These need much more memory, so they are off by default. */
+export interface CacheOptions {
+  /** Remember members, for `guild.members` and the `old` ones in events. Needs the `guilds` and `guildMembers` intents. */
+  members?: boolean;
+  /**
+   * How many of the last messages to remember in each channel, for `channel.messages` and for what a
+   * message said before it was edited or deleted. Needs the `guildMessages` or `directMessages` intent,
+   * and `messageContent` to see the text.
+   */
+  messages?: number;
+  /** Remember who is online and what they do, for `member.presence`. Needs the `guilds` and `guildPresences` intents. */
+  presences?: boolean;
+}
+
+/** For servers and channels that nothing is remembered of. */
+const NOTHING: ReadonlyMap<string, never> = new Map<string, never>();
+
+/** Remembers servers, channels, roles and who is in a voice channel, and more if a bot asks for it. */
 export class Cache {
   readonly guilds = new Map<string, Guild>();
   readonly channels = new Map<string, Channel>();
@@ -15,17 +37,108 @@ export class Cache {
   readonly #enabled: boolean;
   /** Whether Discord tells us when voice states change. */
   readonly #voice: boolean;
+  /** By server and user ID. Undefined if members are not remembered. */
+  readonly #members: Map<string, Map<string, Member>> | undefined;
+  /** By server and user ID, without people who are offline. */
+  readonly #presences: Map<string, Map<string, Presence>> | undefined;
+  /** By channel and message ID, the oldest first. */
+  readonly #messages = new Map<string, Map<string, Message>>();
+  readonly #messageLimit: number;
 
-  constructor(client: Client, enabled: boolean, voice: boolean) {
+  constructor(client: Client, options: boolean | CacheOptions) {
+    const { members = false, messages = 0, presences = false } = typeof options === "object" ? options : {};
+    if (!Number.isInteger(messages) || messages < 0) throw new AypaError(`"cache.messages" has to be a whole number, got ${messages}`);
+    const need = (what: string, ...intents: IntentName[]) => {
+      const missing = intents.filter((name) => !client.hasIntent(name));
+      if (missing.length) throw new AypaError(`Remembering ${what} needs the ${missing.join(" and ")} intent${missing.length > 1 ? "s" : ""}`);
+    };
+    // Without these, what is remembered would soon be wrong.
+    if (members) need("members", "guilds", "guildMembers");
+    if (presences) need("presences", "guilds", "guildPresences");
+    if (messages && !client.hasIntent("directMessages")) need("messages", "guildMessages");
     this.#client = client;
-    this.#enabled = enabled;
-    this.#voice = voice;
+    this.#enabled = options !== false;
+    this.#voice = client.hasIntent("guildVoiceStates");
+    this.#members = members ? new Map() : undefined;
+    this.#presences = presences ? new Map() : undefined;
+    this.#messageLimit = messages;
+  }
+
+  /** Whether it is worth asking Discord for presences. */
+  get wantsPresences(): boolean {
+    return this.#presences !== undefined;
+  }
+
+  membersOf(guildId: string): ReadonlyMap<string, Member> {
+    return this.#members?.get(guildId) ?? NOTHING;
+  }
+
+  presencesOf(guildId: string): ReadonlyMap<string, Presence> {
+    return this.#presences?.get(guildId) ?? NOTHING;
+  }
+
+  messagesOf(channelId: string): ReadonlyMap<string, Message> {
+    return this.#messages.get(channelId) ?? NOTHING;
+  }
+
+  /** Discord leaves some fields out of updates, so those are kept from before. */
+  setMember(guildId: string, raw: Partial<RawMember> & Pick<RawMember, "user">): { member: Member; old: Member | undefined } {
+    const old = this.membersOf(guildId).get(raw.user.id);
+    const member = new Member(this.#client, guildId, { ...old?.raw, ...raw } as RawMember);
+    if (this.#members && this.guilds.has(guildId)) inner(this.#members, guildId).set(member.id, member);
+    return { member, old };
+  }
+
+  /** For members that come along with something else. */
+  meetMember(guildId: string | undefined, raw: RawMember): void {
+    if (this.#members && guildId && !this.membersOf(guildId).has(raw.user.id)) this.setMember(guildId, raw);
+  }
+
+  /** Forgets a member who left. */
+  removeMember(guildId: string, userId: string): Member | undefined {
+    this.#presences?.get(guildId)?.delete(userId);
+    const member = this.membersOf(guildId).get(userId);
+    this.#members?.get(guildId)?.delete(userId);
+    return member;
+  }
+
+  setPresence(guildId: string, raw: Omit<RawPresence, "guild_id">): { presence: Presence; old: Presence | undefined } {
+    const old = this.presencesOf(guildId).get(raw.user.id);
+    const presence = new Presence(guildId, raw);
+    if (this.#presences && this.guilds.has(guildId)) {
+      if (presence.status === "offline") this.#presences.get(guildId)?.delete(raw.user.id);
+      else inner(this.#presences, guildId).set(raw.user.id, presence);
+    }
+    return { presence, old };
+  }
+
+  addMessage(message: Message): void {
+    if (!this.#messageLimit) return;
+    const messages = inner(this.#messages, message.channelId);
+    messages.set(message.id, message);
+    if (messages.size > this.#messageLimit) messages.delete(messages.keys().next().value!);
+  }
+
+  /** Returns the message from before. Messages that are not remembered stay out, because they would be in the wrong order. */
+  updateMessage(message: Message): Message | undefined {
+    const messages = this.#messages.get(message.channelId);
+    const old = messages?.get(message.id);
+    if (old) messages!.set(message.id, message);
+    return old;
+  }
+
+  removeMessage(channelId: string, id: string): Message | undefined {
+    const messages = this.#messages.get(channelId);
+    const message = messages?.get(id);
+    messages?.delete(id);
+    return message;
   }
 
   addGuild(data: GatewayEvents["GUILD_CREATE"]): Guild {
     // Taken out, so that large servers do not stay in memory with all their members.
     const { channels, threads, members, presences, voice_states, stage_instances, guild_scheduled_events, ...raw } = data;
-    this.removeGuild(raw.id);
+    // Discord sends this again after an outage or a lost session. The messages are still good then.
+    const before = this.#dropGuild(raw.id);
     const own = new Map<string, Channel>();
     const voice = new Map<string, VoiceState>();
     for (const { member: _, ...state } of this.#voice ? voice_states : []) {
@@ -38,7 +151,10 @@ export class Cache {
     if (this.#enabled) {
       this.guilds.set(raw.id, guild);
       for (const [id, channel] of own) this.channels.set(id, channel);
+      if (this.#members) for (const member of members) this.setMember(raw.id, member);
+      if (this.#presences) for (const presence of presences) this.setPresence(raw.id, presence);
     }
+    for (const id of before?.channels.keys() ?? []) if (!own.has(id)) this.#messages.delete(id);
     return guild;
   }
 
@@ -50,7 +166,15 @@ export class Cache {
   }
 
   removeGuild(id: string): Guild | undefined {
+    const guild = this.#dropGuild(id);
+    for (const channelId of guild?.channels.keys() ?? []) this.#messages.delete(channelId);
+    return guild;
+  }
+
+  #dropGuild(id: string): Guild | undefined {
     const guild = this.guilds.get(id);
+    this.#members?.delete(id);
+    this.#presences?.delete(id);
     this.guilds.delete(id);
     for (const channelId of guild?.channels.keys() ?? []) this.channels.delete(channelId);
     return guild;
@@ -90,6 +214,7 @@ export class Cache {
       if (channel.id !== id && !(channel.isThread && channel.parentId === id)) continue;
       siblings.delete(channel.id);
       this.channels.delete(channel.id);
+      this.#messages.delete(channel.id);
     }
   }
 
@@ -140,4 +265,11 @@ export class Cache {
   #rolesOf(guildId: string): Map<string, Role> | undefined {
     return this.guilds.get(guildId)?.roles as Map<string, Role> | undefined;
   }
+}
+
+/** The map in a map, made if there is none yet. */
+function inner<T>(maps: Map<string, Map<string, T>>, key: string): Map<string, T> {
+  let map = maps.get(key);
+  if (!map) maps.set(key, (map = new Map()));
+  return map;
 }

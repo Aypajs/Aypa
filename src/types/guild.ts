@@ -199,6 +199,69 @@ export interface RawPresence {
   client_status?: { desktop?: string; mobile?: string; web?: string };
 }
 
+/** Another app or service that is connected to a server. */
+export interface RawIntegration {
+  id: string;
+  name: string;
+  /** "discord" for bots, "twitch", "youtube" or "guild_subscription". */
+  type: string;
+  enabled: boolean;
+  syncing?: boolean;
+  role_id?: string;
+  enable_emoticons?: boolean;
+  /** 0 removes the role of people whose subscription ended, 1 kicks them. */
+  expire_behavior?: number;
+  expire_grace_period?: number;
+  user?: RawUser;
+  account: { id: string; name: string };
+  synced_at?: string;
+  subscriber_count?: number;
+  revoked?: boolean;
+  application?: { id: string; name: string; icon: string | null; description: string; bot?: RawUser };
+  scopes?: string[];
+}
+
+/** Who can use a command in a server, set by its admins. */
+export interface RawCommandPermissions {
+  /** The command, or the app for all of its commands. */
+  id: string;
+  application_id: string;
+  guild_id: string;
+  /** 1 for a role, 2 for a user, 3 for a channel. */
+  permissions: { id: string; type: 1 | 2 | 3; permission: boolean }[];
+}
+
+export interface RawGuildPreview {
+  id: string;
+  name: string;
+  icon: string | null;
+  splash: string | null;
+  discovery_splash: string | null;
+  emojis: RawEmoji[];
+  features: string[];
+  approximate_member_count: number;
+  approximate_presence_count: number;
+  description: string | null;
+  stickers: RawSticker[];
+}
+
+export interface RawGuildWidget {
+  id: string;
+  name: string;
+  instant_invite: string | null;
+  channels: { id: string; name: string; position: number }[];
+  members: { id: string; username: string; discriminator: string; avatar: string | null; status: string; avatar_url: string }[];
+  presence_count: number;
+}
+
+export interface RawVoiceRegion {
+  id: string;
+  name: string;
+  optimal: boolean;
+  deprecated: boolean;
+  custom: boolean;
+}
+
 export interface RawScheduledEvent {
   id: string;
   guild_id: string;

@@ -1,0 +1,354 @@
+import type { DisconnectInfo } from "../gateway/gateway.js";
+import type { IntentName } from "../gateway/intents.js";
+import type { Interaction } from "../interactions/index.js";
+import type { AuditLogEntry } from "../structures/audit-log.js";
+import type { AutoModAction, AutoModRule } from "../structures/auto-mod.js";
+import type { Channel, DeletedThread, VoiceStatusChange } from "../structures/channel.js";
+import type { EmojiChange } from "../structures/emoji.js";
+import type { Guild } from "../structures/guild.js";
+import type { CommandPermissionsChange, DeletedIntegration, Integration } from "../structures/integration.js";
+import type { DeletedInvite, Invite } from "../structures/invite.js";
+import type { Member } from "../structures/member.js";
+import type { Message } from "../structures/message.js";
+import type { Presence } from "../structures/presence.js";
+import type { Role } from "../structures/role.js";
+import type { ScheduledEvent } from "../structures/scheduled-event.js";
+import type { Purchase, Subscription } from "../structures/shop.js";
+import type { DeletedSound, Sound } from "../structures/sound.js";
+import type { Stage } from "../structures/stage.js";
+import type { StickerChange } from "../structures/sticker.js";
+import type { User } from "../structures/user.js";
+import type { VoiceChange } from "../structures/voice.js";
+import type { GatewayPacket } from "../types/index.js";
+
+/** Events that never arrive without one of these intents. @internal */
+export const NEEDED_INTENTS: { [K in keyof ClientEvents]?: readonly IntentName[] } = {
+  messageCreate: ["guildMessages", "directMessages"],
+  messageUpdate: ["guildMessages", "directMessages"],
+  messageDelete: ["guildMessages", "directMessages"],
+  guildAdd: ["guilds"],
+  guildUpdate: ["guilds"],
+  guildRemove: ["guilds"],
+  channelCreate: ["guilds"],
+  channelUpdate: ["guilds"],
+  channelDelete: ["guilds"],
+  threadCreate: ["guilds"],
+  threadUpdate: ["guilds"],
+  threadDelete: ["guilds"],
+  roleCreate: ["guilds"],
+  roleUpdate: ["guilds"],
+  roleDelete: ["guilds"],
+  memberAdd: ["guildMembers"],
+  memberUpdate: ["guildMembers"],
+  memberRemove: ["guildMembers"],
+  banAdd: ["guildModeration"],
+  banRemove: ["guildModeration"],
+  reactionAdd: ["guildMessageReactions", "directMessageReactions"],
+  reactionRemove: ["guildMessageReactions", "directMessageReactions"],
+  reactionsClear: ["guildMessageReactions", "directMessageReactions"],
+  typingStart: ["guildMessageTyping", "directMessageTyping"],
+  pinsUpdate: ["guilds", "directMessages"],
+  voiceStatusUpdate: ["guilds"],
+  stageStart: ["guilds"],
+  stageUpdate: ["guilds"],
+  stageEnd: ["guilds"],
+  stickersUpdate: ["guildExpressions"],
+  soundCreate: ["guildExpressions"],
+  soundUpdate: ["guildExpressions"],
+  soundDelete: ["guildExpressions"],
+  voiceChange: ["guildVoiceStates"],
+  pollVoteAdd: ["guildMessagePolls", "directMessagePolls"],
+  pollVoteRemove: ["guildMessagePolls", "directMessagePolls"],
+  inviteCreate: ["guildInvites"],
+  inviteDelete: ["guildInvites"],
+  emojisUpdate: ["guildExpressions"],
+  scheduledEventCreate: ["guildScheduledEvents"],
+  scheduledEventUpdate: ["guildScheduledEvents"],
+  scheduledEventDelete: ["guildScheduledEvents"],
+  auditLogEntry: ["guildModeration"],
+  autoModAction: ["autoModerationExecution"],
+  autoModRuleCreate: ["autoModerationConfiguration"],
+  autoModRuleUpdate: ["autoModerationConfiguration"],
+  autoModRuleDelete: ["autoModerationConfiguration"],
+  presenceUpdate: ["guildPresences"],
+  threadMembersUpdate: ["guilds"],
+  voiceStartUpdate: ["guilds"],
+  voiceEffect: ["guildVoiceStates"],
+  scheduledEventUserAdd: ["guildScheduledEvents"],
+  scheduledEventUserRemove: ["guildScheduledEvents"],
+  integrationCreate: ["guildIntegrations"],
+  integrationUpdate: ["guildIntegrations"],
+  integrationDelete: ["guildIntegrations"],
+  webhooksUpdate: ["guildWebhooks"],
+};
+
+export interface DeletedMessage {
+  id: string;
+  channelId: string;
+  /** Null in direct messages. */
+  guildId: string | null;
+  /** What it said. Undefined unless the message was cached, see the `cache` option. */
+  message: Message | undefined;
+}
+
+/** A user who left, was kicked or banned, or whose ban was lifted. */
+export interface GuildUser {
+  guildId: string;
+  user: User;
+}
+
+/** A user who left a server, or was kicked or banned. */
+export interface RemovedMember extends GuildUser {
+  /** With the roles they had. Undefined unless members are cached, see the `cache` option. */
+  member: Member | undefined;
+}
+
+export interface ThreadMembersChange {
+  threadId: string;
+  guildId: string;
+  /** Discord stops counting at 50. */
+  memberCount: number;
+  addedIds: string[];
+  removedIds: string[];
+}
+
+/** Someone clicked on "Interested" for a scheduled event, or took it back. */
+export interface ScheduledEventUser {
+  eventId: string;
+  userId: string;
+  guildId: string;
+}
+
+/** Someone sent an emoji reaction or a soundboard sound into a voice channel. */
+export interface VoiceEffect {
+  userId: string;
+  channelId: string;
+  guildId: string;
+  /** The same format `react()` takes. */
+  emoji: string | null;
+  soundId: string | null;
+}
+
+export interface VoiceStartChange {
+  channelId: string;
+  guildId: string;
+  /** Since when people are in the voice channel. Null if everyone has left. */
+  startedAt: Date | null;
+}
+
+export interface RemovedGuild {
+  id: string;
+  /** Undefined if it was not cached. */
+  guild: Guild | undefined;
+}
+
+export interface DeletedRole {
+  id: string;
+  guildId: string;
+  /** Undefined if it was not cached. */
+  role: Role | undefined;
+}
+
+export interface Reaction {
+  userId: string;
+  channelId: string;
+  messageId: string;
+  /** Null in direct messages. */
+  guildId: string | null;
+  /** The same format `react()` takes: a unicode emoji ("👍") or a custom one ("name:id"). */
+  emoji: string;
+}
+
+export interface AddedReaction extends Reaction {
+  /** Who reacted. Null in direct messages. */
+  member: Member | null;
+}
+
+/** All reactions of a message were removed, or all with one emoji. */
+export interface ClearedReactions {
+  channelId: string;
+  messageId: string;
+  /** Null in direct messages. */
+  guildId: string | null;
+  /** Null if all of them were removed. */
+  emoji: string | null;
+}
+
+export interface Typing {
+  userId: string;
+  channelId: string;
+  /** Null in direct messages. */
+  guildId: string | null;
+  /** Null in direct messages. */
+  member: Member | null;
+}
+
+export interface PinsChange {
+  channelId: string;
+  /** Null in direct messages. */
+  guildId: string | null;
+  /** When the newest pinned message was pinned. Null if there is none. */
+  lastPinnedAt: Date | null;
+}
+
+export interface PollVote {
+  userId: string;
+  channelId: string;
+  messageId: string;
+  /** Null in direct messages. */
+  guildId: string | null;
+  /** The `id` of an answer in `message.poll`. */
+  answerId: number;
+}
+
+export interface ClientEvents {
+  /** The bot is online and its servers are loaded. Emitted again if Discord starts a new session after a disconnect. */
+  ready: [];
+  /** The bot was added to a server. */
+  guildAdd: [guild: Guild];
+  /** `old` is undefined if the server was not cached. */
+  guildUpdate: [guild: Guild, old: Guild | undefined];
+  /** The bot was removed from a server, or the server was deleted. */
+  guildRemove: [guild: RemovedGuild];
+  /** Someone joined a server. Needs the `guildMembers` intent. */
+  memberAdd: [member: Member];
+  /** A member's nickname, roles, timeout or profile changed. `old` is undefined if the member was not cached. Needs the `guildMembers` intent. */
+  memberUpdate: [member: Member, old: Member | undefined];
+  /** Someone left a server or was removed. Needs the `guildMembers` intent. */
+  memberRemove: [member: RemovedMember];
+  /** Needs the `guildModeration` intent. */
+  banAdd: [ban: GuildUser];
+  /** Needs the `guildModeration` intent. */
+  banRemove: [ban: GuildUser];
+  channelCreate: [channel: Channel];
+  /** `old` is undefined if the channel was not cached. */
+  channelUpdate: [channel: Channel, old: Channel | undefined];
+  channelDelete: [channel: Channel];
+  /** Someone started a thread, or made a post in a forum. */
+  threadCreate: [thread: Channel];
+  /** Also when a thread is archived or opened again. `old` is undefined if the thread was not cached, like archived ones. */
+  threadUpdate: [thread: Channel, old: Channel | undefined];
+  threadDelete: [thread: DeletedThread];
+  roleCreate: [role: Role];
+  /** `old` is undefined if the role was not cached. */
+  roleUpdate: [role: Role, old: Role | undefined];
+  roleDelete: [role: DeletedRole];
+  /** Needs the `guildMessageReactions` or `directMessageReactions` intent. */
+  reactionAdd: [reaction: AddedReaction];
+  /** Needs the `guildMessageReactions` or `directMessageReactions` intent. */
+  reactionRemove: [reaction: Reaction];
+  /** Needs the `guildMessageReactions` or `directMessageReactions` intent. */
+  reactionsClear: [reactions: ClearedReactions];
+  /** Someone bought something from the bot, or got it for free. */
+  purchaseCreate: [purchase: Purchase];
+  /** Usually because a subscription has ended. */
+  purchaseUpdate: [purchase: Purchase];
+  /** Discord gave the money back, or a test purchase was deleted. */
+  purchaseDelete: [purchase: Purchase];
+  subscriptionCreate: [subscription: Subscription];
+  /** For example, it was renewed or canceled. */
+  subscriptionUpdate: [subscription: Subscription];
+  subscriptionDelete: [subscription: Subscription];
+  /** Someone started typing. Needs the `guildMessageTyping` or `directMessageTyping` intent. */
+  typingStart: [typing: Typing];
+  /** A message was pinned or unpinned. */
+  pinsUpdate: [change: PinsChange];
+  /**
+   * Someone joined, left or moved between voice channels, or was muted, started streaming and so on.
+   * Compare the `channelId` of `before` and `after` to tell them apart. Needs the `guildVoiceStates` intent.
+   */
+  voiceChange: [change: VoiceChange];
+  /** The text below the name of a voice channel changed. */
+  voiceStatusUpdate: [change: VoiceStatusChange];
+  /** A stage channel went live. */
+  stageStart: [stage: Stage];
+  stageUpdate: [stage: Stage];
+  stageEnd: [stage: Stage];
+  /** Needs the `guildMessagePolls` or `directMessagePolls` intent. */
+  pollVoteAdd: [vote: PollVote];
+  /** Needs the `guildMessagePolls` or `directMessagePolls` intent. */
+  pollVoteRemove: [vote: PollVote];
+  /** Needs the `guildInvites` intent and the `ManageChannels` permission. */
+  inviteCreate: [invite: Invite];
+  /** Needs the `guildInvites` intent and the `ManageChannels` permission. */
+  inviteDelete: [invite: DeletedInvite];
+  /** Emojis were added, changed or removed. Needs the `guildExpressions` intent. */
+  emojisUpdate: [change: EmojiChange];
+  /** Stickers were added, changed or removed. Needs the `guildExpressions` intent. */
+  stickersUpdate: [change: StickerChange];
+  /** Needs the `guildExpressions` intent. */
+  soundCreate: [sound: Sound];
+  /** Needs the `guildExpressions` intent. */
+  soundUpdate: [sound: Sound];
+  /** Needs the `guildExpressions` intent. */
+  soundDelete: [sound: DeletedSound];
+  /** Needs the `guildScheduledEvents` intent. */
+  scheduledEventCreate: [event: ScheduledEvent];
+  /** Also when an event starts or ends. Needs the `guildScheduledEvents` intent. */
+  scheduledEventUpdate: [event: ScheduledEvent];
+  /** Needs the `guildScheduledEvents` intent. */
+  scheduledEventDelete: [event: ScheduledEvent];
+  /** Something was added to a server's audit log. Needs the `guildModeration` intent and the `ViewAuditLog` permission. */
+  auditLogEntry: [entry: AuditLogEntry];
+  /**
+   * An AutoMod rule did something, such as blocking a message. Emitted once for each action, so a rule
+   * that blocks and alerts emits it twice. Needs the `autoModerationExecution` intent and the
+   * `ManageGuild` permission.
+   */
+  autoModAction: [action: AutoModAction];
+  /** Needs the `autoModerationConfiguration` intent and the `ManageGuild` permission. */
+  autoModRuleCreate: [rule: AutoModRule];
+  /** Needs the `autoModerationConfiguration` intent and the `ManageGuild` permission. */
+  autoModRuleUpdate: [rule: AutoModRule];
+  /** Needs the `autoModerationConfiguration` intent and the `ManageGuild` permission. */
+  autoModRuleDelete: [rule: AutoModRule];
+  /**
+   * Someone came online, went offline, or started or stopped doing something. Emitted once for each
+   * server they share with the bot. `old` is undefined if they were offline or presences are not cached.
+   * Needs the `guildPresences` intent.
+   */
+  presenceUpdate: [presence: Presence, old: Presence | undefined];
+  /** People joined or left a thread. Without the `guildMembers` intent only for the bot itself. */
+  threadMembersUpdate: [change: ThreadMembersChange];
+  /** Needs the `guildScheduledEvents` intent. */
+  scheduledEventUserAdd: [user: ScheduledEventUser];
+  /** Needs the `guildScheduledEvents` intent. */
+  scheduledEventUserRemove: [user: ScheduledEventUser];
+  /** Someone sent an emoji or a sound into the voice channel the bot is in. Needs the `guildVoiceStates` intent. */
+  voiceEffect: [effect: VoiceEffect];
+  /** The first person joined a voice channel, or the last one left. */
+  voiceStartUpdate: [change: VoiceStartChange];
+  /** A bot or another service was added to a server. Needs the `guildIntegrations` intent. */
+  integrationCreate: [integration: Integration];
+  /** Needs the `guildIntegrations` intent. */
+  integrationUpdate: [integration: Integration];
+  /** Needs the `guildIntegrations` intent. */
+  integrationDelete: [integration: DeletedIntegration];
+  /** A webhook of a channel was added, changed or removed. Discord does not say which one. Needs the `guildWebhooks` intent. */
+  webhooksUpdate: [change: { guildId: string; channelId: string }];
+  /** Server admins changed who can use the bot's commands. */
+  commandPermissionsUpdate: [change: CommandPermissionsChange];
+  /** The bot's own name or pictures changed. */
+  botUpdate: [user: User, old: User | undefined];
+  messageCreate: [message: Message];
+  /** Also when Discord adds the preview of a link. `old` is undefined if the message was not cached. */
+  messageUpdate: [message: Message, old: Message | undefined];
+  /** Emitted once per message, also for bulk deletes. */
+  messageDelete: [message: DeletedMessage];
+  /** Any interaction, before its registered handler runs. Useful for logging or handling everything yourself. */
+  interactionCreate: [interaction: Interaction];
+  /** Every gateway event exactly as Discord sent it, including ones Aypa has no event for. */
+  raw: [packet: GatewayPacket];
+  /** The connection was lost. Aypa reconnects by itself when `reconnecting` is true. */
+  disconnect: [info: DisconnectInfo];
+  /** The connection is back, and nothing was missed. If something was, `ready` is emitted instead. */
+  resume: [info: { shard: number }];
+  /** A fatal connection error, or anything thrown by one of your event handlers. */
+  error: [error: Error];
+}
+
+/** Events that `client.waitFor()` can wait for. */
+export type WaitableEvent = Exclude<keyof ClientEvents, "ready" | "error">;
+
+/** Emits an event, sending anything a handler throws to "error" so it cannot break the connection. */
+export type Emit = <K extends Exclude<keyof ClientEvents, "error">>(event: K, ...args: ClientEvents[K]) => void;

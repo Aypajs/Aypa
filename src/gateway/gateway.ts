@@ -1,6 +1,7 @@
 import { AypaError, GatewayError } from "../errors.js";
 import type { GatewayPacket } from "../types/index.js";
 import { type IntentName, Intents } from "./intents.js";
+import { REQUEST_MEMBERS } from "./members.js";
 import { loginLimitError, type Logins } from "./logins.js";
 import type { Shard } from "./shards.js";
 import type { Presence } from "./status.js";
@@ -29,6 +30,22 @@ const HANDSHAKE_TIMEOUT = 30_000;
 
 /** Discord ignores status changes beyond 5 per 20 seconds. */
 const PRESENCE_INTERVAL = 4_000;
+
+/**
+ * Discord cuts off connections that send more than 120 times per minute, and blocks bots that keep doing
+ * it. The rest is for heartbeats and status changes.
+ */
+const MAX_REQUESTS = 100;
+/** Loading members leaves some of them, so that joining a voice channel never has to wait. */
+const MAX_MEMBER_REQUESTS = 80;
+const REQUEST_WINDOW = 60_000;
+
+interface GatewayRequest {
+  op: number;
+  d: unknown;
+  /** With whether it was sent, or lost together with the connection. */
+  resolve(sent: boolean): void;
+}
 
 /** Failed attempts before `connect()` gives up, or before a session is abandoned for a new one. */
 const MAX_ATTEMPTS = 5;
@@ -71,6 +88,11 @@ export class Gateway {
   #sentPresence: Presence | undefined;
   #lastPresence = -Infinity;
   #presenceTimer: NodeJS.Timeout | undefined;
+  /** Requests that wait for Discord's limit. */
+  #requests: GatewayRequest[] = [];
+  /** When this connection sent its requests of the last minute. */
+  #requestTimes: number[] = [];
+  #requestTimer: NodeJS.Timeout | undefined;
   #heartbeat: NodeJS.Timeout | undefined;
   #handshake: NodeJS.Timeout | undefined;
   /** Leaves the login queue. */
@@ -108,10 +130,39 @@ export class Gateway {
     this.#syncPresence();
   }
 
-  /** Asks Discord for something. Fails while there is no connection. */
-  request(op: number, d: unknown): void {
+  /**
+   * Asks Discord for something, as soon as the rate limit allows. Fails while there is no connection.
+   * Resolves with false if the connection is lost before it was sent.
+   */
+  request(op: number, d: unknown): Promise<boolean> {
     if (!this.#online) throw new AypaError("The bot is not connected to Discord right now");
-    this.#send(op, d);
+    return new Promise((resolve) => {
+      const request = { op, d, resolve };
+      const members = op === REQUEST_MEMBERS ? -1 : this.#requests.findIndex((waiting) => waiting.op === REQUEST_MEMBERS);
+      // Everything else goes before loading members, which can be a long line.
+      if (members < 0) this.#requests.push(request);
+      else this.#requests.splice(members, 0, request);
+      this.#sendRequests();
+    });
+  }
+
+  #sendRequests(): void {
+    clearTimeout(this.#requestTimer);
+    const now = performance.now();
+    this.#requestTimes = this.#requestTimes.filter((time) => time > now - REQUEST_WINDOW);
+    for (let next = this.#requests[0]; next; next = this.#requests[0]) {
+      const max = next.op === REQUEST_MEMBERS ? MAX_MEMBER_REQUESTS : MAX_REQUESTS;
+      if (this.#requestTimes.length >= max) {
+        // When enough of them are older than a minute.
+        const free = this.#requestTimes[this.#requestTimes.length - max]! + REQUEST_WINDOW;
+        this.#requestTimer = setTimeout(() => this.#sendRequests(), free - now + 1);
+        return;
+      }
+      this.#requests.shift();
+      this.#requestTimes.push(now);
+      this.#send(next.op, next.d);
+      next.resolve(true);
+    }
   }
 
   get shard(): Shard {
@@ -152,6 +203,9 @@ export class Gateway {
     clearTimeout(this.#presenceTimer);
     this.#presenceTimer = undefined;
     this.#sentPresence = undefined;
+    clearTimeout(this.#requestTimer);
+    this.#requestTimes = [];
+    for (const { resolve } of this.#requests.splice(0)) resolve(false);
     this.#online = false;
     const ws = this.#ws;
     this.#ws = undefined;

@@ -47,6 +47,12 @@ export class User {
     return `${CDN}/embed/avatars/${index}.png`;
   }
 
+  /** Null if there is no banner, and for users who were not fetched with `client.fetchUser()`. */
+  get bannerURL(): string | null {
+    const { id, banner } = this.raw;
+    return banner ? `${CDN}/banners/${id}/${banner}.${banner.startsWith("a_") ? "gif" : "png"}` : null;
+  }
+
   /** Mentions the user when put in a message. */
   toString(): string {
     return `<@${this.id}>`;

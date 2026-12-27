@@ -72,6 +72,10 @@ export class GatewayError extends AypaError {
   }
 }
 
+export function toError(error: unknown): Error {
+  return error instanceof Error ? error : new AypaError(String(error), { cause: error });
+}
+
 /** Flattens Discord's nested validation errors into `field: reason` strings. */
 function describe(errors: unknown, path = ""): string[] {
   if (typeof errors !== "object" || errors === null) return [];

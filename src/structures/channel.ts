@@ -68,6 +68,8 @@ export interface EditChannelOptions {
   slowmode?: number;
   /** Voice channels: how many people can join. 0 means no limit. */
   userLimit?: number;
+  /** Voice channels: the ID of a place from `client.fetchVoiceRegions()`. Null lets Discord choose. */
+  voiceRegion?: string | null;
   /** Replaces all existing overwrites. */
   permissionOverwrites?: readonly PermissionOverwrite[];
   /**
@@ -253,6 +255,31 @@ export class Channel {
   /** Who is in this voice channel. Needs the `guildVoiceStates` intent and the server to be cached. */
   get voiceStates(): VoiceState[] {
     return [...(this.guild?.voiceStates.values() ?? [])].filter(({ channelId }) => channelId === this.id);
+  }
+
+  /**
+   * The last messages by ID, the oldest first. Only those that were sent since the bot started. Empty
+   * without `cache: { messages: 100 }`.
+   */
+  get messages(): ReadonlyMap<string, Message> {
+    return this.#client.cache.messagesOf(this.id);
+  }
+
+  /** Voice channels: the ID of the place Discord runs it in. Null if Discord chooses. */
+  get voiceRegion(): string | null {
+    return this.raw.rtc_region ?? null;
+  }
+
+  /**
+   * Announcement channels: posts what is published here in another channel too, also of another server.
+   * Needs the `ManageWebhooks` permission there. To end it, delete the webhook this resolves with the ID of.
+   */
+  async addFollower(channelId: string, reason?: string): Promise<string> {
+    const { webhook_id } = await this.#client.rest.post<{ webhook_id: string }>(`/channels/${this.id}/followers`, {
+      body: { webhook_channel_id: channelId },
+      reason,
+    });
+    return webhook_id;
   }
 
   /**
@@ -541,6 +568,7 @@ export function channelBody(options: EditChannelOptions & { type?: ChannelType }
     nsfw: options.nsfw,
     rate_limit_per_user: options.slowmode,
     user_limit: options.userLimit,
+    rtc_region: options.voiceRegion,
     available_tags: options.availableTags?.map(tagBody),
     applied_tags: options.tagIds,
     archived: options.archived,

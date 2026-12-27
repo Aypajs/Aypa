@@ -18,6 +18,7 @@ import type {
   RawSound,
   RawSticker,
   RawUser,
+  RawVoiceRegion,
   RawVoiceState,
   RawWelcomeScreen,
   RawWebhook,
@@ -26,10 +27,12 @@ import { AuditLogActions, AuditLogEntry, type FetchAuditLogOptions } from "./aud
 import { AutoModRule, autoModRuleBody, type AutoModRuleOptions } from "./auto-mod.js";
 import { Channel, channelBody, type CreateChannelOptions } from "./channel.js";
 import { Emoji, emojiCreateBody, type EmojiOptions } from "./emoji.js";
+import { iconOf, readRegion, type VoiceRegion, type WidgetSettings } from "./guild-preview.js";
 import { imageData } from "./image.js";
 import { Invite } from "./invite.js";
 import { banBody, type BanOptions, banUser, Member } from "./member.js";
 import { Message } from "./message.js";
+import type { Presence } from "./presence.js";
 import { Role, roleBody, type RoleOptions } from "./role.js";
 import { ScheduledEvent, scheduledEventBody, type ScheduledEventOptions } from "./scheduled-event.js";
 import { type RawSearchResult, type SearchMessagesOptions, searchQuery } from "./search.js";
@@ -164,6 +167,19 @@ export class Guild {
     this.voiceStates = voiceStates;
   }
 
+  /**
+   * The members the bot remembers, by user ID. Discord only sends all of them for small servers, so call
+   * `loadMembers()` first if you need everyone. Empty without `cache: { members: true }`.
+   */
+  get members(): ReadonlyMap<string, Member> {
+    return this.#client.cache.membersOf(this.id);
+  }
+
+  /** Everyone who is online, by user ID. Empty without `cache: { presences: true }`. */
+  get presences(): ReadonlyMap<string, Presence> {
+    return this.#client.cache.presencesOf(this.id);
+  }
+
   get id(): string {
     return this.raw.id;
   }
@@ -198,7 +214,7 @@ export class Guild {
   /** Null if the server has no icon. */
   get iconURL(): string | null {
     const { id, icon } = this.raw;
-    return icon && `https://cdn.discordapp.com/icons/${id}/${icon}.${icon.startsWith("a_") ? "gif" : "png"}`;
+    return iconOf(id, icon);
   }
 
   /** Null if the server has no banner. */
@@ -354,6 +370,16 @@ export class Guild {
     return members;
   }
 
+  /**
+   * Loads all members, or only some, over the bot's connection. Much faster than `fetchMembers()` for
+   * large servers, and the way to fill `members`. All members need the `guildMembers` intent, and Discord
+   * allows that once every 30 seconds for each server, so another call waits. Users who are not in the
+   * server are left out.
+   */
+  loadMembers(options: { userIds?: readonly string[] } = {}): Promise<Member[]> {
+    return this.#client.loadMembers(this.id, options.userIds);
+  }
+
   /** Members whose username or nickname starts with a text, 100 unless you set `limit`, which can be up to 1000. */
   async searchMembers(query: string, { limit = 100 }: { limit?: number } = {}): Promise<Member[]> {
     const members = await this.#client.rest.get<RawMember[]>(`/guilds/${this.id}/members/search`, {
@@ -410,6 +436,25 @@ export class Guild {
       `/guilds/${this.id}/voice-states/${segment(userId)}`,
     );
     return new VoiceState(this.#client, this.id, raw);
+  }
+
+  /** Where Discord can run voice channels, for the `voiceRegion` option. Some servers have more than others. */
+  async fetchVoiceRegions(): Promise<VoiceRegion[]> {
+    return (await this.#client.rest.get<RawVoiceRegion[]>(`/guilds/${this.id}/regions`)).map(readRegion);
+  }
+
+  /** Whether websites can show the server's widget. Needs the `ManageGuild` permission. See `client.fetchWidget()` for what is in it. */
+  async fetchWidgetSettings(): Promise<WidgetSettings> {
+    return readWidgetSettings(await this.#client.rest.get<RawWidgetSettings>(`/guilds/${this.id}/widget`));
+  }
+
+  /** Needs the `ManageGuild` permission. */
+  async editWidget({ enabled, channelId, reason }: Partial<WidgetSettings> & { reason?: string }): Promise<WidgetSettings> {
+    const raw = await this.#client.rest.patch<RawWidgetSettings>(`/guilds/${this.id}/widget`, {
+      body: { enabled, channel_id: channelId },
+      reason,
+    });
+    return readWidgetSettings(raw);
   }
 
   /** Asks Discord for all channels, without threads. Use `channels` instead if the server is cached. */
@@ -587,6 +632,15 @@ export class Guild {
   toString(): string {
     return this.name;
   }
+}
+
+interface RawWidgetSettings {
+  enabled: boolean;
+  channel_id: string | null;
+}
+
+function readWidgetSettings({ enabled, channel_id }: RawWidgetSettings): WidgetSettings {
+  return { enabled, channelId: channel_id };
 }
 
 function guildBody(options: EditGuildOptions): object {

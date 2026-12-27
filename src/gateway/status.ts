@@ -1,6 +1,6 @@
 import { AypaError } from "../errors.js";
 
-const ACTIVITY_TYPES = { playing: 0, streaming: 1, listening: 2, watching: 3, custom: 4, competing: 5 } as const;
+export const ACTIVITY_TYPES = { playing: 0, streaming: 1, listening: 2, watching: 3, custom: 4, competing: 5 } as const;
 
 export interface StatusOptions {
   /** The colored dot. "dnd" is do not disturb. Default: "online". */

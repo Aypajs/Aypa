@@ -4,8 +4,10 @@ import type {
   RawAuditLogEntry,
   RawAutoModExecution,
   RawAutoModRule,
+  RawCommandPermissions,
   RawEmoji,
   RawGuild,
+  RawIntegration,
   RawPresence,
   RawScheduledEvent,
   RawSound,
@@ -17,7 +19,7 @@ import type { RawInteraction } from "./interaction.js";
 import type { RawMessage } from "./message.js";
 import type { RawMember, RawRole, RawUser } from "./user.js";
 
-/** An event Aypa has no exact type for yet. See Discord's documentation for its fields. */
+/** @deprecated All events have exact types now. */
 export type UntypedEvent = Record<string, unknown>;
 
 interface RawReactionTarget {
@@ -71,6 +73,8 @@ export interface GatewayEvents {
     chunk_index: number;
     chunk_count: number;
     not_found?: unknown[];
+    /** Only if they were asked for. */
+    presences?: Omit<RawPresence, "guild_id">[];
     nonce?: string;
   };
 
@@ -143,12 +147,16 @@ export interface GatewayEvents {
   STAGE_INSTANCE_DELETE: RawStageInstance;
   WEBHOOKS_UPDATE: { guild_id: string; channel_id: string };
 
-  APPLICATION_COMMAND_PERMISSIONS_UPDATE: UntypedEvent;
+  APPLICATION_COMMAND_PERMISSIONS_UPDATE: RawCommandPermissions;
   AUTO_MODERATION_ACTION_EXECUTION: RawAutoModExecution;
   AUTO_MODERATION_RULE_CREATE: RawAutoModRule;
   AUTO_MODERATION_RULE_DELETE: RawAutoModRule;
   AUTO_MODERATION_RULE_UPDATE: RawAutoModRule;
-  CHANNEL_INFO: UntypedEvent;
+  CHANNEL_INFO: {
+    guild_id: string;
+    /** Times are in seconds. */
+    channels: { id: string; status?: string | null; voice_start_time?: number | null }[];
+  };
   ENTITLEMENT_CREATE: RawEntitlement;
   ENTITLEMENT_DELETE: RawEntitlement;
   ENTITLEMENT_UPDATE: RawEntitlement;
@@ -156,16 +164,29 @@ export interface GatewayEvents {
   GUILD_SOUNDBOARD_SOUND_DELETE: { sound_id: string; guild_id: string };
   GUILD_SOUNDBOARD_SOUND_UPDATE: RawSound;
   GUILD_SOUNDBOARD_SOUNDS_UPDATE: { soundboard_sounds: RawSound[]; guild_id: string };
-  INTEGRATION_CREATE: UntypedEvent;
-  INTEGRATION_DELETE: UntypedEvent;
-  INTEGRATION_UPDATE: UntypedEvent;
-  RATE_LIMITED: UntypedEvent;
+  INTEGRATION_CREATE: RawIntegration & { guild_id: string };
+  INTEGRATION_DELETE: { id: string; guild_id: string; application_id?: string };
+  INTEGRATION_UPDATE: RawIntegration & { guild_id: string };
+  /** A request over the connection came too early. `retry_after` is in seconds. */
+  RATE_LIMITED: { opcode: number; retry_after: number; meta?: { guild_id: string; nonce?: string } };
   SOUNDBOARD_SOUNDS: { soundboard_sounds: RawSound[]; guild_id: string };
   SUBSCRIPTION_CREATE: RawSubscription;
   SUBSCRIPTION_DELETE: RawSubscription;
   SUBSCRIPTION_UPDATE: RawSubscription;
-  VOICE_CHANNEL_EFFECT_SEND: UntypedEvent;
-  VOICE_CHANNEL_START_TIME_UPDATE: UntypedEvent;
+  VOICE_CHANNEL_EFFECT_SEND: {
+    channel_id: string;
+    guild_id: string;
+    user_id: string;
+    emoji?: RawEmoji | null;
+    animation_type?: number | null;
+    animation_id?: number;
+    /** A number for Discord's own sounds. */
+    sound_id?: string | number;
+    /** From 0 to 1. */
+    sound_volume?: number;
+  };
+  /** The time is in seconds. */
+  VOICE_CHANNEL_START_TIME_UPDATE: { id: string; guild_id: string; voice_start_time?: number | null };
   VOICE_CHANNEL_STATUS_UPDATE: { id: string; guild_id: string; status: string | null };
 }
 

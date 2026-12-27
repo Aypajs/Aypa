@@ -6,6 +6,7 @@ import type { Channel } from "./channel.js";
 import type { Guild } from "./guild.js";
 import type { Message, MessageOptions } from "./message.js";
 import { ALL_PERMISSIONS, permissionBit, type PermissionName, Permissions } from "./permissions.js";
+import type { Presence } from "./presence.js";
 import type { Role } from "./role.js";
 import { User } from "./user.js";
 import type { VoiceState } from "./voice.js";
@@ -85,6 +86,14 @@ export class Member {
    */
   get voice(): VoiceState | null {
     return this.guild?.voiceStates.get(this.id) ?? null;
+  }
+
+  /**
+   * Whether they are online and what they are doing. Null if they are offline. Needs the
+   * `guildPresences` intent and `cache: { presences: true }`.
+   */
+  get presence(): Presence | null {
+    return this.#client.cache.presencesOf(this.guildId).get(this.id) ?? null;
   }
 
   /** When the current timeout ends. Null if the member is not timed out. */

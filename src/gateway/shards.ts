@@ -94,11 +94,11 @@ export class Shards {
     for (const gateway of this.#gateways) gateway.setPresence(presence);
   }
 
-  /** Sends a request about a server over the connection that has it. */
-  request(guildId: string, op: number, d: unknown): void {
+  /** Sends a request about a server over the connection that has it. See `Gateway.request()`. */
+  request(guildId: string, op: number, d: unknown): Promise<boolean> {
     const gateway = this.#gateways.find(({ shard }) => shardOf(guildId, shard.total) === shard.id);
     if (!gateway) throw new AypaError("The bot is not connected to Discord");
-    gateway.request(op, d);
+    return gateway.request(op, d);
   }
 
   #create(shard: Shard, run: { connecting: boolean; error?: Error }): Gateway {

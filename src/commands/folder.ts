@@ -1,4 +1,6 @@
-import type { Client, ClientEvents, InteractionHandler } from "../client.js";
+import type { Client } from "../client.js";
+import type { ClientEvents } from "../client/events.js";
+import type { InteractionHandler } from "../client/handlers.js";
 import { AypaError } from "../errors.js";
 import type { ComponentInteraction } from "../interactions/component.js";
 import type { FormInteraction } from "../interactions/form.js";

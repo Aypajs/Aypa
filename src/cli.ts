@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { type ClientEvents, NEEDED_INTENTS } from "./client.js";
+import { type ClientEvents, NEEDED_INTENTS } from "./client/events.js";
 import { AypaError } from "./errors.js";
 import { askText, choose, chooseMany, paint } from "./prompts.js";
 
@@ -11,10 +11,10 @@ import { askText, choose, chooseMany, paint } from "./prompts.js";
 const EVENTS: Record<keyof ClientEvents, string> = {
   ready: "",
   messageCreate: "message",
-  messageUpdate: "message",
+  messageUpdate: "message, old",
   messageDelete: "message",
   memberAdd: "member",
-  memberUpdate: "member",
+  memberUpdate: "member, old",
   memberRemove: "member",
   guildAdd: "guild",
   guildUpdate: "guild, old",
@@ -24,6 +24,8 @@ const EVENTS: Record<keyof ClientEvents, string> = {
   reactionsClear: "reactions",
   voiceChange: "change",
   voiceStatusUpdate: "change",
+  voiceEffect: "effect",
+  voiceStartUpdate: "change",
   interactionCreate: "interaction",
   banAdd: "ban",
   banRemove: "ban",
@@ -33,9 +35,11 @@ const EVENTS: Record<keyof ClientEvents, string> = {
   threadCreate: "thread",
   threadUpdate: "thread, old",
   threadDelete: "thread",
+  threadMembersUpdate: "change",
   roleCreate: "role",
   roleUpdate: "role, old",
   roleDelete: "role",
+  presenceUpdate: "presence, old",
   typingStart: "typing",
   pinsUpdate: "change",
   pollVoteAdd: "vote",
@@ -53,8 +57,18 @@ const EVENTS: Record<keyof ClientEvents, string> = {
   scheduledEventCreate: "scheduledEvent",
   scheduledEventUpdate: "scheduledEvent",
   scheduledEventDelete: "scheduledEvent",
+  scheduledEventUserAdd: "user",
+  scheduledEventUserRemove: "user",
   auditLogEntry: "entry",
   autoModAction: "action",
+  autoModRuleCreate: "rule",
+  autoModRuleUpdate: "rule",
+  autoModRuleDelete: "rule",
+  integrationCreate: "integration",
+  integrationUpdate: "integration",
+  integrationDelete: "integration",
+  webhooksUpdate: "change",
+  commandPermissionsUpdate: "change",
   purchaseCreate: "purchase",
   purchaseUpdate: "purchase",
   purchaseDelete: "purchase",
@@ -63,6 +77,8 @@ const EVENTS: Record<keyof ClientEvents, string> = {
   subscriptionDelete: "subscription",
   error: "error",
   disconnect: "info",
+  resume: "info",
+  botUpdate: "user, old",
   raw: "packet",
 };
 const EVENT_NAMES = Object.keys(EVENTS) as (keyof ClientEvents)[];

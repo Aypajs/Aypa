@@ -1,34 +1,34 @@
 import { EventEmitter } from "node:events";
 import type { Server } from "node:http";
-import { Cache } from "./cache.js";
-import type { CommandOption } from "./commands/options.js";
+import { Cache, type CacheOptions } from "./cache.js";
+import { ANY_CHANNEL, applyPacket, type DispatchContext } from "./client/dispatch.js";
+import { type ClientEvents, type Emit, NEEDED_INTENTS, type WaitableEvent } from "./client/events.js";
+import { type ErrorReply, Handlers, type InteractionHandler } from "./client/handlers.js";
+import { Startup } from "./client/startup.js";
 import { findCommandId, type RawCommand, sameCommands } from "./commands/compare.js";
 import { loadFolder } from "./commands/folder.js";
-import { type CommandInfo, Commands, type MessageCommand, type SlashCommand, type UserCommand } from "./commands/registry.js";
-import { emojiName, emojiSegment } from "./components/emoji.js";
-import { AypaError, DiscordAPIError, UserError } from "./errors.js";
-import type { DisconnectInfo } from "./gateway/gateway.js";
+import type { CommandOption } from "./commands/options.js";
+import type { CommandInfo, MessageCommand, SlashCommand, UserCommand } from "./commands/registry.js";
+import { emojiSegment } from "./components/emoji.js";
+import { AypaError, toError } from "./errors.js";
 import { type IntentName, Intents, resolveIntents } from "./gateway/intents.js";
-import { type Shard, shardOf, type ShardOptions, Shards } from "./gateway/shards.js";
+import { MemberRequests, REQUEST_MEMBERS } from "./gateway/members.js";
+import { type ShardOptions, Shards } from "./gateway/shards.js";
 import { presenceBody, type StatusOptions } from "./gateway/status.js";
-import { AutocompleteInteraction } from "./interactions/autocomplete.js";
-import type { ReplyOptions } from "./interactions/base.js";
-import { CommandInteraction } from "./interactions/command.js";
-import { ComponentInteraction } from "./interactions/component.js";
-import type { Interaction } from "./interactions/index.js";
-import { FormInteraction } from "./interactions/form.js";
+import type { ComponentInteraction } from "./interactions/component.js";
+import type { FormInteraction } from "./interactions/form.js";
 import { serve, type SignatureCheck, signatureCheck } from "./interactions/web.js";
 import type { Plugin } from "./plugin.js";
 import { Rest, type RestOptions } from "./rest/rest.js";
 import { segment } from "./rest/route.js";
-import { AuditLogEntry } from "./structures/audit-log.js";
-import { type AutoModAction, readAutoModAction } from "./structures/auto-mod.js";
-import { Channel, type DeletedThread, type VoiceStatusChange } from "./structures/channel.js";
-import { AppEmoji, Emoji, type EmojiChange, emojiCreateBody, type EmojiOptions } from "./structures/emoji.js";
+import { Channel } from "./structures/channel.js";
+import { AppEmoji, emojiCreateBody, type EmojiOptions } from "./structures/emoji.js";
+import { type GuildPreview, readPreview, readRegion, readWidget, type VoiceRegion, type Widget } from "./structures/guild-preview.js";
 import { Guild } from "./structures/guild.js";
 import { imageData } from "./structures/image.js";
-import { type DeletedInvite, Invite, inviteCode } from "./structures/invite.js";
-import { Member } from "./structures/member.js";
+import { Invite, inviteCode } from "./structures/invite.js";
+import { linkedRoleBody, type LinkedRoleField, linkedRoleFieldBody, type LinkedRoleOptions, readLinkedRoleField } from "./structures/linked-role.js";
+import type { Member } from "./structures/member.js";
 import {
   type AllowedMentions,
   type FetchMessagesOptions,
@@ -37,9 +37,6 @@ import {
   messageBody,
   type MessageOptions,
 } from "./structures/message.js";
-import type { Role } from "./structures/role.js";
-import { ScheduledEvent } from "./structures/scheduled-event.js";
-import { linkedRoleBody, type LinkedRoleField, linkedRoleFieldBody, type LinkedRoleOptions, readLinkedRoleField } from "./structures/linked-role.js";
 import {
   type FetchPurchasesOptions,
   Product,
@@ -48,86 +45,34 @@ import {
   SUBSCRIPTION_GROUP,
   type TestPurchaseOptions,
 } from "./structures/shop.js";
-import { type DeletedSound, Sound } from "./structures/sound.js";
+import { Sound } from "./structures/sound.js";
 import { Template } from "./structures/template.js";
-import { Stage } from "./structures/stage.js";
-import { Sticker, type StickerChange } from "./structures/sticker.js";
 import { User } from "./structures/user.js";
-import type { VoiceChange } from "./structures/voice.js";
 import type {
-  GatewayPacket,
   RawChannel,
   RawEmoji,
   RawEntitlement,
   RawGuild,
+  RawGuildPreview,
   RawGuildTemplate,
+  RawGuildWidget,
   RawInteraction,
   RawInvite,
-  RawMember,
   RawMessage,
   RawSku,
   RawSound,
   RawSubscription,
   RawUser,
+  RawVoiceRegion,
 } from "./types/index.js";
 import { Waiters, type WaitOptions } from "./waiters.js";
 
-/** Events that never arrive without one of these intents. @internal */
-export const NEEDED_INTENTS: { [K in keyof ClientEvents]?: readonly IntentName[] } = {
-  messageCreate: ["guildMessages", "directMessages"],
-  messageUpdate: ["guildMessages", "directMessages"],
-  messageDelete: ["guildMessages", "directMessages"],
-  guildAdd: ["guilds"],
-  guildUpdate: ["guilds"],
-  guildRemove: ["guilds"],
-  channelCreate: ["guilds"],
-  channelUpdate: ["guilds"],
-  channelDelete: ["guilds"],
-  threadCreate: ["guilds"],
-  threadUpdate: ["guilds"],
-  threadDelete: ["guilds"],
-  roleCreate: ["guilds"],
-  roleUpdate: ["guilds"],
-  roleDelete: ["guilds"],
-  memberAdd: ["guildMembers"],
-  memberUpdate: ["guildMembers"],
-  memberRemove: ["guildMembers"],
-  banAdd: ["guildModeration"],
-  banRemove: ["guildModeration"],
-  reactionAdd: ["guildMessageReactions", "directMessageReactions"],
-  reactionRemove: ["guildMessageReactions", "directMessageReactions"],
-  reactionsClear: ["guildMessageReactions", "directMessageReactions"],
-  typingStart: ["guildMessageTyping", "directMessageTyping"],
-  pinsUpdate: ["guilds", "directMessages"],
-  voiceStatusUpdate: ["guilds"],
-  stageStart: ["guilds"],
-  stageUpdate: ["guilds"],
-  stageEnd: ["guilds"],
-  stickersUpdate: ["guildExpressions"],
-  soundCreate: ["guildExpressions"],
-  soundUpdate: ["guildExpressions"],
-  soundDelete: ["guildExpressions"],
-  voiceChange: ["guildVoiceStates"],
-  pollVoteAdd: ["guildMessagePolls", "directMessagePolls"],
-  pollVoteRemove: ["guildMessagePolls", "directMessagePolls"],
-  inviteCreate: ["guildInvites"],
-  inviteDelete: ["guildInvites"],
-  emojisUpdate: ["guildExpressions"],
-  scheduledEventCreate: ["guildScheduledEvents"],
-  scheduledEventUpdate: ["guildScheduledEvents"],
-  scheduledEventDelete: ["guildScheduledEvents"],
-  auditLogEntry: ["guildModeration"],
-  autoModAction: ["autoModerationExecution"],
-};
-
-/** How long to wait for the next server at the start. Servers with an outage never arrive. */
-const GUILD_TIMEOUT = 5_000;
+/** The most members Discord looks up at once. */
+const MEMBER_BATCH = 100;
 /** The type of the command that opens an Activity. */
 const ENTRY_POINT = 4;
 /** Seconds until giving up on joining a voice channel. Discord does not say when it refuses. */
 const VOICE_TIMEOUT = 10;
-/** Stands for the channel when Discord only says that the bot joined one. */
-const ANY_CHANNEL = "*";
 /** When to answer a web request at the latest. Discord gives up after 3 seconds. */
 const WEB_TIMEOUT = 2_500;
 
@@ -146,8 +91,11 @@ export interface ClientOptions {
    * they see the message of a `UserError`, and "Something went wrong" for all other errors.
    */
   errorReply?: ErrorReply;
-  /** Remember servers, channels and roles. Needs the `guilds` intent. Default: true. */
-  cache?: boolean;
+  /**
+   * Remember servers, channels and roles, which needs the `guilds` intent. For members, messages or who
+   * is online too, say which: `{ members: true, messages: 100 }`. Default: true.
+   */
+  cache?: boolean | CacheOptions;
   /** How many connections to use. Only bots in many servers need more than one. Default: "auto". */
   shards?: ShardOptions;
   rest?: RestOptions;
@@ -166,59 +114,6 @@ interface VoiceStateOptions {
   deaf?: boolean;
 }
 
-/** Turns an error into a message for the person who used the command, button or form. */
-export type ErrorReply = (
-  error: Error,
-  interaction: CommandInteraction | ComponentInteraction | FormInteraction,
-) => string | ReplyOptions | null | undefined | void;
-
-/** Discord's error codes for an interaction that is unknown, answered already or too old. */
-const CANNOT_REPLY: ReadonlySet<unknown> = new Set([10015, 10062, 40060, 50027]);
-
-const defaultErrorReply: ErrorReply = (error) =>
-  error instanceof UserError ? error.message : "Something went wrong. Please try again later.";
-
-export interface DeletedMessage {
-  id: string;
-  channelId: string;
-  /** Null in direct messages. */
-  guildId: string | null;
-}
-
-/** A user who left, was kicked or banned, or whose ban was lifted. */
-export interface GuildUser {
-  guildId: string;
-  user: User;
-}
-
-export interface RemovedGuild {
-  id: string;
-  /** Undefined if it was not cached. */
-  guild: Guild | undefined;
-}
-
-export interface DeletedRole {
-  id: string;
-  guildId: string;
-  /** Undefined if it was not cached. */
-  role: Role | undefined;
-}
-
-export interface Reaction {
-  userId: string;
-  channelId: string;
-  messageId: string;
-  /** Null in direct messages. */
-  guildId: string | null;
-  /** The same format `react()` takes: a unicode emoji ("👍") or a custom one ("name:id"). */
-  emoji: string;
-}
-
-export interface AddedReaction extends Reaction {
-  /** Who reacted. Null in direct messages. */
-  member: Member | null;
-}
-
 export interface EditProfileOptions {
   /** Discord only allows a few changes per hour. */
   username?: string;
@@ -230,158 +125,6 @@ export interface EditProfileOptions {
   bio?: string;
 }
 
-/** All reactions of a message were removed, or all with one emoji. */
-export interface ClearedReactions {
-  channelId: string;
-  messageId: string;
-  /** Null in direct messages. */
-  guildId: string | null;
-  /** Null if all of them were removed. */
-  emoji: string | null;
-}
-
-export interface Typing {
-  userId: string;
-  channelId: string;
-  /** Null in direct messages. */
-  guildId: string | null;
-  /** Null in direct messages. */
-  member: Member | null;
-}
-
-export interface PinsChange {
-  channelId: string;
-  /** Null in direct messages. */
-  guildId: string | null;
-  /** When the newest pinned message was pinned. Null if there is none. */
-  lastPinnedAt: Date | null;
-}
-
-export interface PollVote {
-  userId: string;
-  channelId: string;
-  messageId: string;
-  /** Null in direct messages. */
-  guildId: string | null;
-  /** The `id` of an answer in `message.poll`. */
-  answerId: number;
-}
-
-export interface ClientEvents {
-  /** The bot is online and its servers are loaded. Emitted again if Discord starts a new session after a disconnect. */
-  ready: [];
-  /** The bot was added to a server. */
-  guildAdd: [guild: Guild];
-  /** `old` is undefined if the server was not cached. */
-  guildUpdate: [guild: Guild, old: Guild | undefined];
-  /** The bot was removed from a server, or the server was deleted. */
-  guildRemove: [guild: RemovedGuild];
-  /** Someone joined a server. Needs the `guildMembers` intent. */
-  memberAdd: [member: Member];
-  /** A member's nickname, roles, timeout or profile changed. Needs the `guildMembers` intent. */
-  memberUpdate: [member: Member];
-  /** Someone left a server or was removed. Needs the `guildMembers` intent. */
-  memberRemove: [member: GuildUser];
-  /** Needs the `guildModeration` intent. */
-  banAdd: [ban: GuildUser];
-  /** Needs the `guildModeration` intent. */
-  banRemove: [ban: GuildUser];
-  channelCreate: [channel: Channel];
-  /** `old` is undefined if the channel was not cached. */
-  channelUpdate: [channel: Channel, old: Channel | undefined];
-  channelDelete: [channel: Channel];
-  /** Someone started a thread, or made a post in a forum. */
-  threadCreate: [thread: Channel];
-  /** Also when a thread is archived or opened again. `old` is undefined if the thread was not cached, like archived ones. */
-  threadUpdate: [thread: Channel, old: Channel | undefined];
-  threadDelete: [thread: DeletedThread];
-  roleCreate: [role: Role];
-  /** `old` is undefined if the role was not cached. */
-  roleUpdate: [role: Role, old: Role | undefined];
-  roleDelete: [role: DeletedRole];
-  /** Needs the `guildMessageReactions` or `directMessageReactions` intent. */
-  reactionAdd: [reaction: AddedReaction];
-  /** Needs the `guildMessageReactions` or `directMessageReactions` intent. */
-  reactionRemove: [reaction: Reaction];
-  /** Needs the `guildMessageReactions` or `directMessageReactions` intent. */
-  reactionsClear: [reactions: ClearedReactions];
-  /** Someone bought something from the bot, or got it for free. */
-  purchaseCreate: [purchase: Purchase];
-  /** Usually because a subscription has ended. */
-  purchaseUpdate: [purchase: Purchase];
-  /** Discord gave the money back, or a test purchase was deleted. */
-  purchaseDelete: [purchase: Purchase];
-  subscriptionCreate: [subscription: Subscription];
-  /** For example, it was renewed or canceled. */
-  subscriptionUpdate: [subscription: Subscription];
-  subscriptionDelete: [subscription: Subscription];
-  /** Someone started typing. Needs the `guildMessageTyping` or `directMessageTyping` intent. */
-  typingStart: [typing: Typing];
-  /** A message was pinned or unpinned. */
-  pinsUpdate: [change: PinsChange];
-  /**
-   * Someone joined, left or moved between voice channels, or was muted, started streaming and so on.
-   * Compare the `channelId` of `before` and `after` to tell them apart. Needs the `guildVoiceStates` intent.
-   */
-  voiceChange: [change: VoiceChange];
-  /** The text below the name of a voice channel changed. */
-  voiceStatusUpdate: [change: VoiceStatusChange];
-  /** A stage channel went live. */
-  stageStart: [stage: Stage];
-  stageUpdate: [stage: Stage];
-  stageEnd: [stage: Stage];
-  /** Needs the `guildMessagePolls` or `directMessagePolls` intent. */
-  pollVoteAdd: [vote: PollVote];
-  /** Needs the `guildMessagePolls` or `directMessagePolls` intent. */
-  pollVoteRemove: [vote: PollVote];
-  /** Needs the `guildInvites` intent and the `ManageChannels` permission. */
-  inviteCreate: [invite: Invite];
-  /** Needs the `guildInvites` intent and the `ManageChannels` permission. */
-  inviteDelete: [invite: DeletedInvite];
-  /** Emojis were added, changed or removed. Needs the `guildExpressions` intent. */
-  emojisUpdate: [change: EmojiChange];
-  /** Stickers were added, changed or removed. Needs the `guildExpressions` intent. */
-  stickersUpdate: [change: StickerChange];
-  /** Needs the `guildExpressions` intent. */
-  soundCreate: [sound: Sound];
-  /** Needs the `guildExpressions` intent. */
-  soundUpdate: [sound: Sound];
-  /** Needs the `guildExpressions` intent. */
-  soundDelete: [sound: DeletedSound];
-  /** Needs the `guildScheduledEvents` intent. */
-  scheduledEventCreate: [event: ScheduledEvent];
-  /** Also when an event starts or ends. Needs the `guildScheduledEvents` intent. */
-  scheduledEventUpdate: [event: ScheduledEvent];
-  /** Needs the `guildScheduledEvents` intent. */
-  scheduledEventDelete: [event: ScheduledEvent];
-  /** Something was added to a server's audit log. Needs the `guildModeration` intent and the `ViewAuditLog` permission. */
-  auditLogEntry: [entry: AuditLogEntry];
-  /**
-   * An AutoMod rule did something, such as blocking a message. Emitted once for each action, so a rule
-   * that blocks and alerts emits it twice. Needs the `autoModerationExecution` intent and the
-   * `ManageGuild` permission.
-   */
-  autoModAction: [action: AutoModAction];
-  messageCreate: [message: Message];
-  messageUpdate: [message: Message];
-  /** Emitted once per message, also for bulk deletes. */
-  messageDelete: [message: DeletedMessage];
-  /** Any interaction, before its registered handler runs. Useful for logging or handling everything yourself. */
-  interactionCreate: [interaction: Interaction];
-  /** Every gateway event exactly as Discord sent it, including ones Aypa has no event for. */
-  raw: [packet: GatewayPacket];
-  /** The connection was lost. Aypa reconnects by itself when `reconnecting` is true. */
-  disconnect: [info: DisconnectInfo];
-  /** A fatal connection error, or anything thrown by one of your event handlers. */
-  error: [error: Error];
-}
-
-/** Events that `client.waitFor()` can wait for. */
-export type WaitableEvent = Exclude<keyof ClientEvents, "ready" | "error">;
-
-/** Receives an interaction and, for IDs registered with a "*", the part the "*" stands for. */
-export type InteractionHandler<T> = (interaction: T, rest: string) => unknown;
-
 /** A Discord bot. */
 export class Client extends EventEmitter<ClientEvents> {
   /** Direct access to every Discord API endpoint. */
@@ -391,25 +134,16 @@ export class Client extends EventEmitter<ClientEvents> {
   declare readonly allowedMentions: AllowedMentions | undefined;
   /** @internal */
   declare readonly waiters: Waiters;
+  /** @internal */
+  declare readonly cache: Cache;
   readonly #intents: number;
-  readonly #cache: Cache;
-  /** Whether Discord sends the bot's servers, and they are kept. */
-  readonly #loadsGuilds: boolean;
-  /** Every server the bot is in. */
-  #guildIds = new Set<string>();
-  /** Set while `connect()` opens the connections. */
-  #starting: object | undefined;
-  /** Set between Discord's READY and the arrival of the last server. */
-  #loading:
-    | { ids: Set<string>; timer: NodeJS.Timeout; resolve?: () => void; reject?: (error: Error) => void }
-    | undefined;
+  readonly #startup: Startup;
+  readonly #handlers: Handlers;
+  readonly #members: MemberRequests;
+  readonly #context: DispatchContext;
   /** Checks web requests. Only set with a public key. */
   readonly #signed: SignatureCheck | undefined;
   #server: Server | undefined;
-  readonly #errorReply: ErrorReply;
-  readonly #commands = new Commands();
-  readonly #components = new Map<string, InteractionHandler<ComponentInteraction>>();
-  readonly #forms = new Map<string, InteractionHandler<FormInteraction>>();
   #user: User | undefined;
   #owners: Promise<ReadonlySet<string>> | undefined;
   readonly #plugins = new Map<string, Plugin<unknown>>();
@@ -428,20 +162,37 @@ export class Client extends EventEmitter<ClientEvents> {
     Object.defineProperty(this, "allowedMentions", { value: options.allowedMentions });
     Object.defineProperty(this, "waiters", { value: new Waiters() });
     this.#intents = intents;
-    this.#errorReply = options.errorReply ?? defaultErrorReply;
-    const cache = options.cache ?? true;
-    this.#cache = new Cache(this, cache, (intents & Intents.guildVoiceStates) !== 0);
-    this.#loadsGuilds = cache && (intents & Intents.guilds) !== 0;
+    const cache = new Cache(this, options.cache ?? true);
+    Object.defineProperty(this, "cache", { value: cache });
     this.rest = new Rest(clean, options.rest);
     this.#shards = new Shards(clean, intents, options.shards ?? "auto", this.rest, {
-      dispatch: (packet, shard) => this.#dispatch(packet, shard),
+      dispatch: (packet, shard) => {
+        // The cache is brought up to date first, so that every listener sees the new state.
+        const emit = applyPacket(packet, shard, this.#context);
+        this.#emit("raw", packet);
+        emit?.();
+      },
       disconnect: (info) => {
-        if (!info.reconnecting) this.#loaded(new AypaError(`Disconnected before the bot was ready: ${info.reason}`));
+        if (!info.reconnecting) this.#startup.cancel(new AypaError(`Disconnected before the bot was ready: ${info.reason}`));
         this.#emit("disconnect", info);
-        if (!info.reconnecting) this.waiters.cancelAll();
+        if (!info.reconnecting) this.#cancelWaiting();
       },
       error: (error) => this.emit("error", error),
     });
+    const emit: Emit = (event, ...args) => this.#emit(event, ...args);
+    this.#startup = new Startup(options.cache !== false && this.hasIntent("guilds"), () => emit("ready"));
+    this.#handlers = new Handlers(this, emit, (error) => this.#report(error), options.errorReply);
+    this.#members = new MemberRequests((guildId, body) => this.#shards.request(guildId, REQUEST_MEMBERS, body));
+    this.#context = {
+      client: this,
+      cache,
+      startup: this.#startup,
+      handlers: this.#handlers,
+      members: this.#members,
+      emit,
+      getUser: () => this.#user,
+      setUser: (user) => (this.#user = user),
+    };
   }
 
   /** The bot's own user. Available once `connect()` has finished. */
@@ -452,29 +203,18 @@ export class Client extends EventEmitter<ClientEvents> {
 
   /** The servers the bot is in, by ID. Filled once `connect()` has finished. Empty without the `guilds` intent. */
   get guilds(): ReadonlyMap<string, Guild> {
-    return this.#cache.guilds;
+    return this.cache.guilds;
   }
 
   /** The channels and active threads of all servers, by ID. Filled like `guilds`. */
   get channels(): ReadonlyMap<string, Channel> {
-    return this.#cache.channels;
+    return this.cache.channels;
   }
 
   /** Connects to Discord. Resolves when the bot is ready, rejects if it cannot log in. */
   async connect(): Promise<void> {
     if (this.#shards.running) throw new AypaError("The client is already connected or connecting");
-    const start = (this.#starting = {});
-    try {
-      await this.#shards.connect();
-    } catch (error) {
-      if (this.#starting === start) this.#loaded(error as Error);
-      throw error;
-    } finally {
-      if (this.#starting === start) this.#starting = undefined;
-    }
-    this.#checkLoaded();
-    const loading = this.#loading;
-    if (loading) await new Promise<void>((resolve, reject) => Object.assign(loading, { resolve, reject }));
+    await this.#startup.run(() => this.#shards.connect());
   }
 
   /**
@@ -506,7 +246,7 @@ export class Client extends EventEmitter<ClientEvents> {
     // Handlers answer the same way as with a connection. Discord then expects an empty 202 here.
     await new Promise<void>((resolve) => {
       const timer = setTimeout(resolve, WEB_TIMEOUT);
-      const work = this.#interaction(raw, () => {
+      const work = this.#handlers.handle(raw, () => {
         clearTimeout(timer);
         resolve();
       });
@@ -521,8 +261,8 @@ export class Client extends EventEmitter<ClientEvents> {
     this.#server?.close();
     this.#server = undefined;
     this.#shards.close();
-    this.#loaded(new AypaError("The client was closed before it was ready"));
-    this.waiters.cancelAll();
+    this.#startup.cancel(new AypaError("The client was closed before it was ready"));
+    this.#cancelWaiting();
   }
 
   /**
@@ -542,7 +282,7 @@ export class Client extends EventEmitter<ClientEvents> {
     options: WaitOptions<ClientEvents[K]> = {},
   ): Promise<ClientEvents[K][0] | undefined> {
     const needed = NEEDED_INTENTS[event];
-    if (needed && !needed.some((name) => this.#intents & Intents[name])) {
+    if (needed && !needed.some((name) => this.hasIntent(name))) {
       throw new AypaError(`Discord only sends ${event} with the ${needed.join(" or ")} intent`);
     }
     return this.waiters.wait<ClientEvents[K]>(`event:${event}`, options);
@@ -575,13 +315,13 @@ export class Client extends EventEmitter<ClientEvents> {
   command<const O extends Record<string, CommandOption> = {}>(command: SlashCommand<O>): this;
   command(command: UserCommand | MessageCommand): this;
   command(command: SlashCommand<{}> | UserCommand | MessageCommand): this {
-    this.#commands.add(command);
+    this.#handlers.commands.add(command);
     return this;
   }
 
   /** The registered commands, for example for a help command. */
   get commands(): readonly CommandInfo[] {
-    return this.#commands.list();
+    return this.#handlers.commands.list();
   }
 
   /**
@@ -604,13 +344,13 @@ export class Client extends EventEmitter<ClientEvents> {
    * starts with it: `"vote:*"` handles `"vote:yes"` and passes `"yes"` as the second argument.
    */
   component(id: string, handler: InteractionHandler<ComponentInteraction>): this {
-    register(this.#components, id, handler);
+    this.#handlers.component(id, handler);
     return this;
   }
 
   /** Handles submitted forms with this ID. Supports "*" like `component()`. */
   form(id: string, handler: InteractionHandler<FormInteraction>): this {
-    register(this.#forms, id, handler);
+    this.#handlers.form(id, handler);
     return this;
   }
 
@@ -621,7 +361,7 @@ export class Client extends EventEmitter<ClientEvents> {
    * connecting. Commands with `userInstall` only work outside the server without a `guildId`.
    */
   async syncCommands({ guildId }: { guildId?: string } = {}): Promise<boolean> {
-    const body = this.#commands.body(guildId === undefined);
+    const body = this.#handlers.commands.body(guildId === undefined);
     if (!body.length) throw new AypaError("There are no commands to sync. Register them with client.command() first");
     const { path, commands } = await this.#fetchCommands(guildId);
     // Discord makes this one for bots that have an Activity, and refuses lists without it.
@@ -779,6 +519,21 @@ export class Client extends EventEmitter<ClientEvents> {
     }
   }
 
+  /** Places where Discord can run voice channels, for the `voiceRegion` option of channels. */
+  async fetchVoiceRegions(): Promise<VoiceRegion[]> {
+    return (await this.rest.get<RawVoiceRegion[]>("/voice/regions")).map(readRegion);
+  }
+
+  /** What everyone can see about a server. The bot has to be in it, unless it is in Discord's server discovery. */
+  async fetchGuildPreview(guildId: string): Promise<GuildPreview> {
+    return readPreview(await this.rest.get<RawGuildPreview>(`/guilds/${segment(guildId)}/preview`));
+  }
+
+  /** What a server shows on websites. Fails with a `DiscordAPIError` if it has turned that off, see `guild.editWidget()`. */
+  async fetchWidget(guildId: string): Promise<Widget> {
+    return readWidget(await this.rest.get<RawGuildWidget>(`/guilds/${segment(guildId)}/widget.json`));
+  }
+
   async fetchUser(userId: string): Promise<User> {
     return new User(await this.rest.get<RawUser>(`/users/${segment(userId)}`));
   }
@@ -809,9 +564,24 @@ export class Client extends EventEmitter<ClientEvents> {
     );
   }
 
+  /** See `guild.loadMembers()`. @internal */
+  async loadMembers(guildId: string, userIds?: readonly string[]): Promise<Member[]> {
+    const { wantsPresences: presences } = this.cache;
+    if (!userIds) {
+      if (!this.hasIntent("guildMembers")) throw new AypaError("Discord only sends all members with the guildMembers intent");
+      return this.#members.load(guildId, { query: "", limit: 0, presences });
+    }
+    const ids = [...new Set(userIds)];
+    const members: Member[] = [];
+    for (let i = 0; i < ids.length; i += MEMBER_BATCH) {
+      members.push(...(await this.#members.load(guildId, { user_ids: ids.slice(i, i + MEMBER_BATCH), presences })));
+    }
+    return members;
+  }
+
   /** Asks Discord to change the bot's voice channel in a server. @internal */
   sendVoiceState(guildId: string, channelId: string | null, { muted = false, deaf = false }: VoiceStateOptions): void {
-    this.#shards.request(guildId, 4, { guild_id: guildId, channel_id: channelId, self_mute: muted, self_deaf: deaf });
+    void this.#shards.request(guildId, 4, { guild_id: guildId, channel_id: channelId, self_mute: muted, self_deaf: deaf });
   }
 
   /** Joins, changes or leaves the voice channel of a server. @internal */
@@ -845,45 +615,6 @@ export class Client extends EventEmitter<ClientEvents> {
     this.waiters.offer(`event:${event}`, ...args);
   }
 
-  /** Resolves when the handler is done. `onResponse` is called when the person got the first answer. */
-  async #interaction(raw: RawInteraction, onResponse?: () => void): Promise<void> {
-    try {
-      await this.#route(raw, onResponse);
-    } catch (error) {
-      // Nobody waits for this promise, so an error would stop the process.
-      this.#report(error);
-    }
-  }
-
-  async #route(raw: RawInteraction, onResponse?: () => void): Promise<void> {
-    const context = { client: this, allowedMentions: this.allowedMentions, onResponse };
-    switch (raw.type) {
-      case 2: {
-        const interaction = new CommandInteraction(context, raw);
-        this.#emit("interactionCreate", interaction);
-        return this.#run(() => this.#commands.run(interaction), interaction);
-      }
-      case 3: {
-        const interaction = new ComponentInteraction(context, raw);
-        this.#emit("interactionCreate", interaction);
-        // Code that is waiting for this click goes before the registered handlers.
-        if (this.waiters.claim(`click:${raw.message.id}`, interaction)) return;
-        return this.#run(() => route(this.#components, interaction), interaction);
-      }
-      case 4: {
-        const interaction = new AutocompleteInteraction(context, raw);
-        this.#emit("interactionCreate", interaction);
-        return this.#run(() => this.#commands.autocomplete(interaction));
-      }
-      case 5: {
-        const interaction = new FormInteraction(context, raw);
-        this.#emit("interactionCreate", interaction);
-        if (this.waiters.claim(`form:${interaction.customId}`, interaction)) return;
-        return this.#run(() => route(this.#forms, interaction), interaction);
-      }
-    }
-  }
-
   async #fetchCommands(guildId?: string): Promise<{ path: string; commands: RawCommand[] }> {
     const path = `${await this.#application()}${guildId === undefined ? "" : `/guilds/${segment(guildId)}`}/commands`;
     const commands = await this.rest.get<RawCommand[]>(path, { query: { with_localizations: true } });
@@ -895,321 +626,14 @@ export class Client extends EventEmitter<ClientEvents> {
     const { id } = await this.rest.get<{ id: string }>("/applications/@me");
     return `/applications/${id}`;
   }
-
-  /** Runs a handler. If it throws, that goes to "error", unless it is a message for the user, and the user gets a reply. */
-  async #run(handler: () => unknown, interaction?: CommandInteraction | ComponentInteraction | FormInteraction): Promise<void> {
-    try {
-      await handler();
-    } catch (error) {
-      const forUser = error instanceof UserError;
-      if (!forUser || !interaction) this.#report(error);
-      // Someone who already got an answer does not need to know that something failed after it.
-      if (!interaction || (interaction.answered && !forUser)) return;
-      try {
-        const message = this.#errorReply(toError(error), interaction);
-        if (message) await interaction.notify(message);
-      } catch (failure) {
-        // The interaction may have run out or been answered elsewhere, which is often why the handler failed.
-        const expected = failure instanceof DiscordAPIError && CANNOT_REPLY.has(failure.code);
-        if (forUser || !expected) this.#report(failure);
-      }
-    }
-  }
-
   #report(error: unknown): void {
     this.emit("error", toError(error));
   }
 
-  #dispatch(packet: GatewayPacket, shard: Shard): void {
-    // The cache is brought up to date first, so that every listener sees the new state.
-    const emit = this.#apply(packet, shard);
-    this.#emit("raw", packet);
-    emit?.();
+  #cancelWaiting(): void {
+    this.waiters.cancelAll();
+    this.#members.cancelAll();
   }
-
-  /** Updates the client's own state, and returns what to do once "raw" has been emitted. */
-  #apply(packet: GatewayPacket, shard: Shard): (() => void) | undefined {
-    const cache = this.#cache;
-    switch (packet.t) {
-      case "READY": {
-        this.#user = new User(packet.d.user);
-        const ids = new Set(packet.d.guilds.map(({ id }) => id));
-        // The servers of other connections are not in the list.
-        const isGone = (id: string) => !ids.has(id) && shardOf(id, shard.total) === shard.id;
-        for (const id of this.#guildIds) if (isGone(id)) this.#guildIds.delete(id);
-        for (const id of ids) this.#guildIds.add(id);
-        for (const id of cache.guilds.keys()) if (isGone(id)) cache.removeGuild(id);
-        return () => this.#load(ids);
-      }
-
-      case "GUILD_CREATE": {
-        if (packet.d.unavailable) return () => this.#arrived(packet.d.id);
-        const guild = cache.addGuild(packet.d);
-        // Discord also sends this for every server at the start, and after an outage.
-        const added = !this.#guildIds.has(guild.id);
-        this.#guildIds.add(guild.id);
-        return () => {
-          if (added) this.#emit("guildAdd", guild);
-          this.#arrived(guild.id);
-        };
-      }
-      case "GUILD_UPDATE": {
-        const old = cache.guilds.get(packet.d.id);
-        const guild = cache.updateGuild(packet.d);
-        return () => this.#emit("guildUpdate", guild, old);
-      }
-      case "GUILD_DELETE": {
-        const { id, unavailable } = packet.d;
-        // An outage: the bot is still in the server.
-        if (unavailable) return () => this.#arrived(id);
-        this.#guildIds.delete(id);
-        const guild = cache.removeGuild(id);
-        return () => {
-          this.#emit("guildRemove", { id, guild });
-          this.#arrived(id);
-        };
-      }
-
-      case "GUILD_MEMBER_ADD": {
-        const { guild_id: guildId, ...raw } = packet.d;
-        cache.countMembers(guildId, 1);
-        return () => this.#emit("memberAdd", new Member(this, guildId, raw));
-      }
-      case "GUILD_MEMBER_UPDATE": {
-        const { guild_id: guildId, ...raw } = packet.d;
-        return () => this.#emit("memberUpdate", new Member(this, guildId, raw as RawMember));
-      }
-      case "GUILD_MEMBER_REMOVE": {
-        const { guild_id: guildId, user } = packet.d;
-        cache.countMembers(guildId, -1);
-        return () => this.#emit("memberRemove", { guildId, user: new User(user) });
-      }
-      case "GUILD_BAN_ADD":
-      case "GUILD_BAN_REMOVE": {
-        const { guild_id: guildId, user } = packet.d;
-        const event = packet.t === "GUILD_BAN_ADD" ? "banAdd" : "banRemove";
-        return () => this.#emit(event, { guildId, user: new User(user) });
-      }
-
-      case "CHANNEL_CREATE": {
-        const channel = cache.setChannel(packet.d);
-        return () => this.#emit("channelCreate", channel);
-      }
-      case "CHANNEL_UPDATE": {
-        const old = cache.channels.get(packet.d.id);
-        const channel = cache.setChannel(packet.d);
-        return () => this.#emit("channelUpdate", channel, old);
-      }
-      case "CHANNEL_DELETE":
-        cache.removeChannel(packet.d.id, packet.d.guild_id);
-        return () => this.#emit("channelDelete", new Channel(this, packet.d));
-      case "THREAD_CREATE":
-      case "THREAD_UPDATE": {
-        const old = cache.channels.get(packet.d.id);
-        if (packet.d.thread_metadata?.archived) cache.removeChannel(packet.d.id, packet.d.guild_id);
-        else cache.setChannel(packet.d);
-        const thread = cache.channels.get(packet.d.id) ?? new Channel(this, packet.d);
-        if (packet.t === "THREAD_UPDATE") return () => this.#emit("threadUpdate", thread, old);
-        // Discord also sends this when the bot is added to a thread that already exists.
-        return packet.d.newly_created ? () => this.#emit("threadCreate", thread) : undefined;
-      }
-      case "THREAD_DELETE": {
-        const { id, guild_id: guildId, parent_id: parentId } = packet.d;
-        const thread = cache.channels.get(id);
-        cache.removeChannel(id, guildId);
-        return () => this.#emit("threadDelete", { id, guildId, parentId, thread });
-      }
-      case "THREAD_LIST_SYNC":
-        cache.syncThreads(packet.d.guild_id, packet.d.channel_ids, packet.d.threads);
-        return undefined;
-
-      case "GUILD_ROLE_CREATE": {
-        const role = cache.setRole(packet.d.guild_id, packet.d.role);
-        return () => this.#emit("roleCreate", role);
-      }
-      case "GUILD_ROLE_UPDATE": {
-        const { guild_id: guildId, role: raw } = packet.d;
-        const old = cache.guilds.get(guildId)?.roles.get(raw.id);
-        const role = cache.setRole(guildId, raw);
-        return () => this.#emit("roleUpdate", role, old);
-      }
-      case "GUILD_ROLE_DELETE": {
-        const { guild_id: guildId, role_id: id } = packet.d;
-        const role = cache.removeRole(guildId, id);
-        return () => this.#emit("roleDelete", { id, guildId, role });
-      }
-
-      case "MESSAGE_CREATE":
-        return () => this.#emit("messageCreate", new Message(this, packet.d));
-      case "MESSAGE_UPDATE":
-        return () => this.#emit("messageUpdate", new Message(this, packet.d));
-      case "MESSAGE_DELETE":
-      case "MESSAGE_DELETE_BULK": {
-        const { channel_id: channelId, guild_id: guildId = null } = packet.d;
-        const ids = "ids" in packet.d ? packet.d.ids : [packet.d.id];
-        return () => {
-          for (const id of ids) this.#emit("messageDelete", { id, channelId, guildId });
-        };
-      }
-      case "MESSAGE_REACTION_ADD":
-      case "MESSAGE_REACTION_REMOVE": {
-        const { user_id: userId, channel_id: channelId, message_id: messageId, guild_id: guildId = null, emoji } = packet.d;
-        const reaction = { userId, channelId, messageId, guildId, emoji: emojiName(emoji) };
-        if (packet.t === "MESSAGE_REACTION_REMOVE") return () => this.#emit("reactionRemove", reaction);
-        const member = packet.d.member && guildId ? new Member(this, guildId, packet.d.member) : null;
-        return () => this.#emit("reactionAdd", { ...reaction, member });
-      }
-      case "MESSAGE_REACTION_REMOVE_ALL":
-      case "MESSAGE_REACTION_REMOVE_EMOJI": {
-        const { channel_id: channelId, message_id: messageId, guild_id: guildId = null } = packet.d;
-        const emoji = "emoji" in packet.d ? emojiName(packet.d.emoji) : null;
-        return () => this.#emit("reactionsClear", { channelId, messageId, guildId, emoji });
-      }
-      case "TYPING_START": {
-        const { user_id: userId, channel_id: channelId, guild_id: guildId = null, member: raw } = packet.d;
-        const member = raw && guildId ? new Member(this, guildId, raw) : null;
-        return () => this.#emit("typingStart", { userId, channelId, guildId, member });
-      }
-      case "CHANNEL_PINS_UPDATE": {
-        const { channel_id: channelId, guild_id: guildId = null, last_pin_timestamp: last } = packet.d;
-        return () => this.#emit("pinsUpdate", { channelId, guildId, lastPinnedAt: last ? new Date(last) : null });
-      }
-
-      case "MESSAGE_POLL_VOTE_ADD":
-      case "MESSAGE_POLL_VOTE_REMOVE": {
-        const { user_id: userId, channel_id: channelId, message_id: messageId, guild_id: guildId = null, answer_id: answerId } = packet.d;
-        const event = packet.t === "MESSAGE_POLL_VOTE_ADD" ? "pollVoteAdd" : "pollVoteRemove";
-        return () => this.#emit(event, { userId, channelId, messageId, guildId, answerId });
-      }
-
-      case "VOICE_STATE_UPDATE": {
-        const { guild_id: guildId, user_id: userId, member: raw } = packet.d;
-        if (!guildId) return undefined;
-        const states = cache.setVoiceState(guildId, packet.d);
-        const member = raw ? new Member(this, guildId, raw) : null;
-        return () => {
-          if (this.isMe(userId) && states.after) this.waiters.offer(`voice:${guildId}`, states.after.channelId);
-          this.#emit("voiceChange", { guildId, userId, member, ...states });
-        };
-      }
-      case "VOICE_SERVER_UPDATE":
-        // Unlike voice states, this comes without an intent.
-        return () => this.waiters.offer(`voice:${packet.d.guild_id}`, ANY_CHANNEL);
-      case "VOICE_CHANNEL_STATUS_UPDATE": {
-        const { id: channelId, guild_id: guildId, status } = packet.d;
-        return () => this.#emit("voiceStatusUpdate", { channelId, guildId, status: status || null });
-      }
-      case "STAGE_INSTANCE_CREATE":
-        return () => this.#emit("stageStart", new Stage(this, packet.d));
-      case "STAGE_INSTANCE_UPDATE":
-        return () => this.#emit("stageUpdate", new Stage(this, packet.d));
-      case "STAGE_INSTANCE_DELETE":
-        return () => this.#emit("stageEnd", new Stage(this, packet.d));
-      case "ENTITLEMENT_CREATE":
-        return () => this.#emit("purchaseCreate", new Purchase(this, packet.d));
-      case "ENTITLEMENT_UPDATE":
-        return () => this.#emit("purchaseUpdate", new Purchase(this, packet.d));
-      case "ENTITLEMENT_DELETE":
-        return () => this.#emit("purchaseDelete", new Purchase(this, packet.d));
-      case "SUBSCRIPTION_CREATE":
-        return () => this.#emit("subscriptionCreate", new Subscription(packet.d));
-      case "SUBSCRIPTION_UPDATE":
-        return () => this.#emit("subscriptionUpdate", new Subscription(packet.d));
-      case "SUBSCRIPTION_DELETE":
-        return () => this.#emit("subscriptionDelete", new Subscription(packet.d));
-      case "INVITE_CREATE":
-        return () => this.#emit("inviteCreate", new Invite(this, packet.d));
-      case "INVITE_DELETE": {
-        const { code, channel_id: channelId, guild_id: guildId = null } = packet.d;
-        return () => this.#emit("inviteDelete", { code, channelId, guildId });
-      }
-      case "GUILD_EMOJIS_UPDATE": {
-        const { guild_id: guildId } = packet.d;
-        const emojis = packet.d.emojis.map((raw) => new Emoji(this, guildId, raw));
-        const old = cache.setEmojis(guildId, packet.d.emojis);
-        return () => this.#emit("emojisUpdate", { guildId, emojis, old });
-      }
-      case "GUILD_STICKERS_UPDATE": {
-        const { guild_id: guildId } = packet.d;
-        const stickers = packet.d.stickers.map((raw) => new Sticker(this, guildId, raw));
-        const old = cache.setStickers(guildId, packet.d.stickers);
-        return () => this.#emit("stickersUpdate", { guildId, stickers, old });
-      }
-      case "GUILD_SOUNDBOARD_SOUND_CREATE":
-        return () => this.#emit("soundCreate", new Sound(this, packet.d));
-      case "GUILD_SOUNDBOARD_SOUND_UPDATE":
-        return () => this.#emit("soundUpdate", new Sound(this, packet.d));
-      case "GUILD_SOUNDBOARD_SOUNDS_UPDATE": {
-        const { guild_id, soundboard_sounds: sounds } = packet.d;
-        return () => {
-          for (const raw of sounds) this.#emit("soundUpdate", new Sound(this, { ...raw, guild_id }));
-        };
-      }
-      case "GUILD_SOUNDBOARD_SOUND_DELETE": {
-        const { sound_id: id, guild_id: guildId } = packet.d;
-        return () => this.#emit("soundDelete", { id, guildId });
-      }
-      case "GUILD_SCHEDULED_EVENT_CREATE":
-        return () => this.#emit("scheduledEventCreate", new ScheduledEvent(this, packet.d));
-      case "GUILD_SCHEDULED_EVENT_UPDATE":
-        return () => this.#emit("scheduledEventUpdate", new ScheduledEvent(this, packet.d));
-      case "GUILD_SCHEDULED_EVENT_DELETE":
-        return () => this.#emit("scheduledEventDelete", new ScheduledEvent(this, packet.d));
-      case "GUILD_AUDIT_LOG_ENTRY_CREATE": {
-        const { guild_id: guildId, ...raw } = packet.d;
-        return () => this.#emit("auditLogEntry", new AuditLogEntry(guildId, raw));
-      }
-      case "AUTO_MODERATION_ACTION_EXECUTION":
-        return () => this.#emit("autoModAction", readAutoModAction(packet.d));
-
-      case "INTERACTION_CREATE":
-        return () => void this.#interaction(packet.d);
-      default:
-        return undefined;
-    }
-  }
-
-  /** Waits for the servers that Discord sends right after the login, then reports that the bot is ready. */
-  #load(guildIds: ReadonlySet<string>): void {
-    clearTimeout(this.#loading?.timer);
-    const ids = new Set([...(this.#loading?.ids ?? []), ...(this.#loadsGuilds ? guildIds : [])]);
-    const giveUp = () => {
-      ids.clear();
-      this.#checkLoaded();
-    };
-    this.#loading = { ...this.#loading, ids, timer: setTimeout(giveUp, GUILD_TIMEOUT) };
-    this.#checkLoaded();
-  }
-
-  #arrived(guildId: string): void {
-    if (!this.#loading) return;
-    this.#loading.ids.delete(guildId);
-    if (this.#loading.ids.size) this.#loading.timer.refresh();
-    this.#checkLoaded();
-  }
-
-  /** The bot is ready once every connection has logged in and all of their servers have arrived. */
-  #checkLoaded(): void {
-    if (!this.#starting && !this.#loading?.ids.size) this.#loaded();
-  }
-
-  /** Ends the wait. With an error, `connect()` fails and "ready" is not emitted. */
-  #loaded(error?: Error): void {
-    const loading = this.#loading;
-    if (!loading) return;
-    this.#loading = undefined;
-    clearTimeout(loading.timer);
-    if (error) {
-      loading.reject?.(error);
-      return;
-    }
-    this.#emit("ready");
-    loading.resolve?.();
-  }
-}
-
-function toError(error: unknown): Error {
-  return error instanceof Error ? error : new AypaError(String(error), { cause: error });
 }
 
 async function fetchOwners(rest: Rest): Promise<ReadonlySet<string>> {
@@ -1218,21 +642,4 @@ async function fetchOwners(rest: Rest): Promise<ReadonlySet<string>> {
   if (!team) return new Set(owner && [owner.id]);
   const members = team.members.filter(({ role, membership_state: state }) => role !== "read_only" && state === JOINED);
   return new Set([team.owner_user_id, ...members.map(({ user }) => user.id)]);
-}
-
-function register<T>(handlers: Map<string, InteractionHandler<T>>, id: string, handler: InteractionHandler<T>): void {
-  if (handlers.has(id)) throw new AypaError(`"${id}" already has a handler`);
-  handlers.set(id, handler);
-}
-
-/** Calls the handler for an exact ID, or else the one with the longest matching "*" pattern. */
-function route<T extends { customId: string }>(handlers: Map<string, InteractionHandler<T>>, interaction: T): unknown {
-  const id = interaction.customId;
-  const exact = handlers.get(id);
-  if (exact) return exact(interaction, "");
-  for (let end = id.length; end >= 0; end--) {
-    const handler = handlers.get(`${id.slice(0, end)}*`);
-    if (handler) return handler(interaction, id.slice(end));
-  }
-  return undefined;
 }

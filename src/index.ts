@@ -1,22 +1,25 @@
-export {
-  Client,
-  type AddedReaction,
-  type ClientEvents,
-  type ClearedReactions,
-  type ClientOptions,
-  type DeletedMessage,
-  type DeletedRole,
-  type ErrorReply,
-  type GuildUser,
-  type InteractionHandler,
-  type EditProfileOptions,
-  type PinsChange,
-  type PollVote,
-  type Reaction,
-  type RemovedGuild,
-  type Typing,
-  type WaitableEvent,
-} from "./client.js";
+export type { CacheOptions } from "./cache.js";
+export { Client, type ClientOptions, type EditProfileOptions } from "./client.js";
+export type {
+  AddedReaction,
+  ClearedReactions,
+  ClientEvents,
+  DeletedMessage,
+  DeletedRole,
+  GuildUser,
+  PinsChange,
+  PollVote,
+  Reaction,
+  RemovedGuild,
+  RemovedMember,
+  ScheduledEventUser,
+  ThreadMembersChange,
+  Typing,
+  VoiceEffect,
+  VoiceStartChange,
+  WaitableEvent,
+} from "./client/events.js";
+export type { ErrorReply, InteractionHandler } from "./client/handlers.js";
 export { command, component, event, type EventOptions, form, type Setup } from "./commands/folder.js";
 export type { Plugin } from "./plugin.js";
 export type {
@@ -64,6 +67,7 @@ export { row } from "./components/row.js";
 export { select, type SelectOption, type SelectOptions } from "./components/select.js";
 export { AypaError, CooldownError, DiscordAPIError, GatewayError, RateLimitError, UserError } from "./errors.js";
 export type { DisconnectInfo } from "./gateway/gateway.js";
+export { type ImageOptions, imageURL, time, type TimeStyle } from "./format.js";
 export { Intents, type IntentName } from "./gateway/intents.js";
 export type { ShardOptions } from "./gateway/shards.js";
 export type { StatusOptions } from "./gateway/status.js";
@@ -122,6 +126,8 @@ export {
   type RawGuildInfo,
   type VerificationLevel,
 } from "./structures/guild.js";
+export type { GuildPreview, VoiceRegion, Widget, WidgetSettings } from "./structures/guild-preview.js";
+export type { CommandPermissionsChange, DeletedIntegration, Integration } from "./structures/integration.js";
 export { Invite, type DeletedInvite, type InviteOptions } from "./structures/invite.js";
 export type { LinkedRoleField, LinkedRoleOptions } from "./structures/linked-role.js";
 export type { ChannelType } from "./structures/channel-type.js";
@@ -136,6 +142,7 @@ export {
 } from "./structures/message.js";
 export { Permissions, type PermissionInput, type PermissionName } from "./structures/permissions.js";
 export type { Poll, PollAnswer, PollOptions } from "./structures/poll.js";
+export { type Activity, type OnlineStatus, Presence } from "./structures/presence.js";
 export { Role, type RoleOptions } from "./structures/role.js";
 export {
   ScheduledEvent,
