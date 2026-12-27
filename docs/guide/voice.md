@@ -43,7 +43,7 @@ client.on("voiceChange", ({ userId, before, after }) => {
 ```
 
 `before` is `null` if they were not in a voice channel, and `after` is `null` if they left. The event
-also has the `member`. If you turned off the [cache](./servers#what-aypa-remembers), `before` is always
+also has the `member`. If you turned off the [cache](./remembering#remembering-nothing), `before` is always
 `undefined`.
 
 ## Moderating
@@ -89,6 +89,20 @@ await channel.setVoiceStatus(null);
 
 This needs the `SetVoiceChannelStatus` permission, and `ManageChannels` if the bot is not in the
 channel. `voiceStatusUpdate` tells you about changes.
+
+## Region and effects
+
+Discord chooses where a voice channel runs. If people hear each other badly, choose another place:
+
+```ts
+const regions = await client.fetchVoiceRegions();
+const channel = client.channels.get("CHANNEL_ID")!;
+
+await channel.edit({ voiceRegion: regions.find((region) => region.optimal)?.id ?? null });
+```
+
+`null` lets Discord choose again. `voiceEffect` tells you when someone sends an emoji or a sound into the
+channel your bot is in, and `voiceStartUpdate` when the first person joins a voice channel or the last one leaves.
 
 ## Stages
 

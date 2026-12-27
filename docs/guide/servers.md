@@ -35,6 +35,14 @@ await channel.delete();
 `type` can be `"text"` (the default), `"voice"`, `"category"`, `"announcement"`, `"stage"`, `"forum"` or
 `"media"`. `channel.type` uses the same names, and has `"dm"`, `"publicThread"` and a few more.
 
+To post what is published in an announcement channel in another channel too, also in another server, let
+that channel follow it. The bot needs the `ManageWebhooks` permission there:
+
+```ts
+const news = client.channels.get("CHANNEL_ID")!;
+await news.addFollower("OTHER_CHANNEL_ID");
+```
+
 To make a channel private, hide it from everyone and show it to the people you choose. The server's
 own ID stands for everyone:
 
@@ -143,22 +151,26 @@ To give a role to someone, see [Members and moderation](./moderation#roles).
 
 ## What Aypa remembers
 
-Servers, channels, active threads, roles and [who is in a voice channel](./voice) are kept in memory and updated as they change. Members
-and messages are not, because they use the most memory in large bots. Fetch them when you need them:
+Servers, channels, active threads, roles and [who is in a voice channel](./voice) are kept in memory and
+updated as they change. Members, messages and who is online are not, unless you
+[turn them on](./remembering). Without that, fetch them when you need them:
 
 ```ts
 const guild = client.guilds.get("SERVER_ID")!;
 const member = await guild.fetchMember("USER_ID");
 ```
 
-You can turn this off with `cache: false`:
+## Previews and widgets
 
 ```ts
-const client = new Client(process.env.BOT_TOKEN, { intents: ["guilds"], cache: false });
+const preview = await client.fetchGuildPreview("SERVER_ID");
+console.log(`${preview.name}: ${preview.onlineCount} of ${preview.memberCount} are online`);
 
-const guild = await client.fetchGuild("SERVER_ID");
-const channel = await client.fetchChannel("CHANNEL_ID");
+const guild = client.guilds.get("SERVER_ID")!;
+await guild.editWidget({ enabled: true, channelId: "CHANNEL_ID" });
+const widget = await client.fetchWidget(guild.id);
+console.log(widget.inviteURL, widget.members.map((member) => member.name));
 ```
 
-`client.guilds` and `client.channels` are then empty, and `guild` and `channel` are `null` on
-messages and interactions.
+A preview works for your bot's own servers, and for all in Discord's server discovery. The widget is the
+box about a server that websites can show. Changing it needs the `ManageGuild` permission.

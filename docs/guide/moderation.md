@@ -10,7 +10,8 @@ A `Member` is a user in a server, with their nickname, roles and permissions the
 | The `memberAdd` event | Who joined |
 | `guild.fetchMember(userId)` | Anyone in the server |
 | `guild.searchMembers(text)` | Members whose name starts with a text |
-| `guild.fetchMembers()` | [All members](#listing-members) |
+| `guild.loadMembers()` | [All members](#listing-members) |
+| `guild.members` | The ones your bot [remembers](./remembering#members) |
 
 ## A moderation command
 
@@ -160,13 +161,21 @@ const guild = client.guilds.get("SERVER_ID")!;
 
 const [anna] = await guild.searchMembers("anna", { limit: 1 });
 
-const everyone = await guild.fetchMembers({ limit: Infinity });
+const everyone = await guild.loadMembers();
 const helpers = everyone.filter((member) => member.roleIds.includes("ROLE_ID"));
+
+const some = await guild.loadMembers({ userIds: ["USER_ID", "OTHER_USER_ID"] });
 ```
 
-`fetchMembers()` needs the privileged `guildMembers` intent. It returns 1,000 members unless you set
-a `limit`, and asks Discord once for every 1,000, so avoid listing everyone in very large servers. Aypa
-does not remember the members, so keep the result if you need it again.
+`loadMembers()` gets everyone over the bot's connection, which is the fastest way. It needs the privileged
+`guildMembers` intent, unless you pass `userIds`. Discord allows loading everyone once every 30 seconds
+for each server, so a second call waits.
+
+Aypa does not remember the members, so keep the result if you need it again, or
+[turn that on](./remembering#members).
+
+`guild.fetchMembers({ limit, after })` asks for up to 1,000 members at a time, in order of user ID. It also
+works without `connect()`.
 
 ## Voice channels
 

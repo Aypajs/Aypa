@@ -81,7 +81,7 @@ console.log(older.map((thread) => thread.name));
 ```
 
 Use `private: true` for private threads. If your bot runs without the
-[cache](./servers#what-aypa-remembers), `guild.fetchActiveThreads()` lists the active ones.
+[cache](./remembering), `guild.fetchActiveThreads()` lists the active ones.
 
 ## Members of a thread
 

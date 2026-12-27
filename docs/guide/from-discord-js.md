@@ -105,7 +105,7 @@ Aypa does not remember messages.
 
 ## Good to know
 
-- **Members and messages are not kept in memory.** [Fetch them](./servers#what-aypa-remembers) when you
+- **Members and messages are not kept in memory**, unless you [turn that on](./remembering). Fetch them when you
   need them.
 - **`@everyone` is not pinged** unless you [allow it](./messages).
 - **Listen to `error`.** Errors in your command and button handlers arrive there too, and the person gets

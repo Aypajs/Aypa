@@ -128,6 +128,34 @@ await client.sendDirectMessage("USER_ID", "Your order is ready");
 
 This fails with a [`DiscordAPIError`](./errors) if the user does not accept messages from the bot.
 
+## Times
+
+`time()` shows a time to everyone in their own language and time zone. "relative" ones keep counting:
+
+```ts
+import { time } from "aypa";
+
+const end = Date.now() + 60 * 60_000;
+await client.sendMessage("CHANNEL_ID", `The vote ends ${time(end, "relative")}, at ${time(end, "time")}`);
+```
+
+The other styles are `"timeWithSeconds"`, `"date"`, `"longDate"`, `"dateTime"`, `"dateTimeWithSeconds"`,
+`"longDateTime"` (the default) and `"fullDateTime"`.
+
+## Pictures
+
+`imageURL()` changes the size or format of avatars, banners, server icons and emojis:
+
+```ts
+import { imageURL } from "aypa";
+
+const user = await client.fetchUser("USER_ID");
+const large = imageURL(user.avatarURL, { size: 1024 });
+const banner = imageURL(user.bannerURL, { size: 512, format: "webp" });
+```
+
+The size is a power of two from 16 to 4096. `banner` is `null` if there is none.
+
 ## Mentions
 
 Aypa never pings `@everyone` or `@here` unless you allow it. Allow it for a single message:

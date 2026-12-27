@@ -68,6 +68,9 @@ client.on("autoModAction", (action) => {
 This needs the `autoModerationExecution` intent. `content` is empty without the `messageContent`
 intent.
 
-The event comes once for each thing the rule does, so a rule that blocks and alerts sends two. Check
+`autoModRuleCreate`, `autoModRuleUpdate` and `autoModRuleDelete` tell you when the rules themselves
+change. They need the `autoModerationConfiguration` intent.
+
+The `autoModAction` event comes once for each thing the rule does, so a rule that blocks and alerts sends two. Check
 `action.type`, which is `"block"`, `"alert"`, `"timeout"` or `"blockMember"`, to count each message
 once.

@@ -1,0 +1,100 @@
+# What Aypa remembers
+
+Aypa keeps servers, channels, active threads, roles and [who is in a voice channel](./voice) in memory,
+and updates them as they change. Members and messages are left out, because they need the most memory.
+If your bot needs them, turn them on:
+
+```ts
+import { Client } from "aypa";
+
+const client = new Client(process.env.BOT_TOKEN, {
+  intents: ["guilds", "guildMembers", "guildPresences", "guildMessages", "messageContent"],
+  cache: { members: true, messages: 100, presences: true },
+});
+```
+
+| Option | What is remembered | Where you find it | Intents |
+| --- | --- | --- | --- |
+| `members` | Members, with their roles and nickname | `guild.members` | `guilds`, `guildMembers` |
+| `messages` | This many of the last messages in each channel | `channel.messages` | `guildMessages` or `directMessages` |
+| `presences` | Who is online, and what they do | `member.presence`, `guild.presences` | `guilds`, `guildPresences` |
+
+Turn on only what you use. If an intent is missing, `new Client()` fails and names it.
+
+## Deleted and edited messages
+
+Discord only tells you the ID of a deleted message. With `messages`, you also see what it said:
+
+```ts
+client.on("messageDelete", ({ message }) => {
+  if (message) console.log(`${message.author.tag} deleted: ${message.content}`);
+});
+
+client.on("messageUpdate", (message, old) => {
+  if (old && old.content !== message.content) console.log(`"${old.content}" is now "${message.content}"`);
+});
+```
+
+`message` and `old` are `undefined` for messages that were sent before the bot started, or that are older
+than the number you chose. The text is empty without the `messageContent` intent.
+
+## Members
+
+`memberUpdate` tells you what changed, and `memberRemove` which roles someone had:
+
+```ts
+client.on("memberUpdate", (member, old) => {
+  const added = member.roleIds.filter((id) => old && !old.roleIds.includes(id));
+  if (added.length) console.log(`${member.displayName} got ${added.length} new roles`);
+});
+
+client.on("memberRemove", ({ user, member }) => {
+  console.log(`${user.tag} left with ${member?.roleIds.length ?? "unknown"} roles`);
+});
+```
+
+Discord does not send all members of a server at the start. Aypa remembers those it sees, for example
+because they write something. Load the rest when you need everyone:
+
+```ts
+const guild = client.guilds.get("SERVER_ID")!;
+
+await guild.loadMembers();
+console.log(`${guild.members.size} members`);
+```
+
+See [Listing members](./moderation#listing-members) for more about that.
+
+## Who is online
+
+```ts
+const guild = client.guilds.get("SERVER_ID")!;
+
+console.log(`${guild.presences.size} members are online`);
+
+client.on("presenceUpdate", (presence) => {
+  const game = presence.activities.find((activity) => activity.type === "playing");
+  if (game) console.log(`${presence.userId} is playing ${game.name}`);
+});
+```
+
+`status` is `"online"`, `"idle"`, `"dnd"` or `"offline"`, and `devices` tells where they are online. People
+who are offline are not remembered, so their `member.presence` is `null`.
+
+::: tip
+These events come very often in large servers, and once for every server someone shares with your bot.
+`guildPresences` is a privileged intent, so turn it on in the
+[developer portal](https://discord.com/developers/applications) first.
+:::
+
+## Remembering nothing
+
+```ts
+const client = new Client(process.env.BOT_TOKEN, { intents: ["guilds"], cache: false });
+
+const guild = await client.fetchGuild("SERVER_ID");
+const channel = await client.fetchChannel("CHANNEL_ID");
+```
+
+`client.guilds` and `client.channels` are then empty, and `guild` and `channel` are `null` on
+messages and interactions.

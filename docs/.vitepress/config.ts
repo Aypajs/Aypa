@@ -26,6 +26,7 @@ export default defineConfig({
           { text: "Message layouts", link: "/guide/layouts" },
           { text: "Polls", link: "/guide/polls" },
           { text: "Events and intents", link: "/guide/events" },
+          { text: "What Aypa remembers", link: "/guide/remembering" },
           { text: "Bot status", link: "/guide/status" },
         ],
       },

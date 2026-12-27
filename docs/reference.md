@@ -11,7 +11,7 @@ Your editor shows a description for everything below as you type.
 | `intents` | Which events to receive. Required, unless there is a `publicKey`. |
 | `publicKey` | For [web mode](./guide/web) |
 | `allowedMentions` | Default mention rules for every message |
-| `cache` | Whether to [remember](./guide/servers#what-aypa-remembers) servers, channels and roles. Default: `true`. |
+| `cache` | What to [remember](./guide/remembering): `true` for servers, channels and roles, `{ members, messages, presences }` for more, `false` for nothing. Default: `true`. |
 | `shards` | How many [connections](./guide/sharding) to use. Default: `"auto"`. |
 | `errorReply` | What people see when a [handler fails](./guide/errors#errors-in-your-handlers) |
 | `rest` | `baseURL`, `timeout` (15 s), `retries` (3) and `maxWait` (60 s), in milliseconds |
@@ -50,6 +50,8 @@ Your editor shows a description for everything below as you type.
 | `fetchEmojis()`, `createEmoji({ name, image })` | The [bot's own emojis](./guide/server-tools#emojis-of-your-bot) |
 | `fetchDefaultSounds()` | The [sounds](./guide/expressions#playing-a-sound) every server can use |
 | `fetchUser(id)`, `fetchChannel(id)`, `fetchGuild(id)` | Asks Discord for a user, channel or server |
+| `fetchGuildPreview(id)`, `fetchWidget(id)` | What [everyone can see](./guide/servers#previews-and-widgets) about a server |
+| `fetchVoiceRegions()` | Where [voice channels](./guide/voice#region-and-effects) can run |
 | `rest` | Calls [any endpoint](./guide/rest) |
 
 ## Message
@@ -63,6 +65,7 @@ Your editor shows a description for everything below as you type.
 
 `id`, `name`, `description`, `ownerId`, `iconURL`, `bannerURL`, `createdAt`, `memberCount`, `verificationLevel`,
 `invitesPausedUntil`, `directMessagesPausedUntil`, `roles`, `channels`,
+`members`, `presences`, `loadMembers()`, `fetchVoiceRegions()`, `fetchWidgetSettings()`, `editWidget()`,
 `emojis`, `stickers`, `voiceStates`, `raw`, `edit()`, `leave()`, `fetchMember()`, `fetchMembers()`,
 `searchMembers()`, `fetchVoiceState()`, `fetchChannels()`, `fetchBans()`, `ban()`, `banMany()`, `unban()`,
 `createChannel()`, `createRole()`, `createEmoji()`, `fetchEmojis()`, `createSticker()`,
@@ -76,11 +79,11 @@ Your editor shows a description for everything below as you type.
 ## Channel
 
 `id`, `name`, `type`, `topic`, `position`, `nsfw`, `slowmode`, `isThread`, `parentId`, `guildId`, `guild`,
-`voiceStates`, `raw`, `send()`, `fetchMessage()`, `fetchMessages()`, `fetchPins()`,
+`messages`, `addFollower()`, `voiceStates`, `raw`, `send()`, `fetchMessage()`, `fetchMessages()`, `fetchPins()`,
 `deleteMessages()`, `createThread()`, `edit()`, `moveAbove()`, `moveBelow()`, `delete()`, `waitForMessage()`, `createInvite()`,
 `fetchInvites()`, `createWebhook()`, `fetchWebhooks()`, `sendTyping()`, `fetchMemberPermissions()`, `fetchRolePermissions()`
 
-[Voice and stage channels](./guide/voice) add `userLimit`, `joinVoice()`, `leaveVoice()`, `playSound()`,
+[Voice and stage channels](./guide/voice) add `userLimit`, `voiceRegion`, `joinVoice()`, `leaveVoice()`, `playSound()`,
 `setVoiceStatus()`, `startStage()` and `fetchStage()`.
 
 [Threads and forums](./guide/forums) add `ownerId`, `archived`, `archivedAt`, `locked`, `pinned`,
@@ -90,8 +93,21 @@ Your editor shows a description for everything below as you type.
 ## Member
 
 `id`, `user`, `nickname`, `displayName`, `avatarURL`, `roleIds`, `permissions`, `joinedAt`,
-`timedOutUntil`, `voice`, `guildId`, `guild`, `raw`, `can()`, `outranks()`, `timeout()`, `removeTimeout()`,
+`timedOutUntil`, `voice`, `presence`, `guildId`, `guild`, `raw`, `can()`, `outranks()`, `timeout()`, `removeTimeout()`,
 `kick()`, `ban()`, `addRole()`, `removeRole()`, `setNickname()`, `send()`
+
+## Presence
+
+`userId`, `guildId`, `status`, `devices`, `activities`, `raw`
+
+An activity has `type`, `name`, `details`, `state`, `url`, `startedAt` and `endsAt`.
+
+## Helpers
+
+| Function | Purpose |
+| --- | --- |
+| `time(date, style)` | Shows a [time](./guide/messages#times) in everyone's own time zone |
+| `imageURL(url, { size, format })` | Changes the size or format of a [picture](./guide/messages#pictures) |
 
 ## Role
 
@@ -155,7 +171,7 @@ Discord's own sounds have `null` as `guildId`, and cannot be changed.
 
 ## User
 
-`id`, `username`, `displayName`, `tag`, `bot`, `avatarURL`, `createdAt`, `raw`. Put a user in a string
+`id`, `username`, `displayName`, `tag`, `bot`, `avatarURL`, `bannerURL`, `createdAt`, `raw`. Put a user in a string
 to mention them.
 
 ## Template
