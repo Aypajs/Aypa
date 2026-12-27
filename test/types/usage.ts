@@ -418,3 +418,16 @@ const maybe: string | null = imageURL(fixed as string | null, { format: "webp" }
 time(new Date(), "relative") + maybe;
 // @ts-expect-error not one of Discord's sizes
 imageURL(fixed, { size: 500 });
+
+// 1.2: aypa/testing
+import { testBot, type TestReply } from "../../dist/testing/index.js";
+export async function tested(): Promise<void> {
+  const bot = await testBot(client, { botPermissions: ["BanMembers"], timeout: 1 });
+  const reply = await bot.command("ban", { by: bot.owner, options: { member: bot.tester, days: 1 } });
+  is<Eq<typeof reply, TestReply>>();
+  await bot.select("color", ["red", bot.addRole({ name: "x" })]);
+  bot.answer("GET", "/guilds/*/invites", () => []);
+  await bot.event("CHANNEL_PINS_UPDATE", { channel_id: bot.channel.id });
+  // @ts-expect-error not an event of Discord
+  await bot.event("NOPE", {});
+}

@@ -13,7 +13,7 @@ import { emojiSegment } from "./components/emoji.js";
 import { AypaError, toError } from "./errors.js";
 import { type IntentName, Intents, resolveIntents } from "./gateway/intents.js";
 import { MemberRequests, REQUEST_MEMBERS } from "./gateway/members.js";
-import { type ShardOptions, Shards } from "./gateway/shards.js";
+import { type Shard, type ShardOptions, Shards } from "./gateway/shards.js";
 import { presenceBody, type StatusOptions } from "./gateway/status.js";
 import type { ComponentInteraction } from "./interactions/component.js";
 import type { FormInteraction } from "./interactions/form.js";
@@ -49,6 +49,7 @@ import { Sound } from "./structures/sound.js";
 import { Template } from "./structures/template.js";
 import { User } from "./structures/user.js";
 import type {
+  GatewayPacket,
   RawChannel,
   RawEmoji,
   RawEntitlement,
@@ -65,6 +66,7 @@ import type {
   RawUser,
   RawVoiceRegion,
 } from "./types/index.js";
+import { type Simulation, testMode } from "./test-mode.js";
 import { Waiters, type WaitOptions } from "./waiters.js";
 
 /** The most members Discord looks up at once. */
@@ -141,6 +143,8 @@ export class Client extends EventEmitter<ClientEvents> {
   readonly #handlers: Handlers;
   readonly #members: MemberRequests;
   readonly #context: DispatchContext;
+  /** Stands in for Discord. Only set in tests. */
+  readonly #simulation: Simulation | undefined;
   /** Checks web requests. Only set with a public key. */
   readonly #signed: SignatureCheck | undefined;
   #server: Server | undefined;
@@ -154,7 +158,7 @@ export class Client extends EventEmitter<ClientEvents> {
     // Sends rejections from async event handlers to the "error" event.
     super({ captureRejections: true });
     const clean = typeof token === "string" ? token.trim().replace(/^Bot\s+/i, "") : "";
-    if (!clean) throw new AypaError("A bot token is required. Is your environment variable set?");
+    if (!clean && !testMode.simulate) throw new AypaError("A bot token is required. Is your environment variable set?");
     if (options && "publicKey" in options && !options.publicKey) throw new AypaError("The public key is missing");
     const intents = options?.publicKey && options.intents === undefined ? 0 : resolveIntents(options?.intents);
     this.#signed = options.publicKey === undefined ? undefined : signatureCheck(options.publicKey);
@@ -165,13 +169,14 @@ export class Client extends EventEmitter<ClientEvents> {
     const cache = new Cache(this, options.cache ?? true);
     Object.defineProperty(this, "cache", { value: cache });
     this.rest = new Rest(clean, options.rest);
+    const dispatch = (packet: GatewayPacket, shard: Shard) => {
+      // The cache is brought up to date first, so that every listener sees the new state.
+      const emit = applyPacket(packet, shard, this.#context);
+      this.#emit("raw", packet);
+      emit?.();
+    };
     this.#shards = new Shards(clean, intents, options.shards ?? "auto", this.rest, {
-      dispatch: (packet, shard) => {
-        // The cache is brought up to date first, so that every listener sees the new state.
-        const emit = applyPacket(packet, shard, this.#context);
-        this.#emit("raw", packet);
-        emit?.();
-      },
+      dispatch,
       disconnect: (info) => {
         if (!info.reconnecting) this.#startup.cancel(new AypaError(`Disconnected before the bot was ready: ${info.reason}`));
         this.#emit("disconnect", info);
@@ -182,7 +187,11 @@ export class Client extends EventEmitter<ClientEvents> {
     const emit: Emit = (event, ...args) => this.#emit(event, ...args);
     this.#startup = new Startup(options.cache !== false && this.hasIntent("guilds"), () => emit("ready"));
     this.#handlers = new Handlers(this, emit, (error) => this.#report(error), options.errorReply);
-    this.#members = new MemberRequests((guildId, body) => this.#shards.request(guildId, REQUEST_MEMBERS, body));
+    this.#members = new MemberRequests(async (guildId, body) => {
+      if (!this.#simulation) return this.#shards.request(guildId, REQUEST_MEMBERS, body);
+      this.#simulation.sendMembers(guildId, body);
+      return true;
+    });
     this.#context = {
       client: this,
       cache,
@@ -193,6 +202,14 @@ export class Client extends EventEmitter<ClientEvents> {
       getUser: () => this.#user,
       setUser: (user) => (this.#user = user),
     };
+    this.#simulation = testMode.simulate?.(this, {
+      receive: (packet) => dispatch(packet, { id: 0, total: 1 }),
+      interact: (raw) => {
+        this.#emit("raw", { op: 0, t: "INTERACTION_CREATE", s: 0, d: raw });
+        return this.#handlers.handle(raw);
+      },
+    });
+    if (this.#simulation) this.rest.simulate(this.#simulation);
   }
 
   /** The bot's own user. Available once `connect()` has finished. */
@@ -214,7 +231,7 @@ export class Client extends EventEmitter<ClientEvents> {
   /** Connects to Discord. Resolves when the bot is ready, rejects if it cannot log in. */
   async connect(): Promise<void> {
     if (this.#shards.running) throw new AypaError("The client is already connected or connecting");
-    await this.#startup.run(() => this.#shards.connect());
+    await this.#startup.run(async () => (this.#simulation ? this.#simulation.connect() : this.#shards.connect()));
   }
 
   /**
@@ -225,7 +242,8 @@ export class Client extends EventEmitter<ClientEvents> {
   async listen(port: number): Promise<Server> {
     this.#needKey("listen()");
     if (this.#server) throw new AypaError("The client is already listening");
-    const server = await serve(port, (request) => this.handleRequest(request));
+    // Tests need no real port.
+    const server = this.#simulation ? new (await import("node:http")).Server() : await serve(port, (request) => this.handleRequest(request));
     this.#server = server;
     return server;
   }
@@ -322,6 +340,11 @@ export class Client extends EventEmitter<ClientEvents> {
   /** The registered commands, for example for a help command. */
   get commands(): readonly CommandInfo[] {
     return this.#handlers.commands.list();
+  }
+
+  /** The registered commands as Discord gets them. @internal */
+  commandBodies(): ReturnType<Handlers["commands"]["body"]> {
+    return this.#handlers.commands.body();
   }
 
   /**
@@ -581,6 +604,7 @@ export class Client extends EventEmitter<ClientEvents> {
 
   /** Asks Discord to change the bot's voice channel in a server. @internal */
   sendVoiceState(guildId: string, channelId: string | null, { muted = false, deaf = false }: VoiceStateOptions): void {
+    if (this.#simulation) throw new AypaError("Bots cannot join voice channels in tests");
     void this.#shards.request(guildId, 4, { guild_id: guildId, channel_id: channelId, self_mute: muted, self_deaf: deaf });
   }
 

@@ -101,6 +101,8 @@ const TYPE_NUMBERS = { slash: 1, user: 2, message: 3 } as const;
 interface CommandBody extends Partial<OptionBody> {
   type: number;
   name: string;
+  default_member_permissions?: string | null;
+  contexts?: number[];
 }
 
 /** The commands a client knows about. */
