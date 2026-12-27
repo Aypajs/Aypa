@@ -1,3 +1,8 @@
+/**
+ * The tools for testing a bot.
+ *
+ * @module aypa/testing
+ */
 import type { Client } from "../client.js";
 import { AypaError } from "../errors.js";
 import { testMode } from "../test-mode.js";

@@ -9,7 +9,7 @@ import { Message } from "../structures/message.js";
 import { type PermissionInput, Permissions, resolvePermissions } from "../structures/permissions.js";
 import { Role } from "../structures/role.js";
 import type { User } from "../structures/user.js";
-import type { ClientAccess, Simulation } from "../test-mode.js";
+import type { ClientAccess } from "../test-mode.js";
 import type { GatewayEvents, GatewayPacket, RawCommandOption, RawInteraction, RawMessage, RawResolved, RawSelect, RawSubmittedField } from "../types/index.js";
 import type { Method } from "../rest/rest.js";
 import { copy, FakeDiscord, pattern, Refusal, type TestAnswer, type TestRequest } from "./discord.js";
@@ -110,7 +110,7 @@ interface Job {
 type LooseInteraction = Record<string, unknown> & { type: number; data: object };
 
 /** A bot in a test, in a server with one channel. Made by `testBot()`. */
-export class TestBot implements Simulation {
+export class TestBot {
   readonly client: Client;
   readonly #access: ClientAccess;
   readonly #discord: FakeDiscord;

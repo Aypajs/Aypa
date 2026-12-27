@@ -1,3 +1,8 @@
+/**
+ * The plugin for playing audio.
+ *
+ * @module aypa/voice
+ */
 import type { Client } from "../client.js";
 import { AypaError } from "../errors.js";
 import type { Plugin } from "../plugin.js";

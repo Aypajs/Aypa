@@ -1,3 +1,8 @@
+/**
+ * The library itself: `import { Client } from "aypa"`.
+ *
+ * @module aypa
+ */
 export type { CacheOptions } from "./cache.js";
 export { Client, type ClientOptions, type EditProfileOptions } from "./client.js";
 export type {

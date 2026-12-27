@@ -6,8 +6,7 @@
     "strict": true,
     "noEmit": true,
     "allowJs": true,
-    "checkJs": true,
-    "skipLibCheck": true
+    "checkJs": true
   },
   "files": ["usage.ts", "discord.ts", "../../examples/daily.mjs", "../../examples/music.mjs", "../../examples/tickets.mjs"],
   "include": ["docs-tmp/*.ts"]
