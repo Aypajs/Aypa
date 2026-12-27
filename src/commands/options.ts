@@ -4,7 +4,7 @@ import type { Member } from "../structures/member.js";
 import type { Role } from "../structures/role.js";
 import type { User } from "../structures/user.js";
 import type { Translations } from "./registry.js";
-import type { RawAttachment } from "../types/index.js";
+import type { RawAttachment, RawFileType } from "../types/index.js";
 
 const OPTION_TYPES = {
   string: 3,
@@ -58,12 +58,18 @@ export interface ChannelOption extends OptionBase {
   channelTypes?: readonly number[];
 }
 
-export interface OtherOption extends OptionBase {
-  /** "member" gives you a user's server profile, or undefined if they are not in the server. */
-  type: "boolean" | "user" | "member" | "role" | "mentionable" | "attachment";
+export interface AttachmentOption extends OptionBase {
+  type: "attachment";
+  /** Which files can be picked: "image", "video", "audio", or extensions such as ".pdf". Only checks the name. */
+  fileTypes?: readonly RawFileType[];
 }
 
-export type CommandOption = StringOption | NumberOption | ChannelOption | OtherOption;
+export interface OtherOption extends OptionBase {
+  /** "member" gives you a user's server profile, or undefined if they are not in the server. */
+  type: "boolean" | "user" | "member" | "role" | "mentionable";
+}
+
+export type CommandOption = StringOption | NumberOption | ChannelOption | AttachmentOption | OtherOption;
 
 interface OptionTypes {
   string: string;
@@ -113,6 +119,7 @@ export function optionsBody(options: Record<string, CommandOption> = {}): Option
       ...(option.type === "string" && { min_length: option.minLength, max_length: option.maxLength }),
       ...((option.type === "integer" || option.type === "number") && { min_value: option.min, max_value: option.max }),
       ...(option.type === "channel" && { channel_types: option.channelTypes }),
+      ...(option.type === "attachment" && { file_types: option.fileTypes }),
     }))
     .sort((a, b) => Number(b.required) - Number(a.required));
 }

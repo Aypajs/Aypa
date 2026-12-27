@@ -128,6 +128,11 @@ export abstract class BaseInteraction<Raw extends RawInteraction = RawInteractio
     }
   }
 
+  /** Whether the user got an answer, and not only a `defer()`. @internal */
+  get answered(): boolean {
+    return this.#response === "sent";
+  }
+
   /** @internal */
   protected requireReply(): void {
     if (!this.#response) throw new AypaError("This interaction has no reply yet. Use reply() or defer() first");
@@ -190,6 +195,19 @@ export abstract class ReplyableInteraction<Raw extends RawInteraction = RawInter
       files: filesOf(message),
     });
     return this.wrap(raw);
+  }
+
+  /** Shows a message in whichever way is still possible, and privately unless `defer()` was public. @internal */
+  async notify(message: string | ReplyOptions): Promise<void> {
+    const { ephemeral = true, ...options }: ReplyOptions = typeof message === "string" ? { content: message } : message;
+    if (!this.responded) await this.reply({ ...options, ephemeral });
+    else if (this.isWaiting) await this.editReply(options);
+    else await this.followUp({ ...options, ephemeral });
+  }
+
+  /** Whether the user sees "thinking…" now. @internal */
+  get isWaiting(): boolean {
+    return this.responded && !this.answered;
   }
 
   /** @internal */

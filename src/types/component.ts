@@ -44,6 +44,9 @@ export interface RawSelect {
   required?: boolean;
 }
 
+/** A kind of file, or an extension such as `.pdf`. */
+export type RawFileType = "image" | "video" | "audio" | `.${string}`;
+
 /** Only in forms. */
 export interface RawFileUpload {
   type: 19;
@@ -51,6 +54,52 @@ export interface RawFileUpload {
   custom_id: string;
   min_values?: number;
   max_values?: number;
+  required?: boolean;
+  file_types?: RawFileType[];
+}
+
+export interface RawChoice {
+  value: string;
+  label: string;
+  description?: string;
+  default?: boolean;
+}
+
+/** Only in forms. */
+export interface RawRadioGroup {
+  type: 21;
+  id?: number;
+  custom_id: string;
+  options: RawChoice[];
+  required?: boolean;
+}
+
+/** Only in forms. */
+export interface RawCheckboxGroup {
+  type: 22;
+  id?: number;
+  custom_id: string;
+  options: RawChoice[];
+  min_values?: number;
+  max_values?: number;
+  required?: boolean;
+}
+
+/** Only in forms. */
+export interface RawCheckbox {
+  type: 23;
+  id?: number;
+  custom_id: string;
+  default?: boolean;
+}
+
+/** Only in forms. */
+export interface RawColorPicker {
+  type: 28;
+  id?: number;
+  custom_id: string;
+  /** An RGB number, such as `0x439cfb`. */
+  default?: number;
   required?: boolean;
 }
 
@@ -67,10 +116,29 @@ export interface RawTextInput {
   max_length?: number;
 }
 
+export interface RawMenuItem {
+  type: 26;
+  id?: number;
+  /** 1 default, 2 danger, 3 link. */
+  style?: 1 | 2 | 3;
+  custom_id?: string;
+  url?: string;
+  label: string;
+  description?: string;
+  emoji?: RawComponentEmoji;
+  disabled?: boolean;
+}
+
+export interface RawOverflowMenu {
+  type: 25;
+  id?: number;
+  groups: { label?: string; components: RawMenuItem[] }[];
+}
+
 export interface RawActionRow {
   type: 1;
   id?: number;
-  components: (RawButton | RawSelect)[];
+  components: (RawButton | RawSelect | RawOverflowMenu)[];
 }
 
 interface RawMedia {
@@ -89,13 +157,15 @@ export interface RawThumbnail {
   media: RawMedia;
   description?: string | null;
   spoiler?: boolean;
+  /** 0 large and 2 medium, which shrink on small screens; 1 large, 3 medium and 4 small, which do not. */
+  size?: 0 | 1 | 2 | 3 | 4;
 }
 
 export interface RawSection {
   type: 9;
   id?: number;
   components: RawTextDisplay[];
-  accessory: RawButton | RawThumbnail;
+  accessory: RawButton | RawThumbnail | RawOverflowMenu;
 }
 
 export interface RawMediaGallery {
@@ -118,27 +188,38 @@ export interface RawSeparator {
   spacing?: 1 | 2;
 }
 
+type RawPart = RawActionRow | RawTextDisplay | RawSection | RawMediaGallery | RawFile | RawSeparator;
+
+export interface RawCollapsible {
+  type: 24;
+  id?: number;
+  items: { label: string; description?: string; expanded?: boolean; components: RawPart[] }[];
+}
+
 export interface RawContainer {
   type: 17;
   id?: number;
-  components: (RawActionRow | RawTextDisplay | RawSection | RawMediaGallery | RawFile | RawSeparator)[];
+  components: (RawPart | RawCollapsible)[];
   accent_color?: number | null;
   spoiler?: boolean;
 }
 
 /** Anything that can be at the top level of a message. All but rows need the components flag (`1 << 15`). */
-export type RawMessageComponent =
-  | RawActionRow
-  | RawTextDisplay
-  | RawSection
-  | RawMediaGallery
-  | RawFile
-  | RawSeparator
-  | RawContainer;
+export type RawMessageComponent = RawPart | RawCollapsible | RawContainer;
+
+/** Anything a form can ask for. */
+export type RawFormField =
+  | RawTextInput
+  | RawSelect
+  | RawFileUpload
+  | RawRadioGroup
+  | RawCheckboxGroup
+  | RawCheckbox
+  | RawColorPicker;
 
 /** The body for opening a form. */
 export interface RawModal {
   custom_id: string;
   title: string;
-  components: { type: 18; label: string; description?: string; component: RawTextInput | RawSelect | RawFileUpload }[];
+  components: { type: 18; label: string; description?: string; component: RawFormField }[];
 }

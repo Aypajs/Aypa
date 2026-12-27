@@ -12,6 +12,53 @@ export interface RawEmoji {
   available?: boolean;
 }
 
+/** Which fields are set depends on the rule's `trigger_type`. */
+export interface RawAutoModTrigger {
+  keyword_filter?: string[];
+  regex_patterns?: string[];
+  /** 1 profanity, 2 sexual content, 3 slurs. */
+  presets?: number[];
+  allow_list?: string[];
+  mention_total_limit?: number;
+  mention_raid_protection_enabled?: boolean;
+}
+
+export interface RawAutoModAction {
+  /** 1 block the message, 2 send an alert, 3 time out, 4 block the member. */
+  type: number;
+  metadata?: { channel_id?: string; duration_seconds?: number; custom_message?: string | null };
+}
+
+export interface RawAutoModRule {
+  id: string;
+  guild_id: string;
+  name: string;
+  creator_id: string;
+  /** 1 for messages, 2 for member profiles. */
+  event_type: number;
+  /** 1 keywords, 3 spam, 4 Discord's word lists, 5 mentions, 6 member profiles. */
+  trigger_type: number;
+  trigger_metadata: RawAutoModTrigger;
+  actions: RawAutoModAction[];
+  enabled: boolean;
+  exempt_roles: string[];
+  exempt_channels: string[];
+}
+
+export interface RawAutoModExecution {
+  guild_id: string;
+  action: RawAutoModAction;
+  rule_id: string;
+  rule_trigger_type: number;
+  user_id: string;
+  channel_id?: string;
+  message_id?: string;
+  alert_system_message_id?: string;
+  content?: string;
+  matched_keyword: string | null;
+  matched_content?: string | null;
+}
+
 export interface RawSticker {
   id: string;
   name: string;

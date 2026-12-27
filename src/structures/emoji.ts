@@ -23,18 +23,12 @@ export interface EmojiChange {
   old: Emoji[] | undefined;
 }
 
-/** A server's own emoji. */
-export class Emoji {
-  readonly #client: Client;
-
+/** What server emojis and the bot's own emojis have in common. */
+abstract class CustomEmoji {
   constructor(
-    client: Client,
-    readonly guildId: string,
     /** The data exactly as Discord sent it. */
     readonly raw: RawEmoji,
-  ) {
-    this.#client = client;
-  }
+  ) {}
 
   get id(): string {
     return this.raw.id!;
@@ -52,8 +46,27 @@ export class Emoji {
     return `https://cdn.discordapp.com/emojis/${this.id}.${this.animated ? "gif" : "png"}`;
   }
 
+  /** Shows the emoji when put in a message. */
+  toString(): string {
+    return `<${this.animated ? "a" : ""}:${this.name}:${this.id}>`;
+  }
+}
+
+/** A server's own emoji. */
+export class Emoji extends CustomEmoji {
+  readonly #client: Client;
+
+  constructor(
+    client: Client,
+    readonly guildId: string,
+    raw: RawEmoji,
+  ) {
+    super(raw);
+    this.#client = client;
+  }
+
   async edit(options: EditEmojiOptions): Promise<Emoji> {
-    const raw = await this.#client.rest.patch<RawEmoji>(this.#path, {
+    const raw = await this.#client.rest.patch<RawEmoji>(`/guilds/${this.guildId}/emojis/${this.id}`, {
       body: { name: options.name, roles: options.roles },
       reason: options.reason,
     });
@@ -61,16 +74,28 @@ export class Emoji {
   }
 
   async delete(reason?: string): Promise<void> {
-    await this.#client.rest.delete(this.#path, { reason });
+    await this.#client.rest.delete(`/guilds/${this.guildId}/emojis/${this.id}`, { reason });
+  }
+}
+
+/** An emoji that belongs to the bot, which can use it in every server. */
+export class AppEmoji extends CustomEmoji {
+  readonly #client: Client;
+  readonly #list: string;
+
+  /** @internal */
+  constructor(client: Client, list: string, raw: RawEmoji) {
+    super(raw);
+    this.#client = client;
+    this.#list = list;
   }
 
-  /** Shows the emoji when put in a message. */
-  toString(): string {
-    return `<${this.animated ? "a" : ""}:${this.name}:${this.id}>`;
+  async edit({ name }: { name: string }): Promise<AppEmoji> {
+    return new AppEmoji(this.#client, this.#list, await this.#client.rest.patch<RawEmoji>(`${this.#list}/${this.id}`, { body: { name } }));
   }
 
-  get #path(): string {
-    return `/guilds/${this.guildId}/emojis/${this.id}`;
+  async delete(): Promise<void> {
+    await this.#client.rest.delete(`${this.#list}/${this.id}`);
   }
 }
 

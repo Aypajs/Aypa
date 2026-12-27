@@ -1,8 +1,11 @@
 import type { Client } from "../client.js";
-import type { RawChannel, RawInvite, RawMessage, RawWebhook } from "../types/index.js";
+import { emojiBody, emojiName } from "../components/emoji.js";
+import { segment } from "../rest/route.js";
+import type { RawChannel, RawInvite, RawMember, RawMessage, RawThreadMember, RawWebhook } from "../types/index.js";
 import type { WaitOptions } from "../waiters.js";
 import type { Guild } from "./guild.js";
 import { Invite, inviteBody, type InviteOptions } from "./invite.js";
+import { Member } from "./member.js";
 import { type FetchMessagesOptions, filesOf, Message, messageBody, type MessageOptions } from "./message.js";
 import { type PermissionInput, resolvePermissions } from "./permissions.js";
 import type { VoiceState } from "./voice.js";
@@ -15,6 +18,39 @@ export interface PermissionOverwrite {
   type: "role" | "member";
   allow?: PermissionInput;
   deny?: PermissionInput;
+}
+
+export interface ForumTagOptions {
+  /** Set for tags that already exist. */
+  id?: string;
+  /** Up to 20 characters. */
+  name: string;
+  /** A unicode emoji ("👍") or a custom one ("name:id"). */
+  emoji?: string | null;
+  /** Only members with the `ManageThreads` permission can use it. Default: false. */
+  moderated?: boolean;
+}
+
+/** A tag that people can put on posts in a forum channel. */
+export interface ForumTag extends Required<ForumTagOptions> {}
+
+export interface FetchArchivedThreadsOptions {
+  /** Fetch private threads instead of public ones. Needs the `ManageThreads` permission. */
+  private?: boolean;
+  /** Up to 100. */
+  limit?: number;
+  /** Only threads that were archived before this. */
+  before?: Date;
+}
+
+/** A thread that was deleted. */
+export interface DeletedThread {
+  id: string;
+  guildId: string;
+  /** The channel it was in. */
+  parentId: string;
+  /** Undefined if it was not cached, for example because it was archived. */
+  thread: Channel | undefined;
 }
 
 export interface EditChannelOptions {
@@ -30,6 +66,15 @@ export interface EditChannelOptions {
   userLimit?: number;
   /** Replaces all existing overwrites. */
   permissionOverwrites?: readonly PermissionOverwrite[];
+  /**
+   * Forum channels only: the tags people can put on posts, up to 20. Replaces all existing tags, so
+   * include the ones from `channel.availableTags` that you want to keep.
+   */
+  availableTags?: readonly ForumTagOptions[];
+  /** Forum posts only: the IDs of the post's tags, up to 5. Replaces the existing ones. */
+  tags?: readonly string[];
+  /** Forum posts only: keep the post at the top. A forum has one pinned post. */
+  pinned?: boolean;
   /** Threads only. */
   archived?: boolean;
   /** Threads only. */
@@ -38,7 +83,7 @@ export interface EditChannelOptions {
   reason?: string;
 }
 
-export interface CreateChannelOptions extends Omit<EditChannelOptions, "archived" | "locked"> {
+export interface CreateChannelOptions extends Omit<EditChannelOptions, "archived" | "locked" | "tags" | "pinned"> {
   name: string;
   /** Discord's channel type number: 0 text, 2 voice, 4 category, 5 announcement, 13 stage, 15 forum. Default: 0. */
   type?: number;
@@ -70,6 +115,8 @@ export interface MessageWaitOptions extends WaitOptions<[message: Message]> {
 
 /** Marks a channel whose details Discord leaves out, because the bot cannot see it. */
 const HIDDEN_FLAG = 1 << 17;
+/** Marks a post that stays at the top of its forum. */
+const PINNED_FLAG = 1 << 1;
 
 /** A channel, category or thread. */
 export class Channel {
@@ -136,9 +183,54 @@ export class Channel {
     return this.type >= 10 && this.type <= 12;
   }
 
+  /** Threads: whether it was closed or had no activity for a while. Someone writing in it opens it again. */
+  get archived(): boolean {
+    return this.raw.thread_metadata?.archived ?? false;
+  }
+
+  /** Threads: whether only moderators can open it again. */
+  get locked(): boolean {
+    return this.raw.thread_metadata?.locked ?? false;
+  }
+
+  /** Threads: when it was archived. Null if it is active. */
+  get archivedAt(): Date | null {
+    return this.archived ? new Date(this.raw.thread_metadata!.archive_timestamp) : null;
+  }
+
+  /** Threads: the ID of the user who started it. */
+  get ownerId(): string | null {
+    return this.raw.owner_id ?? null;
+  }
+
+  /** Forum posts: whether it stays at the top. */
+  get pinned(): boolean {
+    return ((this.raw.flags ?? 0) & PINNED_FLAG) !== 0;
+  }
+
+  /** Forum posts: the IDs of its tags. Their names are in the forum's `availableTags`. */
+  get tagIds(): string[] {
+    return this.raw.applied_tags ?? [];
+  }
+
+  /** Forum channels: the tags people can put on posts. */
+  get availableTags(): ForumTag[] {
+    return (this.raw.available_tags ?? []).map(({ id, name, moderated, emoji_id, emoji_name }) => ({
+      id,
+      name,
+      moderated,
+      emoji: emoji_id || emoji_name ? emojiName({ id: emoji_id, name: emoji_name }) : null,
+    }));
+  }
+
   /** Who is in this voice channel. Needs the `guildVoiceStates` intent and the server to be cached. */
   get voiceStates(): VoiceState[] {
     return [...(this.guild?.voiceStates.values() ?? [])].filter(({ channelId }) => channelId === this.id);
+  }
+
+  /** Shows that the bot is typing, for 10 seconds or until it sends a message. */
+  async sendTyping(): Promise<void> {
+    await this.#client.rest.post(`/channels/${this.id}/typing`);
   }
 
   send(message: string | MessageOptions): Promise<Message> {
@@ -199,6 +291,46 @@ export class Channel {
     return new Channel(this.#client, raw);
   }
 
+  /**
+   * The archived threads of this channel or forum, the last archived first. For more, pass the last
+   * `archivedAt` as `before`. Active threads are in `guild.channels`.
+   */
+  async fetchArchivedThreads(options: FetchArchivedThreadsOptions = {}): Promise<Channel[]> {
+    const kind = options.private ? "private" : "public";
+    const { threads } = await this.#client.rest.get<{ threads: RawChannel[] }>(`/channels/${this.id}/threads/archived/${kind}`, {
+      query: { limit: options.limit, before: options.before?.toISOString() },
+    });
+    return threads.map((raw) => new Channel(this.#client, raw));
+  }
+
+  /** Adds the bot to this thread. */
+  async joinThread(): Promise<void> {
+    await this.#client.rest.put(`/channels/${this.id}/thread-members/@me`);
+  }
+
+  /** Removes the bot from this thread. */
+  async leaveThread(): Promise<void> {
+    await this.#client.rest.delete(`/channels/${this.id}/thread-members/@me`);
+  }
+
+  /** Adds someone to this thread. */
+  async addThreadMember(userId: string): Promise<void> {
+    await this.#client.rest.put(`/channels/${this.id}/thread-members/${segment(userId)}`);
+  }
+
+  /** Needs the `ManageThreads` permission, unless the bot started this thread and it is private. */
+  async removeThreadMember(userId: string): Promise<void> {
+    await this.#client.rest.delete(`/channels/${this.id}/thread-members/${segment(userId)}`);
+  }
+
+  /** Who is in this thread, up to 100 at a time in order of user ID. Needs the `guildMembers` intent. */
+  async fetchThreadMembers({ limit = 100, after }: { limit?: number; after?: string } = {}): Promise<Member[]> {
+    const members = await this.#client.rest.get<(RawThreadMember & { member: RawMember })[]>(`/channels/${this.id}/thread-members`, {
+      query: { with_member: true, limit, after },
+    });
+    return members.map(({ member }) => new Member(this.#client, this.guildId ?? "", member));
+  }
+
   /** Needs the `CreateInstantInvite` permission. */
   async createInvite(options: InviteOptions = {}): Promise<Invite> {
     const raw = await this.#client.rest.post<RawInvite>(`/channels/${this.id}/invites`, {
@@ -231,7 +363,7 @@ export class Channel {
 
   async edit(options: EditChannelOptions): Promise<Channel> {
     const raw = await this.#client.rest.patch<RawChannel>(`/channels/${this.id}`, {
-      body: channelBody(options),
+      body: { ...channelBody(options), flags: this.#flags(options.pinned) },
       reason: options.reason,
     });
     return new Channel(this.#client, raw);
@@ -244,6 +376,12 @@ export class Channel {
   /** Links to the channel when put in a message. */
   toString(): string {
     return `<#${this.id}>`;
+  }
+
+  /** The flags after pinning or unpinning, keeping the others. */
+  #flags(pinned: boolean | undefined): number | undefined {
+    const flags = this.raw.flags ?? 0;
+    return pinned === undefined ? undefined : pinned ? flags | PINNED_FLAG : flags & ~PINNED_FLAG;
   }
 }
 
@@ -261,6 +399,8 @@ export function channelBody(options: EditChannelOptions & { type?: number }): ob
     nsfw: options.nsfw,
     rate_limit_per_user: options.slowmode,
     user_limit: options.userLimit,
+    available_tags: options.availableTags?.map(tagBody),
+    applied_tags: options.tags,
     archived: options.archived,
     locked: options.locked,
     permission_overwrites: options.permissionOverwrites?.map(({ id, type, allow = 0n, deny = 0n }) => ({
@@ -270,4 +410,9 @@ export function channelBody(options: EditChannelOptions & { type?: number }): ob
       deny: String(resolvePermissions(deny)),
     })),
   };
+}
+
+function tagBody({ id, name, emoji, moderated }: ForumTagOptions): object {
+  const own = emojiBody(emoji ?? undefined);
+  return { id, name, moderated, emoji_id: own?.id ?? null, emoji_name: own && !own.id ? own.name : null };
 }

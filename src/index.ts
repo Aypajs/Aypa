@@ -5,6 +5,7 @@ export {
   type ClientOptions,
   type DeletedMessage,
   type DeletedRole,
+  type ErrorReply,
   type GuildUser,
   type InteractionHandler,
   type PollVote,
@@ -13,6 +14,7 @@ export {
   type WaitableEvent,
 } from "./client.js";
 export type {
+  AttachmentOption,
   Autocomplete,
   ChannelOption,
   CommandOption,
@@ -21,9 +23,10 @@ export type {
   OtherOption,
   StringOption,
 } from "./commands/options.js";
-export type { Locale, MessageCommand, SlashCommand, Translations, UserCommand } from "./commands/registry.js";
+export type { CommandCheck, Cooldown, Locale, MessageCommand, SlashCommand, Translations, UserCommand } from "./commands/registry.js";
 export { button, type ButtonOptions } from "./components/button.js";
 export {
+  collapsible,
   container,
   file,
   gallery,
@@ -31,15 +34,29 @@ export {
   separator,
   text,
   thumbnail,
+  type CollapsibleItem,
   type ContainerOptions,
   type GalleryItem,
   type MediaOptions,
   type SeparatorOptions,
+  type ThumbnailOptions,
 } from "./components/layout.js";
-export type { ModalField, ModalFields, ModalFileField, ModalMenuField, ModalOptions } from "./components/modal.js";
+export type {
+  ModalCheckboxesField,
+  ModalCheckboxField,
+  ModalChoice,
+  ModalColorField,
+  ModalField,
+  ModalFields,
+  ModalFileField,
+  ModalMenuField,
+  ModalOptions,
+  ModalRadioField,
+} from "./components/modal.js";
+export { overflow, type OverflowGroup, type OverflowItem } from "./components/overflow.js";
 export { row } from "./components/row.js";
 export { select, type SelectOption, type SelectOptions } from "./components/select.js";
-export { AypaError, DiscordAPIError, GatewayError, RateLimitError } from "./errors.js";
+export { AypaError, CooldownError, DiscordAPIError, GatewayError, RateLimitError, UserError } from "./errors.js";
 export type { DisconnectInfo } from "./gateway/gateway.js";
 export { Intents, type IntentName } from "./gateway/intents.js";
 export type { ShardOptions } from "./gateway/shards.js";
@@ -66,15 +83,27 @@ export {
   type FetchAuditLogOptions,
 } from "./structures/audit-log.js";
 export {
+  AutoModRule,
+  type AutoModAction,
+  type AutoModPreset,
+  type AutoModRuleOptions,
+  type AutoModTrigger,
+  type EditAutoModRuleOptions,
+} from "./structures/auto-mod.js";
+export {
   Channel,
   type CreateChannelOptions,
   type CreateThreadOptions,
+  type DeletedThread,
   type EditChannelOptions,
+  type FetchArchivedThreadsOptions,
+  type ForumTag,
+  type ForumTagOptions,
   type MessageWaitOptions,
   type PermissionOverwrite,
   type ThreadOptions,
 } from "./structures/channel.js";
-export { Emoji, type EditEmojiOptions, type EmojiChange, type EmojiOptions } from "./structures/emoji.js";
+export { AppEmoji, Emoji, type EditEmojiOptions, type EmojiChange, type EmojiOptions } from "./structures/emoji.js";
 export { Guild, type EditGuildOptions, type RawGuildInfo } from "./structures/guild.js";
 export { Invite, type DeletedInvite, type InviteOptions } from "./structures/invite.js";
 export { Member, type BanOptions, type TimeoutOptions } from "./structures/member.js";

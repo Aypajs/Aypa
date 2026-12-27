@@ -14,6 +14,11 @@ export class ComponentInteraction extends FormInteraction<RawComponentInteractio
     return this.raw.data.values ?? [];
   }
 
+  /** After `deferUpdate()` there is no "thinking…", and `editReply()` would replace the message. @internal */
+  override get isWaiting(): boolean {
+    return super.isWaiting && this.replyId !== this.raw.message.id;
+  }
+
   /** The message the component is on. */
   get message(): Message {
     return this.wrap(this.raw.message);

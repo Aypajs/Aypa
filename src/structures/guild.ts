@@ -1,8 +1,9 @@
 import type { Client } from "../client.js";
-import { AypaError } from "../errors.js";
+import { AypaError, DiscordAPIError } from "../errors.js";
 import { segment } from "../rest/route.js";
 import type {
   RawAuditLog,
+  RawAutoModRule,
   RawChannel,
   RawEmoji,
   RawGuild,
@@ -15,10 +16,11 @@ import type {
   RawWebhook,
 } from "../types/index.js";
 import { AuditLogActions, AuditLogEntry, type FetchAuditLogOptions } from "./audit-log.js";
+import { AutoModRule, autoModRuleBody, type AutoModRuleOptions } from "./auto-mod.js";
 import { Channel, channelBody, type CreateChannelOptions } from "./channel.js";
 import { Emoji, emojiCreateBody, type EmojiOptions } from "./emoji.js";
 import { Invite } from "./invite.js";
-import { type BanOptions, banUser, Member } from "./member.js";
+import { banBody, type BanOptions, banUser, Member } from "./member.js";
 import { Role, roleBody, type RoleOptions } from "./role.js";
 import { ScheduledEvent, scheduledEventBody, type ScheduledEventOptions } from "./scheduled-event.js";
 import { User } from "./user.js";
@@ -27,6 +29,10 @@ import { Webhook } from "./webhook.js";
 
 /** The most members Discord returns at once. */
 const MEMBER_PAGE = 1000;
+/** The most users Discord bans at once. */
+const BAN_BATCH = 200;
+/** Discord's error code for when none of the users could be banned. */
+const NOBODY_BANNED = 500000;
 
 export interface EditGuildOptions {
   name?: string;
@@ -155,9 +161,39 @@ export class Guild {
     return channels.map((raw) => new Channel(this.#client, raw));
   }
 
+  /** Asks Discord for all active threads the bot can see. Use `channels` instead if the server is cached. */
+  async fetchActiveThreads(): Promise<Channel[]> {
+    const { threads } = await this.#client.rest.get<{ threads: RawChannel[] }>(`/guilds/${this.id}/threads/active`);
+    return threads.map((raw) => new Channel(this.#client, raw));
+  }
+
   /** Works for any user, also if they are not in the server. */
   ban(userId: string, options?: BanOptions): Promise<void> {
     return banUser(this.#client, this.id, userId, options);
+  }
+
+  /**
+   * Bans any number of users, and tells which ones could not be banned, for example because they
+   * already are. Needs the `BanMembers` and `ManageGuild` permissions.
+   */
+  async banMany(userIds: readonly string[], options: BanOptions = {}): Promise<{ banned: string[]; failed: string[] }> {
+    const ids = [...new Set(userIds)];
+    const result = { banned: [] as string[], failed: [] as string[] };
+    for (let i = 0; i < ids.length; i += BAN_BATCH) {
+      const batch = ids.slice(i, i + BAN_BATCH);
+      try {
+        const { banned_users, failed_users } = await this.#client.rest.post<{ banned_users: string[]; failed_users: string[] }>(
+          `/guilds/${this.id}/bulk-ban`,
+          { body: { user_ids: batch, ...banBody(options) }, reason: options.reason },
+        );
+        result.banned.push(...banned_users);
+        result.failed.push(...failed_users);
+      } catch (error) {
+        if (!(error instanceof DiscordAPIError && error.code === NOBODY_BANNED)) throw error;
+        result.failed.push(...batch);
+      }
+    }
+    return result;
   }
 
   async unban(userId: string, reason?: string): Promise<void> {
@@ -183,6 +219,21 @@ export class Guild {
     });
     const users = new Map(log.users.map((raw) => [raw.id, new User(raw)]));
     return log.audit_log_entries.map((raw) => new AuditLogEntry(this.id, raw, users.get(raw.user_id ?? "") ?? null));
+  }
+
+  /** The server's AutoMod rules. Needs the `ManageGuild` permission. */
+  async fetchAutoModRules(): Promise<AutoModRule[]> {
+    const rules = await this.#client.rest.get<RawAutoModRule[]>(`/guilds/${this.id}/auto-moderation/rules`);
+    return rules.map((raw) => new AutoModRule(this.#client, raw));
+  }
+
+  /** Needs the `ManageGuild` permission, and `ModerateMembers` for rules with a timeout. */
+  async createAutoModRule(options: AutoModRuleOptions): Promise<AutoModRule> {
+    const raw = await this.#client.rest.post<RawAutoModRule>(`/guilds/${this.id}/auto-moderation/rules`, {
+      body: autoModRuleBody(options),
+      reason: options.reason,
+    });
+    return new AutoModRule(this.#client, raw);
   }
 
   /** The invites of all channels. Needs the `ManageGuild` permission. */

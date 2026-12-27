@@ -3,6 +3,27 @@ export class AypaError extends Error {
   override name = "AypaError";
 }
 
+/**
+ * An error for the person who used a command, button or form, not for you. Throw it in a handler to
+ * privately show them the message. It is not emitted as an "error" event.
+ */
+export class UserError extends AypaError {
+  override name = "UserError";
+}
+
+/** Someone used a command again before its cooldown was over. */
+export class CooldownError extends UserError {
+  override name = "CooldownError";
+
+  constructor(
+    /** Milliseconds until they can use it again. */
+    readonly retryAfter: number,
+  ) {
+    // Discord shows this as "in 8 seconds", in the person's own language.
+    super(`You can use this again <t:${Math.ceil((Date.now() + retryAfter) / 1000)}:R>.`);
+  }
+}
+
 /** Discord answered a request with an error. */
 export class DiscordAPIError extends AypaError {
   override name = "DiscordAPIError";

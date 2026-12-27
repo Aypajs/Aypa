@@ -182,6 +182,11 @@ export class Message {
     return new Message(this.#client, raw);
   }
 
+  /** Sends a message in an announcement channel on to all channels that follow it. */
+  async publish(): Promise<Message> {
+    return new Message(this.#client, await this.#client.rest.post(`${this.#path}/crosspost`));
+  }
+
   /** Reacts with a unicode emoji ("👍") or a custom one ("name:id"). */
   react(emoji: string): Promise<void> {
     return this.#client.addReaction(this.channelId, this.id, emoji);
@@ -263,6 +268,10 @@ export function messageBody(
   }
   if (layout && (options.poll || options.stickers?.length)) {
     throw new AypaError("A message with a layout cannot have a poll or stickers. Send them in another message");
+  }
+  const overflows = options.components?.some((part) => part.type === 1 && part.components.some(({ type }) => type === 25));
+  if (overflows && !editing && !((options.flags ?? 0) & LAYOUT_FLAG)) {
+    throw new AypaError("Overflow menus only work in a layout. Use layout instead of components");
   }
   // Discord refuses to turn a message into a layout while it still has these.
   const cleared = layout && editing ? null : undefined;

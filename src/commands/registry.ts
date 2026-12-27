@@ -1,4 +1,4 @@
-import { AypaError } from "../errors.js";
+import { AypaError, CooldownError, UserError } from "../errors.js";
 import type { AutocompleteInteraction } from "../interactions/autocomplete.js";
 import type { CommandInteraction } from "../interactions/command.js";
 import type { Message } from "../structures/message.js";
@@ -15,6 +15,18 @@ export type Locale =
 /** A text in other languages. People with another language see the normal one. */
 export type Translations = { readonly [L in Locale]?: string };
 
+/**
+ * Decides whether a command runs. Return true to go on, or a text that tells the person why not.
+ * False shows them a standard text.
+ */
+export type CommandCheck = (interaction: CommandInteraction) => boolean | string | Promise<boolean | string>;
+
+export interface Cooldown {
+  seconds: number;
+  /** Who has to wait: the person, everyone in the channel, or everyone in the server. Default: "user". */
+  per?: "user" | "channel" | "guild";
+}
+
 interface CommandSettings {
   /** Who sees the command at first, as the permissions they need. Server admins can change this. */
   defaultMemberPermissions?: PermissionInput;
@@ -29,6 +41,10 @@ interface CommandSettings {
   userInstall?: boolean;
   /** The name in other languages. For subcommands, translate all parts: `"tag add"` and `"etikett neu"`. */
   nameTranslations?: Translations;
+  /** Run one after another before the command. It only runs if all of them return true. */
+  checks?: readonly CommandCheck[];
+  /** How long to wait before using the command again, in seconds. Forgotten when the bot restarts. */
+  cooldown?: number | Cooldown;
 }
 
 export interface SlashCommand<O extends Record<string, CommandOption>> extends CommandSettings {
@@ -72,11 +88,16 @@ interface CommandBody extends Partial<OptionBody> {
 /** The commands a client knows about. */
 export class Commands {
   readonly #commands = new Map<string, StoredCommand>();
+  /** When each cooldown ends, by command and then by who has to wait. The first ones end first. */
+  readonly #cooldowns = new Map<StoredCommand, Map<string, number>>();
 
   add(command: StoredCommand): void {
     const type = command.type ?? "slash";
     const key = `${type}:${command.name}`;
     if (this.#commands.has(key)) throw new AypaError(`The command "${command.name}" is already registered`);
+    const { cooldown } = command;
+    const seconds = typeof cooldown === "object" ? cooldown.seconds : cooldown;
+    if (seconds !== undefined && !(seconds > 0)) throw new AypaError(`The cooldown of "${command.name}" has to be above 0, got ${seconds}`);
     if (type === "slash") {
       const [root, ...path] = command.name.split(" ");
       if (path.length > 2) throw new AypaError(`"${command.name}" has too many parts. Discord allows up to three`);
@@ -107,7 +128,28 @@ export class Commands {
     const command = this.#commands.get(`${type}:${interaction.commandName}`);
     if (!command) return;
     const input = command.type === "user" || command.type === "message" ? interaction.target : slashInput(command.options, interaction);
+    for (const check of command.checks ?? []) {
+      const result = await check(interaction);
+      if (result !== true) throw new UserError(result || "You cannot use this command.");
+    }
+    if (command.cooldown) this.#cool(command, command.cooldown, interaction);
     await command.run(interaction, input as never);
+  }
+
+  /** Starts a cooldown, or throws if there already is one. */
+  #cool(command: StoredCommand, cooldown: number | Cooldown, { user, channelId, guildId }: CommandInteraction): void {
+    const { seconds, per = "user" } = typeof cooldown === "number" ? { seconds: cooldown } : cooldown;
+    const key = { user: user.id, channel: channelId, guild: guildId }[per] ?? user.id;
+    let ends = this.#cooldowns.get(command);
+    if (!ends) this.#cooldowns.set(command, (ends = new Map()));
+    const now = performance.now();
+    for (const [other, end] of ends) {
+      if (end > now) break;
+      ends.delete(other);
+    }
+    const end = ends.get(key);
+    if (end !== undefined) throw new CooldownError(end - now);
+    ends.set(key, now + seconds * 1000);
   }
 
   async autocomplete(interaction: AutocompleteInteraction): Promise<void> {

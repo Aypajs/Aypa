@@ -239,7 +239,11 @@ function highestRole(guild: Guild, member: Member): Role | undefined {
 
 export async function banUser(client: Client, guildId: string, userId: string, options: BanOptions = {}): Promise<void> {
   await client.rest.put(`/guilds/${guildId}/bans/${segment(userId)}`, {
-    body: { delete_message_seconds: Math.round((options.deleteMessageDays ?? 0) * 86_400) },
+    body: banBody(options),
     reason: options.reason,
   });
+}
+
+export function banBody({ deleteMessageDays = 0 }: BanOptions): object {
+  return { delete_message_seconds: Math.round(deleteMessageDays * 86_400) };
 }

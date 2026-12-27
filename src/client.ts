@@ -3,12 +3,13 @@ import { Cache } from "./cache.js";
 import type { CommandOption } from "./commands/options.js";
 import { Commands, type MessageCommand, type SlashCommand, type UserCommand } from "./commands/registry.js";
 import { emojiName, emojiSegment } from "./components/emoji.js";
-import { AypaError } from "./errors.js";
+import { AypaError, UserError } from "./errors.js";
 import type { DisconnectInfo } from "./gateway/gateway.js";
 import { type IntentName, Intents, resolveIntents } from "./gateway/intents.js";
 import { type Shard, shardOf, type ShardOptions, Shards } from "./gateway/shards.js";
 import { presenceBody, type StatusOptions } from "./gateway/status.js";
 import { AutocompleteInteraction } from "./interactions/autocomplete.js";
+import type { ReplyOptions } from "./interactions/base.js";
 import { CommandInteraction } from "./interactions/command.js";
 import { ComponentInteraction } from "./interactions/component.js";
 import type { Interaction } from "./interactions/index.js";
@@ -16,8 +17,9 @@ import { ModalInteraction } from "./interactions/modal.js";
 import { Rest, type RestOptions } from "./rest/rest.js";
 import { segment } from "./rest/route.js";
 import { AuditLogEntry } from "./structures/audit-log.js";
-import { Channel } from "./structures/channel.js";
-import { Emoji, type EmojiChange } from "./structures/emoji.js";
+import { type AutoModAction, readAutoModAction } from "./structures/auto-mod.js";
+import { Channel, type DeletedThread } from "./structures/channel.js";
+import { AppEmoji, Emoji, type EmojiChange, emojiCreateBody, type EmojiOptions } from "./structures/emoji.js";
 import { Guild } from "./structures/guild.js";
 import { type DeletedInvite, Invite, inviteCode } from "./structures/invite.js";
 import { Member } from "./structures/member.js";
@@ -36,6 +38,7 @@ import type { VoiceChange } from "./structures/voice.js";
 import type {
   GatewayPacket,
   RawChannel,
+  RawEmoji,
   RawGuild,
   RawInteraction,
   RawInvite,
@@ -67,6 +70,7 @@ const NEEDED_INTENTS: { [K in keyof ClientEvents]?: readonly IntentName[] } = {
   scheduledEventUpdate: ["guildScheduledEvents"],
   scheduledEventDelete: ["guildScheduledEvents"],
   auditLogEntry: ["guildModeration"],
+  autoModAction: ["autoModerationExecution"],
 };
 
 /** How long to wait for the next server at the start. Servers with an outage never arrive. */
@@ -77,12 +81,26 @@ export interface ClientOptions {
   intents: readonly IntentName[] | number;
   /** Default mention rules for every message. `@everyone` is off unless allowed here or per message. */
   allowedMentions?: AllowedMentions;
+  /**
+   * What people see when a command, button or form fails. Return nothing to show nothing. By default,
+   * they see the message of a `UserError`, and "Something went wrong" for all other errors.
+   */
+  errorReply?: ErrorReply;
   /** Remember servers, channels and roles. Needs the `guilds` intent. Default: true. */
   cache?: boolean;
   /** How many connections to use. Only bots in many servers need more than one. Default: "auto". */
   shards?: ShardOptions;
   rest?: RestOptions;
 }
+
+/** Turns an error into a message for the person who used the command, button or form. */
+export type ErrorReply = (
+  error: Error,
+  interaction: CommandInteraction | ComponentInteraction | ModalInteraction,
+) => string | ReplyOptions | null | undefined | void;
+
+const defaultErrorReply: ErrorReply = (error) =>
+  error instanceof UserError ? error.message : "Something went wrong. Please try again later.";
 
 export interface DeletedMessage {
   id: string;
@@ -158,6 +176,11 @@ export interface ClientEvents {
   /** `old` is undefined if the channel was not cached. */
   channelUpdate: [channel: Channel, old: Channel | undefined];
   channelDelete: [channel: Channel];
+  /** Someone started a thread, or made a post in a forum. */
+  threadCreate: [thread: Channel];
+  /** Also when a thread is archived or opened again. `old` is undefined if the thread was not cached, like archived ones. */
+  threadUpdate: [thread: Channel, old: Channel | undefined];
+  threadDelete: [thread: DeletedThread];
   roleCreate: [role: Role];
   /** `old` is undefined if the role was not cached. */
   roleUpdate: [role: Role, old: Role | undefined];
@@ -189,6 +212,12 @@ export interface ClientEvents {
   scheduledEventDelete: [event: ScheduledEvent];
   /** Something was added to a server's audit log. Needs the `guildModeration` intent and the `ViewAuditLog` permission. */
   auditLogEntry: [entry: AuditLogEntry];
+  /**
+   * An AutoMod rule did something, such as blocking a message. Emitted once for each action, so a rule
+   * that blocks and alerts emits it twice. Needs the `autoModerationExecution` intent and the
+   * `ManageGuild` permission.
+   */
+  autoModAction: [action: AutoModAction];
   messageCreate: [message: Message];
   messageUpdate: [message: Message];
   /** Emitted once per message, also for bulk deletes. */
@@ -230,6 +259,7 @@ export class Client extends EventEmitter<ClientEvents> {
   #loading:
     | { ids: Set<string>; timer: NodeJS.Timeout; resolve?: () => void; reject?: (error: Error) => void }
     | undefined;
+  readonly #errorReply: ErrorReply;
   readonly #commands = new Commands();
   readonly #components = new Map<string, InteractionHandler<ComponentInteraction>>();
   readonly #modals = new Map<string, InteractionHandler<ModalInteraction>>();
@@ -245,6 +275,7 @@ export class Client extends EventEmitter<ClientEvents> {
     Object.defineProperty(this, "allowedMentions", { value: options.allowedMentions });
     Object.defineProperty(this, "waiters", { value: new Waiters() });
     this.#intents = intents;
+    this.#errorReply = options.errorReply ?? defaultErrorReply;
     const cache = options.cache ?? true;
     this.#cache = new Cache(this, cache, (intents & Intents.guildVoiceStates) !== 0);
     this.#loadsGuilds = cache && (intents & Intents.guilds) !== 0;
@@ -355,8 +386,21 @@ export class Client extends EventEmitter<ClientEvents> {
     const body = this.#commands.body(options.guildId === undefined);
     if (!body.length) throw new AypaError("There are no commands to sync. Register them with client.command() first");
     const scope = options.guildId === undefined ? "" : `/guilds/${segment(options.guildId)}`;
-    const { id } = await this.rest.get<{ id: string }>("/applications/@me");
-    await this.rest.put(`/applications/${id}${scope}/commands`, { body });
+    await this.rest.put(`${await this.#application()}${scope}/commands`, { body });
+  }
+
+  /** The bot's own emojis, which it can use in every server. */
+  async fetchEmojis(): Promise<AppEmoji[]> {
+    const path = `${await this.#application()}/emojis`;
+    const { items } = await this.rest.get<{ items: RawEmoji[] }>(path);
+    return items.map((raw) => new AppEmoji(this, path, raw));
+  }
+
+  /** Adds an emoji that the bot can use in every server. A bot can have up to 2000. */
+  async createEmoji(options: Pick<EmojiOptions, "name" | "image">): Promise<AppEmoji> {
+    const body = emojiCreateBody(options);
+    const path = `${await this.#application()}/emojis`;
+    return new AppEmoji(this, path, await this.rest.post<RawEmoji>(path, { body }));
   }
 
   async sendMessage(channelId: string, message: string | MessageOptions): Promise<Message> {
@@ -444,7 +488,7 @@ export class Client extends EventEmitter<ClientEvents> {
     try {
       (this.emit as (event: K, ...args: ClientEvents[K]) => boolean).call(this, event, ...args);
     } catch (error) {
-      this.emit("error", error instanceof Error ? error : new AypaError(String(error), { cause: error }));
+      this.#report(error);
     }
     this.waiters.offer(`event:${event}`, ...args);
   }
@@ -455,7 +499,7 @@ export class Client extends EventEmitter<ClientEvents> {
       case 2: {
         const interaction = new CommandInteraction(context, raw);
         this.#emit("interactionCreate", interaction);
-        this.#run(() => this.#commands.run(interaction));
+        this.#run(() => this.#commands.run(interaction), interaction);
         break;
       }
       case 3: {
@@ -463,7 +507,7 @@ export class Client extends EventEmitter<ClientEvents> {
         this.#emit("interactionCreate", interaction);
         // Code that is waiting for this click goes before the registered handlers.
         if (this.waiters.claim(`click:${raw.message.id}`, interaction)) break;
-        this.#run(() => route(this.#components, interaction));
+        this.#run(() => route(this.#components, interaction), interaction);
         break;
       }
       case 4: {
@@ -476,19 +520,38 @@ export class Client extends EventEmitter<ClientEvents> {
         const interaction = new ModalInteraction(context, raw);
         this.#emit("interactionCreate", interaction);
         if (this.waiters.claim(`form:${interaction.customId}`, interaction)) break;
-        this.#run(() => route(this.#modals, interaction));
+        this.#run(() => route(this.#modals, interaction), interaction);
         break;
       }
     }
   }
 
-  /** Runs a handler, sending anything it throws to "error". */
-  async #run(handler: () => unknown): Promise<void> {
+  async #application(): Promise<string> {
+    const { id } = await this.rest.get<{ id: string }>("/applications/@me");
+    return `/applications/${id}`;
+  }
+
+  /** Runs a handler. If it throws, that goes to "error", unless it is a message for the user, and the user gets a reply. */
+  async #run(handler: () => unknown, interaction?: CommandInteraction | ComponentInteraction | ModalInteraction): Promise<void> {
     try {
       await handler();
     } catch (error) {
-      this.emit("error", error instanceof Error ? error : new AypaError(String(error), { cause: error }));
+      const forUser = error instanceof UserError;
+      if (!forUser || !interaction) this.#report(error);
+      // Someone who already got an answer does not need to know that something failed after it.
+      if (!interaction || (interaction.answered && !forUser)) return;
+      try {
+        const message = this.#errorReply(toError(error), interaction);
+        if (message) await interaction.notify(message);
+      } catch (failure) {
+        // Often fails for the same reason as the handler, which was reported already.
+        if (forUser || !(failure instanceof AypaError)) this.#report(failure);
+      }
     }
+  }
+
+  #report(error: unknown): void {
+    this.emit("error", toError(error));
   }
 
   #dispatch(packet: GatewayPacket, shard: Shard): void {
@@ -575,13 +638,21 @@ export class Client extends EventEmitter<ClientEvents> {
         cache.removeChannel(packet.d.id, packet.d.guild_id);
         return () => this.#emit("channelDelete", new Channel(this, packet.d));
       case "THREAD_CREATE":
-      case "THREAD_UPDATE":
+      case "THREAD_UPDATE": {
+        const old = cache.channels.get(packet.d.id);
         if (packet.d.thread_metadata?.archived) cache.removeChannel(packet.d.id, packet.d.guild_id);
         else cache.setChannel(packet.d);
-        return undefined;
-      case "THREAD_DELETE":
-        cache.removeChannel(packet.d.id, packet.d.guild_id);
-        return undefined;
+        const thread = cache.channels.get(packet.d.id) ?? new Channel(this, packet.d);
+        if (packet.t === "THREAD_UPDATE") return () => this.#emit("threadUpdate", thread, old);
+        // Discord also sends this when the bot is added to a thread that already exists.
+        return packet.d.newly_created ? () => this.#emit("threadCreate", thread) : undefined;
+      }
+      case "THREAD_DELETE": {
+        const { id, guild_id: guildId, parent_id: parentId } = packet.d;
+        const thread = cache.channels.get(id);
+        cache.removeChannel(id, guildId);
+        return () => this.#emit("threadDelete", { id, guildId, parentId, thread });
+      }
       case "THREAD_LIST_SYNC":
         cache.syncThreads(packet.d.guild_id, packet.d.channel_ids, packet.d.threads);
         return undefined;
@@ -659,6 +730,8 @@ export class Client extends EventEmitter<ClientEvents> {
         const { guild_id: guildId, ...raw } = packet.d;
         return () => this.#emit("auditLogEntry", new AuditLogEntry(guildId, raw));
       }
+      case "AUTO_MODERATION_ACTION_EXECUTION":
+        return () => this.#emit("autoModAction", readAutoModAction(packet.d));
 
       case "INTERACTION_CREATE":
         return () => this.#interaction(packet.d);
@@ -704,6 +777,10 @@ export class Client extends EventEmitter<ClientEvents> {
     this.#emit("ready");
     loading.resolve?.();
   }
+}
+
+function toError(error: unknown): Error {
+  return error instanceof Error ? error : new AypaError(String(error), { cause: error });
 }
 
 function register<T>(handlers: Map<string, InteractionHandler<T>>, id: string, handler: InteractionHandler<T>): void {

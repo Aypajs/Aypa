@@ -1,6 +1,8 @@
 import type { RawChannel, RawThreadMember } from "./channel.js";
 import type {
   RawAuditLogEntry,
+  RawAutoModExecution,
+  RawAutoModRule,
   RawEmoji,
   RawGuild,
   RawPresence,
@@ -140,10 +142,10 @@ export interface GatewayEvents {
   WEBHOOKS_UPDATE: { guild_id: string; channel_id: string };
 
   APPLICATION_COMMAND_PERMISSIONS_UPDATE: UntypedEvent;
-  AUTO_MODERATION_ACTION_EXECUTION: UntypedEvent;
-  AUTO_MODERATION_RULE_CREATE: UntypedEvent;
-  AUTO_MODERATION_RULE_DELETE: UntypedEvent;
-  AUTO_MODERATION_RULE_UPDATE: UntypedEvent;
+  AUTO_MODERATION_ACTION_EXECUTION: RawAutoModExecution;
+  AUTO_MODERATION_RULE_CREATE: RawAutoModRule;
+  AUTO_MODERATION_RULE_DELETE: RawAutoModRule;
+  AUTO_MODERATION_RULE_UPDATE: RawAutoModRule;
   CHANNEL_INFO: UntypedEvent;
   ENTITLEMENT_CREATE: UntypedEvent;
   ENTITLEMENT_DELETE: UntypedEvent;
