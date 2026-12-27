@@ -115,7 +115,8 @@ npx aypa add event
 
 :::
 
-You can answer in advance: `yarn aypa add command ban --category moderation`. `yarn aypa` opens a menu.
+Choose with the arrow keys, and type to search in long lists. You can also answer in advance:
+`yarn aypa add command ban --category moderation`. `yarn aypa` opens a menu.
 
 The language comes from `aypa.json`. In another project, add that file yourself:
 `{ "language": "typescript", "packageManager": "yarn" }`.

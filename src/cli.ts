@@ -2,10 +2,10 @@
 import { spawnSync } from "node:child_process";
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
-import { createInterface, type Interface } from "node:readline/promises";
 import { parseArgs } from "node:util";
 import { type ClientEvents, NEEDED_INTENTS } from "./client.js";
 import { AypaError } from "./errors.js";
+import { askText, choose, chooseMany, paint } from "./prompts.js";
 
 /** The events, with the names for what they bring. The most used ones are first. */
 const EVENTS: Record<keyof ClientEvents, string> = {
@@ -79,13 +79,11 @@ interface Project {
   manager: string;
 }
 
-type Ask = (question: string) => Promise<string>;
-
 try {
   await main();
 } catch (error) {
   // parseArgs() has clear messages for wrong options.
-  console.error(error instanceof Error ? error.message : error);
+  console.error(paint.bad(error instanceof Error ? error.message : String(error)));
   process.exitCode = 1;
 }
 
@@ -95,52 +93,18 @@ async function main(): Promise<void> {
     options: { category: { type: "string", short: "c" }, help: { type: "boolean", short: "h" } },
   });
   if (values.help) return console.log(HELP);
-  const { ask, close } = openPrompt();
   let [action, kind, ...names] = positionals;
-  try {
-    action ??= await choose(ask, "What do you want to do?", ["add", "new"]);
-    if (action === "add") {
-      const project = await readProject();
-      kind ??= await choose(ask, "What do you want to add?", ["command", "event"]);
-      if (kind === "command") await makeCommand(ask, project, names.join(" "), values.category);
-      else if (kind === "event") await makeEvents(ask, project, names);
-      else throw new AypaError(`Aypa can add a command or an event, not "${kind}"`);
-    } else if (action !== "new") throw new AypaError(`There is no "${action}".\n\n${HELP}`);
-  } finally {
-    close();
-  }
-  // Asks its own questions, so ours have to be over.
-  if (action === "new") await makeBot();
-}
-
-/** Only listens to the keyboard once there is a question, so that this also works in scripts. */
-function openPrompt(): { ask: Ask; close(): void } {
-  let prompt: Interface | undefined;
-  let answers: AsyncIterator<string> | undefined;
-  return {
-    async ask(question) {
-      prompt ??= createInterface({ input: process.stdin, output: process.stdout });
-      answers ??= prompt[Symbol.asyncIterator]();
-      prompt.setPrompt(question);
-      prompt.prompt();
-      const { value, done } = await answers.next();
-      // Ctrl+C, Ctrl+D, or nobody there to answer.
-      if (done) process.exit(1);
-      return value.trim();
-    },
-    close: () => prompt?.close(),
-  };
-}
-
-/** Asks until the answer is the number or the name of a choice. */
-async function choose(ask: Ask, question: string, choices: readonly string[]): Promise<string> {
-  console.log(question);
-  choices.forEach((choice, i) => console.log(`  ${i + 1}. ${choice}`));
-  for (;;) {
-    const answer = await ask("Number: ");
-    const choice = choices[Number(answer) - 1] ?? choices.find((name) => name === answer);
-    if (choice) return choice;
-  }
+  action ??= await choose("What do you want to do?", [
+    { name: "add", hint: "A command or an event for this bot" },
+    { name: "new", hint: "Another bot" },
+  ]);
+  if (action === "new") return makeBot();
+  if (action !== "add") throw new AypaError(`There is no "${action}".\n\n${HELP}`);
+  const project = await readProject();
+  kind ??= await choose("What do you want to add?", [{ name: "command" }, { name: "event" }]);
+  if (kind === "command") await makeCommand(project, names.join(" "), values.category);
+  else if (kind === "event") await makeEvents(project, names);
+  else throw new AypaError(`Aypa can add a command or an event, not "${kind}"`);
 }
 
 async function readProject(): Promise<Project> {
@@ -173,21 +137,9 @@ async function makeBot(): Promise<void> {
   process.exitCode = status ?? 1;
 }
 
-async function makeCommand(ask: Ask, project: Project, name: string, category: string | undefined): Promise<void> {
-  name ||= await ask("Name of the command, such as ban or tag add: ");
-  name = name.replace(/^\//, "").toLowerCase();
-  if (!/^[-_\p{L}\p{N}]{1,32}( [-_\p{L}\p{N}]{1,32}){0,2}$/u.test(name)) {
-    throw new AypaError(`"${name}" cannot be the name of a command. Use up to 32 letters, numbers, - and _, and spaces only for subcommands`);
-  }
-  if (category === undefined) {
-    const existing = await foldersIn("src/commands");
-    category = (await ask(`Category${existing.length ? `, such as ${existing.join(", ")}` : ""} (general): `)) || "general";
-  }
-  category = category.toLowerCase();
-  // It becomes a folder, so nothing that leads somewhere else.
-  if (!/^[\p{L}\p{N}][-_ \p{L}\p{N}]*$/u.test(category)) {
-    throw new AypaError(`"${category}" cannot be the name of a category. Use letters, numbers and -`);
-  }
+async function makeCommand(project: Project, name: string, category: string | undefined): Promise<void> {
+  name = name ? readName(name) : await askText("Name of the command, such as ban or tag add:", { read: readName });
+  category = category === undefined ? await askCategory() : readCategory(category);
   await create(
     project,
     `commands/${category.replaceAll(" ", "-")}/${pascal(name)}Command`,
@@ -205,15 +157,37 @@ export default command({
   );
 }
 
-async function makeEvents(ask: Ask, project: Project, names: string[]): Promise<void> {
+function readName(answer: string): string {
+  const name = answer.replace(/^\//, "").toLowerCase();
+  if (!/^[-_\p{L}\p{N}]{1,32}( [-_\p{L}\p{N}]{1,32}){0,2}$/u.test(name)) {
+    throw new AypaError(`"${name}" cannot be the name of a command. Use up to 32 letters, numbers, - and _, and spaces only for subcommands`);
+  }
+  return name;
+}
+
+async function askCategory(): Promise<string> {
+  const other = "Another one";
+  const existing = new Set(["general", ...(await foldersIn("src/commands"))]);
+  const category = await choose("Category?", [...existing, other].map((name) => ({ name })));
+  return category === other ? askText("Name of the category:", { read: readCategory }) : category;
+}
+
+function readCategory(answer: string): string {
+  const category = answer.toLowerCase();
+  // It becomes a folder, so nothing that leads somewhere else.
+  if (!/^[\p{L}\p{N}][-_ \p{L}\p{N}]*$/u.test(category)) {
+    throw new AypaError(`"${category}" cannot be the name of a category. Use letters, numbers and -`);
+  }
+  return category;
+}
+
+async function makeEvents(project: Project, names: string[]): Promise<void> {
   if (!names.length) {
-    const cells = EVENT_NAMES.map((name, i) => `${String(i + 1).padStart(4)}. ${name}`.padEnd(30));
-    for (let i = 0; i < cells.length; i += 3) console.log(cells.slice(i, i + 3).join("").trimEnd());
-    names = (await ask("Numbers or names, such as 1,5: ")).split(/[\s,]+/).filter(Boolean);
-    if (!names.length) throw new AypaError("You did not choose an event");
+    const choices = EVENT_NAMES.map((name) => ({ name, hint: NEEDED_INTENTS[name] ? `Needs ${NEEDED_INTENTS[name].join(" or ")}` : "" }));
+    names = await chooseMany("Which events?", choices, { required: true });
   }
   const events = names.map((name) => {
-    const event = EVENT_NAMES[Number(name) - 1] ?? EVENT_NAMES.find((event) => event === name);
+    const event = EVENT_NAMES.find((event) => event === name);
     if (!event) throw new AypaError(`There is no event "${name}". See the list with: aypa add event`);
     return event;
   });
@@ -232,7 +206,7 @@ export default event({
 `,
     );
     const intents = NEEDED_INTENTS[name];
-    if (intents) console.log(`  Needs the ${intents.join(" or ")} intent in src/client/client.${project.ending}`);
+    if (intents) console.log(paint.note(`  Needs the ${intents.join(" or ")} intent in src/client/client.${project.ending}`));
   }
 }
 
@@ -246,7 +220,7 @@ async function create({ ending }: Project, path: string, content: string): Promi
     if ((error as NodeJS.ErrnoException).code === "EEXIST") throw new AypaError(`${file} already exists`);
     throw error;
   }
-  console.log(`Added ${file}`);
+  console.log(`${paint.good("✔")} Added ${paint.command(file)}`);
 }
 
 async function foldersIn(path: string): Promise<string[]> {

@@ -2,9 +2,9 @@
 import { spawn } from "node:child_process";
 import { cp, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, join, relative, resolve } from "node:path";
-import { createInterface } from "node:readline/promises";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { askText, askYesNo, canAsk, choose, chooseMany, paint } from "./prompts.js";
 
 const AYPA = "^1.0.0";
 const DEFAULT_FOLDER = "my-bot";
@@ -37,7 +37,7 @@ const HELP = `Start a new Discord bot with Aypa.
 try {
   await main();
 } catch (error) {
-  console.error(error.message);
+  console.error(paint.bad(error.message));
   process.exitCode = 1;
 }
 
@@ -65,60 +65,41 @@ async function main() {
     manager: values.manager === undefined ? undefined : readManager(values.manager),
     install: values.install,
   };
-  const answers = process.stdin.isTTY ? await ask(chosen) : chosen;
+  if (canAsk) console.log(`\n${paint.title("Aypa")} ${paint.quiet("Let's make your Discord bot")}\n`);
+  const answers = canAsk ? await ask(chosen) : chosen;
   const { folder = DEFAULT_FOLDER, language = "javascript", extras = [], manager = currentManager(), install = false } = answers;
   const target = resolve(folder);
-  if ((await filesIn(target)).length) throw new Error(`The folder "${target}" already has files in it. Choose another name.`);
+  await checkFolder(folder);
 
   await create(target, { language, extras, manager });
   const installed = install && (await run(`${manager} install`, target));
-  if (install && !installed) console.error(`\nThe packages could not be installed. Try "${manager} install" in the new folder.`);
+  if (install && !installed) console.error(paint.bad(`\nThe packages could not be installed. Try "${manager} install" in the new folder.`));
   printNextSteps(target, { extras, manager, installed });
 }
 
 /** Asks for what was not given on the command line. */
-async function ask(chosen) {
-  if (Object.values(chosen).every((value) => value !== undefined)) return chosen;
-  const prompt = createInterface({ input: process.stdin, output: process.stdout });
-  // Ctrl+C and Ctrl+D
-  const cancel = () => process.exit(1);
-  prompt.on("close", cancel);
-  const question = async (text) => (await prompt.question(text)).trim();
-  const yes = async (text, preset) => {
-    const answer = await question(`${text} (${preset ? "Y/n" : "y/N"}): `);
-    return answer ? /^y/i.test(answer) : preset;
-  };
-  /** Asks again until the answer can be used. */
-  const until = async (text, read) => {
-    for (;;) {
-      try {
-        return read(await question(text));
-      } catch (error) {
-        console.log(error.message);
-      }
-    }
-  };
-
-  let { folder, language, extras, manager, install } = chosen;
-  folder ??= (await question(`Folder name (${DEFAULT_FOLDER}): `)) || DEFAULT_FOLDER;
-  language ??= (await yes("Use TypeScript?", false)) ? "typescript" : "javascript";
-  if (extras === undefined) {
-    console.log("\nWhat should the bot have, besides /ping, /roll and /help?");
-    Object.entries(EXTRAS).forEach(([name, { description }], i) => console.log(`  ${i + 1}. ${name}: ${description}`));
-    extras = await until("Numbers, such as 1,3 (none): ", readExtras);
-  }
-  manager ??= await until(`Package manager: ${MANAGERS.join(", ")} (${currentManager()}): `, (answer) => readManager(answer || currentManager()));
-  install ??= await yes("Install the packages now?", true);
-  prompt.off("close", cancel);
-  prompt.close();
+async function ask({ folder, language, extras, manager, install }) {
+  folder ??= await askText("Folder name:", {
+    preset: DEFAULT_FOLDER,
+    async read(answer) {
+      await checkFolder(answer);
+      return answer;
+    },
+  });
+  language ??= (await choose("Language?", [{ name: "TypeScript" }, { name: "JavaScript" }])).toLowerCase();
+  extras ??= await chooseMany(
+    "What should the bot have, besides /ping, /roll and /help?",
+    Object.entries(EXTRAS).map(([name, { description }]) => ({ name, hint: description })),
+  );
+  manager ??= await choose("Package manager?", MANAGERS.map((name) => ({ name })), currentManager());
+  install ??= await askYesNo("Install the packages now?", true);
   return { folder, language, extras, manager, install };
 }
 
-/** Reads names or numbers with commas or spaces between them. */
+/** Reads names with commas or spaces between them. */
 function readExtras(text) {
   const names = Object.keys(EXTRAS);
-  const chosen = text.toLowerCase().split(/[\s,]+/).filter((part) => part && part !== "none");
-  const extras = chosen.map((part) => names[Number(part) - 1] ?? part);
+  const extras = text.toLowerCase().split(/[\s,]+/).filter((part) => part && part !== "none");
   const unknown = extras.find((name) => !names.includes(name));
   if (unknown) throw new Error(`There is no "${unknown}". Choose from ${names.join(", ")}.`);
   return names.filter((name) => extras.includes(name));
@@ -133,6 +114,11 @@ function readManager(text) {
 /** The package manager that started this. */
 function currentManager() {
   return /^(npm|yarn|pnpm|bun)(?=\/)/.exec(process.env.npm_config_user_agent ?? "")?.[0] ?? "npm";
+}
+
+async function checkFolder(folder) {
+  const target = resolve(folder);
+  if ((await filesIn(target)).length) throw new Error(`The folder "${target}" already has files in it. Choose another name.`);
 }
 
 async function filesIn(folder) {
@@ -276,13 +262,13 @@ function run(line, cwd) {
 function printNextSteps(target, { extras, manager, installed }) {
   const folder = relative(process.cwd(), target);
   const steps = [
-    ...(folder ? [`cd ${folder.includes(" ") ? `"${folder}"` : folder}`] : []),
-    ...(installed ? [] : [`${manager} install`]),
+    ...(folder ? [paint.command(`cd ${folder.includes(" ") ? `"${folder}"` : folder}`)] : []),
+    ...(installed ? [] : [paint.command(`${manager} install`)]),
     "Put your bot's token in the .env file",
     ...extras.flatMap((name) => EXTRAS[name].note ?? []),
-    runWith(manager, "start"),
+    paint.command(runWith(manager, "start")),
   ];
-  console.log(`\nYour bot is in ${target}\n\nNext steps:\n${steps.map((step, i) => `  ${i + 1}. ${step}`).join("\n")}`);
-  console.log(`\nAdd commands and events with: ${runWith(manager, "aypa add")}`);
-  console.log("How to get a token: https://aypajs.github.io/Aypa/guide/getting-started");
+  console.log(`\n${paint.good("✔")} Your bot is in ${target}\n\n${paint.title("Next steps")}\n${steps.map((step, i) => `  ${i + 1}. ${step}`).join("\n")}`);
+  console.log(`\nAdd commands and events with ${paint.command(runWith(manager, "aypa add"))}`);
+  console.log(paint.quiet("How to get a token: https://aypajs.github.io/Aypa/guide/getting-started"));
 }

@@ -8,8 +8,12 @@
   },
   "files": [
     "index.js",
+    "prompts.js",
     "template"
   ],
+  "scripts": {
+    "prepack": "yarn --cwd .. -s build && node -e \"require('fs').copyFileSync('../dist/prompts.js', 'prompts.js')\""
+  },
   "engines": {
     "node": ">=22.12"
   },
