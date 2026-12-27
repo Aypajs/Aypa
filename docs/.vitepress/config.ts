@@ -33,8 +33,8 @@ export default defineConfig({
         text: "Interactions",
         items: [
           { text: "Slash commands", link: "/guide/commands" },
-          { text: "Commands in folders", link: "/guide/folders" },
-          { text: "Cooldowns and checks", link: "/guide/command-rules" },
+          { text: "Commands in files", link: "/guide/folders" },
+          { text: "Rules for commands", link: "/guide/command-rules" },
           { text: "Replying", link: "/guide/replying" },
           { text: "Buttons and menus", link: "/guide/components" },
           { text: "Forms", link: "/guide/forms" },
@@ -50,6 +50,7 @@ export default defineConfig({
           { text: "Threads and forums", link: "/guide/forums" },
           { text: "AutoMod", link: "/guide/automod" },
           { text: "Voice and stage channels", link: "/guide/voice" },
+          { text: "Playing audio", link: "/guide/audio" },
           { text: "Invites, emojis and events", link: "/guide/server-tools" },
           { text: "Stickers and sounds", link: "/guide/expressions" },
           { text: "Webhooks", link: "/guide/webhooks" },
@@ -58,10 +59,14 @@ export default defineConfig({
       {
         text: "Going further",
         items: [
+          { text: "Selling things", link: "/guide/shop" },
+          { text: "Linked roles", link: "/guide/linked-roles" },
+          { text: "Plugins", link: "/guide/plugins" },
           { text: "Web mode", link: "/guide/web" },
           { text: "Large bots", link: "/guide/sharding" },
           { text: "Errors and rate limits", link: "/guide/errors" },
           { text: "Any Discord endpoint", link: "/guide/rest" },
+          { text: "Versions", link: "/guide/versions" },
           { text: "Reference", link: "/reference" },
         ],
       },

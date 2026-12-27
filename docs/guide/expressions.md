@@ -71,4 +71,4 @@ server. The bot needs the `Connect`, `Speak` and `UseSoundboard` permissions, an
 for sounds from another server.
 
 The bot stays in the channel until you call `leaveVoice()`, or until it loses its connection to Discord
-for longer. Aypa cannot play other audio, such as music.
+for longer. To play music or your own files, see [Playing audio](./audio).

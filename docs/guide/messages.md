@@ -57,6 +57,25 @@ You get up to 100 messages at a time, newest first. Use `before` with a message 
 Discord refuses to bulk delete messages older than two weeks. Use `message.delete()` for those.
 :::
 
+## Search
+
+Search the messages of a whole server, like the search bar in Discord:
+
+```ts
+const guild = client.guilds.get("SERVER_ID")!;
+
+const { messages, total } = await guild.searchMessages({
+  content: "release",
+  authorIds: ["USER_ID"],
+  has: ["link"],
+  sort: "oldest",
+});
+console.log(`${total} messages, the first one is: ${messages[0]?.content}`);
+```
+
+You get up to 25 at a time. Use `offset` for the next ones. The bot needs the `ReadMessageHistory` permission, and the **Message Content
+Intent** turned on in the developer portal.
+
 ## Pins and reactions
 
 ```ts

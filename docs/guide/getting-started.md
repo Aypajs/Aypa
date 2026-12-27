@@ -16,7 +16,7 @@ Anyone with the token controls your bot. Never put it in your code or commit it.
 
 ## 2. Make the project
 
-The starter makes a bot with two commands, in JavaScript or TypeScript:
+The starter makes a bot with folders for commands and events, in JavaScript or TypeScript:
 
 ::: code-group
 
@@ -38,8 +38,19 @@ bun create aypa my-bot
 
 :::
 
-Follow the steps it prints: install, put your token in `.env`, and start the bot. Then type `/ping` in
-your server and the bot answers. To add a command, make another file in the `commands` folder.
+It asks a few questions, and whether you want extras:
+
+| Extra | What you get |
+| --- | --- |
+| Moderation | `/ban`, `/kick`, `/timeout` and `/clear` |
+| Welcome | A greeting for new members. Needs the **Server Members Intent**. |
+| Music | `/play`, `/skip`, `/pause`, `/queue` and `/stop`. Needs [FFmpeg](https://ffmpeg.org/download.html). |
+
+Then put your token in the `.env` file and start the bot with the command it shows. Type `/ping` in your server and the bot
+answers. `/help` lists the other commands.
+
+Add a command or an event with `yarn aypa gen`, or `npx aypa gen` with npm. [Commands in files](./folders) explains the
+folders.
 
 ## Or start from scratch
 

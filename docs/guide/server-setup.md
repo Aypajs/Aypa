@@ -88,6 +88,20 @@ await guild.editOnboarding({
 To turn it on, set `enabled: true`. Discord then wants at least 7 `defaultChannelIds`, which are the
 channels that everyone sees, and everyone has to be able to write in 5 of them.
 
+## Templates
+
+A template is a copy of a server's channels, roles and settings. Everyone with the link can make a new server from it:
+
+```ts
+const guild = client.guilds.get("SERVER_ID")!;
+
+const template = await guild.createTemplate({ name: "Chess club", description: "Channels for a small club" });
+console.log(template.url);
+```
+
+A server has one template. Find it again with `guild.fetchTemplates()`, and look up others with `client.fetchTemplate(link)`. When the
+server has changed, `template.outdated` is `true`, and `template.sync()` updates it. This needs the `ManageGuild` permission.
+
 ## Your bot's name and picture
 
 ```ts

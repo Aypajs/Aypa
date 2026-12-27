@@ -197,7 +197,7 @@ five `followUp()` messages.
 | `guildOnly` | Hides the command in direct messages |
 | `nsfw` | Limits the command to age-restricted channels |
 | `userInstall` | Lets people use it [everywhere](#commands-that-work-everywhere) |
-| `cooldown`, `checks` | Your [own rules](./command-rules) |
+| `ownerOnly`, `botPermissions`, `cooldown`, `checks` | Your [own rules](./command-rules) |
 
 ```ts
 client.command({

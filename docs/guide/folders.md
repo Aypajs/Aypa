@@ -1,30 +1,131 @@
-# Commands in folders
+# Commands in files
 
-When your bot grows, give each command its own file and load the whole folder:
+When your bot grows, give each command and each event its own file. `yarn create aypa` sets this up for you:
 
 ```
-bot.mjs
-commands/
-  ping.mjs
-  moderation/
-    kick.mjs
+src/
+  bot.ts
+  client/
+    client.ts
+  commands/
+    general/
+      PingCommand.ts
+    moderation/
+      BanCommand.ts
+  events/
+    ReadyEvent.ts
+  utils/
+    checks.ts
 ```
+
+`load()` finds all files in the folders:
 
 ```ts
 import { Client } from "aypa";
 
 const client = new Client(process.env.BOT_TOKEN, { intents: ["guilds"] });
-client.on("error", console.error);
 
-await client.load(new URL("./commands", import.meta.url));
+await client.load(new URL("./commands", import.meta.url), new URL("./events", import.meta.url));
 await client.connect();
 await client.syncCommands();
 ```
 
-Each file exports a function as default. It gets the client, and registers what belongs together:
+## Commands
+
+```ts
+// src/commands/moderation/BanCommand.ts
+import { command } from "aypa";
+
+export default command({
+  name: "ban",
+  category: "moderation",
+  description: "Ban a member",
+  guildOnly: true,
+  defaultMemberPermissions: ["BanMembers"],
+  botPermissions: ["BanMembers"],
+  options: {
+    member: { type: "member", description: "Who to ban", required: true },
+  },
+  async run(interaction, { member }) {
+    if (!member || !interaction.member?.outranks(member)) return interaction.reply("You can't ban them.");
+    await member.ban();
+    await interaction.reply(`${member} was banned.`);
+  },
+});
+```
+
+`command()` takes the same as [`client.command()`](./commands), and knows the types of your options too. Use
+`interaction.client` to reach the bot.
+
+## Events
+
+```ts
+// src/events/MemberAddEvent.ts
+import { event } from "aypa";
+
+export default event({
+  name: "memberAdd",
+  async run(client, member) {
+    const channelId = member.guild?.systemChannelId;
+    if (channelId) await client.sendMessage(channelId, `Welcome ${member}!`);
+  },
+});
+```
+
+`run` gets the client first, and then what the [event](./events) brings. Set `once: true` to run only the first time.
+
+## Buttons and forms
+
+A file can also export a list, so that a command and its buttons stay together:
+
+```ts
+// src/commands/general/TicketCommand.ts
+import { button, command, component, row } from "aypa";
+
+export default [
+  command({
+    name: "ticket",
+    description: "Get help",
+    async run(interaction) {
+      await interaction.reply({ components: [row(button({ id: "ticket:open", label: "Open a ticket" }))] });
+    },
+  }),
+
+  component("ticket:open", (interaction) => interaction.reply("We are on our way!")),
+];
+```
+
+`form()` does the same for [forms](./forms).
+
+## Make files with the generator
+
+In a bot from `yarn create aypa`, this asks for a name and a category, and puts the file in the right place:
+
+::: code-group
+
+```sh [yarn]
+yarn aypa gen command
+yarn aypa gen event
+```
+
+```sh [npm]
+npx aypa gen command
+npx aypa gen event
+```
+
+:::
+
+You can answer in advance: `yarn aypa gen command ban --category moderation`. `yarn aypa` opens a menu.
+
+The generator reads the language from `aypa.json`. In another project, add that file yourself:
+`{ "language": "typescript", "packageManager": "yarn" }`.
+
+## Anything else
+
+A file can also export a function. It gets the client, and does whatever you want:
 
 ```js
-// commands/ping.mjs
+// src/commands/ping.js
 export default (client) => {
   client.command({
     name: "ping",
@@ -34,29 +135,10 @@ export default (client) => {
 };
 ```
 
-Buttons, forms and events work the same way, so a feature can live in a single file. In TypeScript,
-use the `Setup` type:
-
-```ts
-// commands/ticket.ts
-import { button, row, type Setup } from "aypa";
-
-export default ((client) => {
-  client.command({
-    name: "ticket",
-    description: "Get help",
-    run: (interaction) =>
-      interaction.reply({ components: [row(button({ id: "ticket:open", label: "Open a ticket" }))] }),
-  });
-
-  client.component("ticket:open", (interaction) => interaction.reply("We are on our way!"));
-}) satisfies Setup;
-```
-
 ## Which files are loaded
 
-- All JavaScript and TypeScript files in the folder and its subfolders, in alphabetical order.
-- Not files and folders that start with `_`. Put shared code there, for example in `_helpers.mjs`.
+- All JavaScript and TypeScript files in the folders and their subfolders, in alphabetical order.
+- Not files and folders that start with `_`. Use that to turn a command off, or for shared code.
 - Not a `.ts` file with its compiled `.js` file next to it, because it would be loaded twice.
 
 If a file fails, `load()` throws an error that names it, so the bot does not start with half of its

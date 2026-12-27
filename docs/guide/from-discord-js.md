@@ -114,6 +114,5 @@ Aypa does not remember messages.
 
 ## What Aypa does not do
 
-Aypa cannot play music or other audio in voice channels, except soundboard sounds. It also has no helpers
-for paid features or for the online status of members. You can still [call any endpoint](./rest) and read
+Aypa has no helpers for the online status of members, and does not send or watch video in voice channels. You can still [call any endpoint](./rest) and read
 every event with `raw`.

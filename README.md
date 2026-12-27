@@ -20,8 +20,6 @@
 - **Typed:** written in TypeScript, with types for every option and event.
 - **Flexible:** reach any Discord endpoint or event, even ones Aypa has no helper for.
 
-> Aypa is in early development. Until 1.0, minor versions may include breaking changes.
-
 ## Start a new bot
 
 ```sh
@@ -31,7 +29,8 @@ pnpm create aypa
 bun create aypa
 ```
 
-This makes a bot with two commands, in JavaScript or TypeScript. The
+This makes a bot with folders for commands and events, in JavaScript or TypeScript, and with moderation,
+welcome messages or music if you want. Add more with `yarn aypa gen`. The
 [guide](https://aypajs.github.io/Aypa/guide/getting-started) shows how to get a token. Coming from
 Discord.js? See [what is different](https://aypajs.github.io/Aypa/guide/from-discord-js).
 
@@ -164,11 +163,12 @@ use `syncCommands({ guildId: "SERVER_ID" })`.
 - **Suggestions:** give an option an `autocomplete` function that returns them.
 - **Translations:** set `nameTranslations` and `descriptionTranslations`.
 - **Cooldowns:** set `cooldown` to the seconds each person has to wait.
+- **Permissions:** set `botPermissions` to what the bot needs, or `ownerOnly` for your own commands.
 - **Checks:** give `checks` functions that return `true`, or a text that says why not.
 - **Everywhere:** with `userInstall`, people can add the bot to their account and use the command in any chat.
 
-Give each command its own file, and load them all with `await client.load("./commands")`. See the
-[folder guide](https://aypajs.github.io/Aypa/guide/folders).
+Give each command and event its own file, and load them all with `await client.load("./commands", "./events")`.
+See the [guide](https://aypajs.github.io/Aypa/guide/folders).
 
 Discord expects an answer within 3 seconds. If you need longer, call `await interaction.defer()` first
 and `await interaction.editReply(...)` when you are done. Add `ephemeral: true` to a reply to show it
@@ -260,7 +260,23 @@ client.on("voiceChange", ({ userId, before, after }) => {
 This needs the `guildVoiceStates` intent. See the
 [voice guide](https://aypajs.github.io/Aypa/guide/voice).
 
-Stage channels can go live, and the bot can play soundboard sounds. Aypa cannot play other audio.
+### Playing audio
+
+Play files, links and radio streams, with a queue, pause and volume:
+
+```ts
+import { voice } from "aypa/voice";
+
+const audio = client.use(voice());
+
+const channel = await client.fetchChannel("VOICE_CHANNEL_ID");
+const player = await audio.join(channel);
+player.add("intro.mp3");
+player.add("https://example.com/radio.mp3");
+```
+
+This needs [FFmpeg](https://ffmpeg.org/download.html) and the `@snazzah/davey` package. See the
+[audio guide](https://aypajs.github.io/Aypa/guide/audio).
 
 ## Invites, emojis, stickers, sounds, scheduled events and the audit log
 
@@ -330,6 +346,11 @@ client.command({
 You can also wait for a click with `interaction.waitForClick()`, a message with `channel.waitForMessage()`, a form with `interaction.askForm()`
 and any event with `client.waitFor()`. See the
 [guide](https://aypajs.github.io/Aypa/guide/waiting).
+
+## Plugins
+
+`client.use()` adds features from other packages, or your own. See the
+[guide](https://aypajs.github.io/Aypa/guide/plugins).
 
 ## Bot status
 
@@ -415,9 +436,15 @@ longer than `rest.maxWait`, which is one minute by default.
 ## Links
 
 - [Documentation](https://aypajs.github.io/Aypa/)
+- [Examples](https://github.com/Aypajs/Aypa/tree/main/examples)
 - [npm](https://www.npmjs.com/package/aypa)
 - [Changelog](https://github.com/Aypajs/Aypa/releases)
 - [Issues](https://github.com/Aypajs/Aypa/issues)
+
+## Versions
+
+Nothing in the documentation changes its name or is removed before 2.0, so updating is safe. See
+[what that covers](https://aypajs.github.io/Aypa/guide/versions).
 
 ## License
 

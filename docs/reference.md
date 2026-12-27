@@ -24,7 +24,10 @@ Your editor shows a description for everything below as you type.
 | `user` | The bot's own user, once connected |
 | `guilds`, `channels` | The bot's [servers and channels](./guide/servers), by ID |
 | `command(command)` | Registers a [command](./guide/commands) |
-| `load(folder)` | Loads [commands from a folder](./guide/folders) |
+| `load(...folders)` | Loads [commands and events from folders](./guide/folders) |
+| `commands` | The registered commands, with their [category](./guide/command-rules#categories) |
+| `use(plugin)` | Adds a [plugin](./guide/plugins) |
+| `hasIntent(name)`, `isOwner(userId)` | |
 | `component(id, handler)` | Handles [buttons and menus](./guide/components) |
 | `form(id, handler)` | Handles [forms](./guide/forms) |
 | `setStatus({ status, type, text, url })` | Sets the [bot's status](./guide/status) |
@@ -41,6 +44,9 @@ Your editor shows a description for everything below as you type.
 | `deleteMessages(channelId, messageIds, reason)` | Deletes many messages at once |
 | `sendDirectMessage(userId, message)` | Sends a direct message |
 | `fetchInvite(codeOrLink)` | Looks up an [invite](./guide/server-tools#invites) |
+| `fetchTemplate(codeOrLink)` | Looks up a [template](./guide/server-setup#templates) |
+| `fetchProducts()`, `fetchPurchases(options)`, `createTestPurchase(options)`, `fetchSubscriptions(productId, userId)` | What your bot [sells](./guide/shop) |
+| `fetchLinkedRoleFields()`, `setLinkedRoleFields(fields)`, `setLinkedRole(accessToken, values)` | [Linked roles](./guide/linked-roles) |
 | `fetchEmojis()`, `createEmoji({ name, image })` | The [bot's own emojis](./guide/server-tools#emojis-of-your-bot) |
 | `fetchDefaultSounds()` | The [sounds](./guide/expressions#playing-a-sound) every server can use |
 | `fetchUser(id)`, `fetchChannel(id)`, `fetchGuild(id)` | Asks Discord for a user, channel or server |
@@ -64,14 +70,15 @@ Your editor shows a description for everything below as you type.
 `fetchScheduledEvents()`, `fetchInvites()`, `fetchAuditLog()`, `fetchWebhooks()`,
 `createAutoModRule()`, `fetchAutoModRules()`, `fetchActiveThreads()`, `pause()`, `countInactiveMembers()`,
 `removeInactiveMembers()`, `fetchRoleMemberCounts()`, `editBotProfile()`, `fetchWelcomeScreen()`,
-`editWelcomeScreen()`, `fetchOnboarding()`, `editOnboarding()`
+`editWelcomeScreen()`, `fetchOnboarding()`, `editOnboarding()`, `searchMessages()`, `fetchTemplates()`, `createTemplate()`,
+`fetchMemberPermissions()`, `fetchRolePermissions()`, `systemChannelId`, `rulesChannelId`, `afkChannelId`
 
 ## Channel
 
 `id`, `name`, `type`, `topic`, `position`, `nsfw`, `slowmode`, `isThread`, `parentId`, `guildId`, `guild`,
 `voiceStates`, `raw`, `send()`, `fetchMessage()`, `fetchMessages()`, `fetchPins()`,
 `deleteMessages()`, `createThread()`, `edit()`, `moveAbove()`, `moveBelow()`, `delete()`, `waitForMessage()`, `createInvite()`,
-`fetchInvites()`, `createWebhook()`, `fetchWebhooks()`, `sendTyping()`
+`fetchInvites()`, `createWebhook()`, `fetchWebhooks()`, `sendTyping()`, `fetchMemberPermissions()`, `fetchRolePermissions()`
 
 [Voice and stage channels](./guide/voice) add `userLimit`, `joinVoice()`, `leaveVoice()`, `playSound()`,
 `setVoiceStatus()`, `startStage()` and `fetchStage()`.
@@ -151,9 +158,23 @@ Discord's own sounds have `null` as `guildId`, and cannot be changed.
 `id`, `username`, `displayName`, `tag`, `bot`, `avatarURL`, `createdAt`, `raw`. Put a user in a string
 to mention them.
 
+## Template
+
+`code`, `url`, `name`, `description`, `uses`, `guildId`, `creator`, `createdAt`, `syncedAt`, `outdated`, `raw`, `sync()`, `edit()`,
+`delete()`
+
+## Product, Purchase and Subscription
+
+See [Selling things](./guide/shop). A `Purchase` has `consume()`, and `delete()` for test purchases.
+
+## Voice
+
+`voice()` from `aypa/voice` is a [plugin](./guide/audio) with `join()`, `get()` and `players`. The guide lists everything a `Player` can do.
+
 ## Interactions
 
-All have `id`, `user`, `member`, `guildId`, `guild`, `channelId`, `channel`, `locale`, `responded` and `raw`.
+All have `id`, `client`, `user`, `member`, `guildId`, `guild`, `channelId`, `channel`, `locale`, `responded`, `purchases`, `hasProduct()`
+and `raw`.
 
 | Class | Adds |
 | --- | --- |
@@ -164,6 +185,10 @@ All have `id`, `user`, `member`, `guildId`, `guild`, `channelId`, `channel`, `lo
 
 The first three also have `reply()`, `defer()`, `editReply()`, `followUp()`, `deleteReply()`,
 `waitForClick()`, `pages()` and `confirm()`.
+
+## Files
+
+`command()`, `event()`, `component()` and `form()` are for [commands and events in files](./guide/folders).
 
 ## Builders
 

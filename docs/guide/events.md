@@ -54,6 +54,8 @@ client.on("messageCreate", async (message) => {
 | `soundDelete` | `{ id, guildId }` | A sound was deleted | `guildExpressions` |
 | `scheduledEventCreate`, `scheduledEventUpdate`, `scheduledEventDelete` | `ScheduledEvent` | A [scheduled event](./server-tools#scheduled-events) was created, changed or deleted | `guildScheduledEvents` |
 | `auditLogEntry` | `AuditLogEntry` | Something was added to the [audit log](./server-tools#audit-log) | `guildModeration` |
+| `purchaseCreate`, `purchaseUpdate`, `purchaseDelete` | `Purchase` | Someone [bought something](./shop), or it changed or ended | |
+| `subscriptionCreate`, `subscriptionUpdate`, `subscriptionDelete` | `Subscription` | A [subscription](./shop#events) started, or it changed or ended | |
 | `autoModAction` | `{ type, trigger, ruleId, userId, content, … }` | An [AutoMod](./automod) rule did something | `autoModerationExecution` |
 
 All of these need the `guilds` intent as well. The old version is `undefined` if it was not

@@ -1,4 +1,4 @@
-# Cooldowns and checks
+# Rules for commands
 
 Rules that decide whether a command runs, so your handler only has to do its job.
 
@@ -6,10 +6,10 @@ Rules that decide whether a command runs, so your handler only has to do its job
 
 ```ts
 client.command({
-  name: "daily",
-  description: "Collect your daily coins",
+  name: "meme",
+  description: "Show a random meme",
   cooldown: 60,
-  run: (interaction) => interaction.reply("You got 100 coins!"),
+  run: (interaction) => interaction.reply("https://example.com/meme.png"),
 });
 ```
 
@@ -28,7 +28,58 @@ client.command({
 ```
 
 `per` is `"user"`, `"channel"` or `"guild"`. In direct messages, `"guild"` counts per person.
-Cooldowns are kept in memory, so they start over when the bot restarts.
+
+With `uses`, people can use the command a few times before they have to wait. This allows 3 times a minute, counted from
+the first use: `cooldown: { seconds: 60, uses: 3 }`.
+
+::: warning Rewards once a day
+Cooldowns are kept in memory, so they start over when the bot restarts. Save the time in a database for a daily reward, as
+in the [daily.mjs](https://github.com/Aypajs/Aypa/blob/main/examples/daily.mjs) example.
+:::
+
+## Permissions
+
+```ts
+client.command({
+  name: "lock",
+  description: "Stop everyone from writing here",
+  guildOnly: true,
+  defaultMemberPermissions: ["ManageChannels"],
+  botPermissions: ["ManageRoles"],
+  run: (interaction) => interaction.reply("Locked."),
+});
+```
+
+- `defaultMemberPermissions` is for people. Discord hides the command from everyone else, and the admins of a server can
+  [change it](./commands#who-can-use-a-command).
+- `botPermissions` is for the bot. If something is missing in the channel, the person sees what, and the command does not run.
+
+## Only for you
+
+```ts
+client.command({
+  name: "restart",
+  description: "Restart the bot",
+  ownerOnly: true,
+  async run(interaction) {
+    await interaction.reply({ content: "See you soon!", ephemeral: true });
+    await client.close();
+  },
+});
+```
+
+`ownerOnly` lets the owner of the bot use the command, and the members of its team except the read-only ones. Others
+still see it in Discord, but they get a private message instead. Everywhere else, ask with `await client.isOwner(userId)`.
+
+## Categories
+
+`category` is only for you, for example to sort the commands in `/help`. `client.commands` lists every command with its
+`name`, `description` and `category`:
+
+```ts
+const general = client.commands.filter((command) => command.category === "general");
+console.log(general.map(({ name, description }) => `/${name}: ${description}`).join("\n"));
+```
 
 ## Checks
 
@@ -54,11 +105,7 @@ that does not return `true`. A refused command does not start its cooldown.
 
 Discord expects an answer within 3 seconds, and that includes your checks.
 
-::: tip Permissions
-To limit a command to people with a Discord permission, use
-[`defaultMemberPermissions`](./commands#who-can-use-a-command). Discord then hides the command from
-everyone else.
-:::
+The order is `ownerOnly`, `botPermissions`, `checks`, and then the cooldown.
 
 ## Telling people what went wrong
 

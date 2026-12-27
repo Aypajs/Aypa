@@ -141,6 +141,18 @@ Administrators and the owner can do everything, and someone who is timed out can
 Discord hides the settings of [channels your bot can't see](./servers#channels-the-bot-cannot-see), so
 `can()` throws an error for them. If you ask about the bot itself, the answer is `false`.
 
+If you turned off the cache, let Discord work it out. The answer has one bit for each permission:
+
+```ts
+import { Permissions } from "aypa";
+
+const channel = await client.fetchChannel("CHANNEL_ID");
+const permissions = await channel.fetchMemberPermissions("USER_ID");
+if (permissions & Permissions.SendMessages) console.log("Can write here");
+```
+
+Servers have `fetchMemberPermissions()` as well, and both have `fetchRolePermissions()`.
+
 ## Listing members
 
 ```ts

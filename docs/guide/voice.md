@@ -119,5 +119,5 @@ They still have to accept. `setSpeaker(false)` moves them back to the audience. 
 
 ## Audio
 
-The bot can join a voice channel and [play soundboard sounds](./expressions#playing-a-sound). Aypa
-cannot play other audio, or record it.
+The bot can [play files, links and radio streams](./audio) in a voice channel, and
+[soundboard sounds](./expressions#playing-a-sound).
