@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Documentation
+    url: https://aypajs.github.io/Aypa/
+    about: Guides, common mistakes and the reference
+  - name: Security problem
+    url: https://github.com/Aypajs/Aypa/security/advisories/new
+    about: Report it privately, not as an issue

@@ -1,0 +1,36 @@
+name: Something does not work
+description: Report a bug in Aypa
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Have a look at [Common mistakes](https://aypajs.github.io/Aypa/guide/common-mistakes) first. **Never post your bot's token.**
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens?
+      description: And what did you expect? Add the whole error message if there is one.
+    validations:
+      required: true
+  - type: textarea
+    id: code
+    attributes:
+      label: The shortest code that shows it
+      render: ts
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version of Aypa
+      placeholder: 1.2.0
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Version of Node.js, and your system
+      placeholder: 24.1.0 on Windows 11
+    validations:
+      required: true

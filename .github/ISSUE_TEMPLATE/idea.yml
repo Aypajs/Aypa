@@ -1,0 +1,17 @@
+name: An idea
+description: Suggest something new or better
+labels: [enhancement]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: What do you want to do?
+      description: What your bot should do, and why that is hard or impossible today.
+    validations:
+      required: true
+  - type: textarea
+    id: code
+    attributes:
+      label: How could the code look?
+      description: Leave it empty if you don't know.
+      render: ts
