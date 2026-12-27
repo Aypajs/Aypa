@@ -16,12 +16,15 @@ const TYPES = {
 export interface LinkedRoleField {
   /** Up to 50 characters from a-z, 0-9 and "_". */
   key: string;
+  /** How Discord compares the value. */
   type: keyof typeof TYPES;
   /** Up to 100 characters. */
   name: string;
   /** Up to 200 characters. */
   description: string;
+  /** The name in other languages, such as `{ de: "…" }`. */
   nameTranslations?: Translations;
+  /** The description in other languages, such as `{ de: "…" }`. */
   descriptionTranslations?: Translations;
 }
 

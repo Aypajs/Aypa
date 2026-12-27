@@ -19,6 +19,7 @@ export type EditStickerOptions = Partial<Omit<StickerOptions, "image">>;
 
 /** The stickers of a server were changed. */
 export interface StickerChange {
+  /** The ID of the server. */
   guildId: string;
   /** All stickers the server has now. */
   stickers: Sticker[];
@@ -35,6 +36,7 @@ export class Sticker {
 
   constructor(
     client: Client,
+    /** The ID of the server. */
     readonly guildId: string,
     /** The data exactly as Discord sent it. */
     readonly raw: RawSticker,
@@ -42,14 +44,17 @@ export class Sticker {
     this.#client = client;
   }
 
+  /** The ID of the sticker. */
   get id(): string {
     return this.raw.id;
   }
 
+  /** The name of the sticker. */
   get name(): string {
     return this.raw.name;
   }
 
+  /** The description of the sticker. */
   get description(): string | null {
     return this.raw.description || null;
   }
@@ -59,17 +64,20 @@ export class Sticker {
     return this.raw.tags;
   }
 
+  /** The link to the sticker. */
   get url(): string {
     const { id, format_type: format } = this.raw;
     if (format === GIF) return `https://media.discordapp.net/stickers/${id}.gif`;
     return `https://cdn.discordapp.com/stickers/${id}.${format === LOTTIE ? "json" : "png"}`;
   }
 
+  /** Changes the sticker. Only what you name changes. */
   async edit({ name, description, emoji, reason }: EditStickerOptions): Promise<Sticker> {
     const raw = await this.#client.rest.patch<RawSticker>(this.#path, { body: { name, description, tags: emoji }, reason });
     return new Sticker(this.#client, this.guildId, raw);
   }
 
+  /** Deletes the sticker. */
   async delete(reason?: string): Promise<void> {
     await this.#client.rest.delete(this.#path, { reason });
   }

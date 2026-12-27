@@ -18,17 +18,20 @@ export interface Activity {
   url: string | null;
   /** When it started. Null if Discord does not say. */
   startedAt: Date | null;
+  /** When it ends. Null if Discord does not say. */
   endsAt: Date | null;
 }
 
 /** Whether a member is online, and what they are doing. */
 export class Presence {
   constructor(
+    /** The ID of the server. */
     readonly guildId: string,
     /** The data exactly as Discord sent it. */
     readonly raw: Omit<RawPresence, "guild_id">,
   ) {}
 
+  /** The ID of the user. */
   get userId(): string {
     return this.raw.user.id;
   }

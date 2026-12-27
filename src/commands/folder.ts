@@ -21,6 +21,7 @@ export function command(command: SlashCommand<{}> | UserCommand | MessageCommand
 }
 
 export interface EventOptions<K extends keyof ClientEvents> {
+  /** The event, such as `memberAdd`. */
   name: K;
   /** Only run the first time. Default: false. */
   once?: boolean;

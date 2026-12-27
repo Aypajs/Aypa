@@ -5,6 +5,7 @@ import { AskableInteraction } from "./askable.js";
 
 /** Someone pressed a button or used a select menu. */
 export class ComponentInteraction extends AskableInteraction<RawComponentInteraction> {
+  /** The ID that you gave it. */
   get customId(): string {
     return this.raw.data.custom_id;
   }

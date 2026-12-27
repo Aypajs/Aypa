@@ -20,7 +20,9 @@ export type EditSoundOptions = Partial<Omit<SoundOptions, "audio">>;
 
 /** A sound that was deleted. */
 export interface DeletedSound {
+  /** The ID of the sound. */
   id: string;
+  /** The ID of the server. */
   guildId: string;
 }
 
@@ -36,6 +38,7 @@ export class Sound {
     this.#client = client;
   }
 
+  /** The ID of the sound. */
   get id(): string {
     return this.raw.sound_id;
   }
@@ -45,6 +48,7 @@ export class Sound {
     return this.raw.guild_id ?? null;
   }
 
+  /** The name of the sound. */
   get name(): string {
     return this.raw.name;
   }

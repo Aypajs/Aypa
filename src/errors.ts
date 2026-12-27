@@ -1,5 +1,6 @@
 /** Base class of every error thrown by Aypa. */
 export class AypaError extends Error {
+  /** The name of the class. */
   override name = "AypaError";
 }
 
@@ -8,11 +9,13 @@ export class AypaError extends Error {
  * privately show them the message. It is not emitted as an "error" event.
  */
 export class UserError extends AypaError {
+  /** The name of the class. */
   override name = "UserError";
 }
 
 /** Someone used a command again before its cooldown was over. */
 export class CooldownError extends UserError {
+  /** The name of the class. */
   override name = "CooldownError";
 
   constructor(
@@ -26,6 +29,7 @@ export class CooldownError extends UserError {
 
 /** Discord answered a request with an error. */
 export class DiscordAPIError extends AypaError {
+  /** The name of the class. */
   override name = "DiscordAPIError";
 
   constructor(
@@ -48,6 +52,7 @@ export class DiscordAPIError extends AypaError {
 
 /** A request would have had to wait longer than `rest.maxWait` for a rate limit. */
 export class RateLimitError extends AypaError {
+  /** The name of the class. */
   override name = "RateLimitError";
 
   constructor(
@@ -64,6 +69,7 @@ export class RateLimitError extends AypaError {
 
 /** The gateway connection failed in a way that reconnecting cannot fix. */
 export class GatewayError extends AypaError {
+  /** The name of the class. */
   override name = "GatewayError";
 
   constructor(

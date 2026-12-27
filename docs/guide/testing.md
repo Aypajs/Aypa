@@ -190,6 +190,7 @@ A test fails if a handler takes longer than 5 seconds. Change that with `testBot
 - **Everything that Discord refuses.** It finds empty and too long messages, but not every rule for embeds, buttons and
   layouts.
 - **Events after the bot's own actions.** For example, `memberRemove` does not follow a kick. Use `bot.leave()`.
+- **Speed.** Discord waits 3 seconds for an answer, but a test waits longer. Use `defer()` for everything that takes time.
 - **Rate limits, connections and voice.** A bot cannot join voice channels in a test.
 
 So try new things once on a real server too.

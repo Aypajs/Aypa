@@ -10,6 +10,7 @@ export class User {
     readonly raw: RawUser,
   ) {}
 
+  /** The ID of the user. */
   get id(): string {
     return this.raw.id;
   }

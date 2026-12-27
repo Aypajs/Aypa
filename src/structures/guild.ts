@@ -104,7 +104,9 @@ export interface EditBotProfileOptions {
 }
 
 export interface EditGuildOptions {
+  /** The name of the server. */
   name?: string;
+  /** The description of the server. */
   description?: string | null;
   /** Where Discord posts join and boost messages. Null turns them off. */
   systemChannelId?: string | null;
@@ -182,10 +184,12 @@ export class Guild {
     return this.#client.cache.presencesOf(this.id);
   }
 
+  /** The ID of the server. */
   get id(): string {
     return this.raw.id;
   }
 
+  /** The name of the server. */
   get name(): string {
     return this.raw.name;
   }
@@ -210,6 +214,7 @@ export class Guild {
     return this.raw.afk_channel_id;
   }
 
+  /** The description of the server. */
   get description(): string | null {
     return this.raw.description;
   }
@@ -226,6 +231,7 @@ export class Guild {
     return banner && `https://cdn.discordapp.com/banners/${id}/${banner}.${banner.startsWith("a_") ? "gif" : "png"}`;
   }
 
+  /** When it was made. */
   get createdAt(): Date {
     return createdAt(this.id);
   }
@@ -255,6 +261,7 @@ export class Guild {
     return (this.raw.stickers ?? []).map((raw) => new Sticker(this.#client, this.id, raw));
   }
 
+  /** Changes the server. Only what you name changes. */
   async edit(options: EditGuildOptions): Promise<Guild> {
     const raw = await this.#client.rest.patch<RawGuild>(`/guilds/${this.id}`, {
       body: guildBody(options),

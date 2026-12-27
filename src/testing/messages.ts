@@ -2,7 +2,9 @@ import type { RawButton, RawFormField, RawMenuItem, RawMessage, RawSelect } from
 
 /** A file that was sent. */
 export interface SentFile {
+  /** The name of the file. */
   name: string;
+  /** The content of the file. */
   data: Uint8Array | Blob | string;
 }
 
@@ -10,23 +12,31 @@ export interface SentFile {
 export interface TestButton {
   /** Undefined for links. */
   id: string | undefined;
+  /** The text on the button. */
   label: string | undefined;
+  /** The link to the button. */
   url: string | undefined;
+  /** Whether it is grayed out and cannot be used. */
   disabled: boolean;
 }
 
 /** A select menu. */
 export interface TestMenu {
+  /** The ID of the menu. */
   id: string;
+  /** The gray text that shows while nothing is filled in. */
   placeholder: string | undefined;
   /** What can be picked. Empty for menus of users, roles or channels. */
   options: string[];
+  /** Whether it is grayed out and cannot be used. */
   disabled: boolean;
 }
 
 /** A form that opened. */
 export interface TestForm {
+  /** The ID of the form. */
   id: string;
+  /** The title of the form. */
   title: string;
   /** The fields by name, as they were sent to Discord. */
   fields: Record<string, RawFormField & { label: string }>;
@@ -75,14 +85,17 @@ export class TestMessage {
     return this.#stored.raw;
   }
 
+  /** The ID of the message. */
   get id(): string {
     return this.raw.id;
   }
 
+  /** The ID of the channel. */
   get channelId(): string {
     return this.raw.channel_id;
   }
 
+  /** The text. */
   get content(): string {
     return this.raw.content;
   }
@@ -99,6 +112,7 @@ export class TestMessage {
     return [this.content, ...embeds, ...layout].filter(Boolean).join("\n");
   }
 
+  /** The embeds, which are boxes with a title, fields and pictures. */
   get embeds(): RawMessage["embeds"] {
     return this.raw.embeds;
   }
@@ -166,6 +180,7 @@ export class TestReply {
     return this.message?.text ?? "";
   }
 
+  /** The embeds, which are boxes with a title, fields and pictures. */
   get embeds(): RawMessage["embeds"] {
     return this.message?.embeds ?? [];
   }
@@ -180,6 +195,7 @@ export class TestReply {
     return this.message?.menus ?? [];
   }
 
+  /** The files that were sent with it. */
   get files(): readonly SentFile[] {
     return this.message?.files ?? [];
   }

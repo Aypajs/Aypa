@@ -59,13 +59,17 @@ interface CommandSettings {
 
 /** A command that starts with a slash. */
 export interface SlashCommand<O extends Record<string, CommandOption>> extends CommandSettings {
+  /** Not needed for slash commands. */
   type?: "slash";
   /** Lowercase. Use spaces for subcommands: "tag add". */
   name: string;
+  /** The description of the command. */
   description: string;
+  /** The description in other languages, such as `{ de: "…" }`. */
   descriptionTranslations?: Translations;
   /** Options by name. Discord shows required ones first. */
   options?: O & Record<string, CommandOption>;
+  /** What happens when someone uses it. */
   run(interaction: CommandInteraction, options: OptionValues<O>): unknown;
 }
 
@@ -73,7 +77,9 @@ export interface SlashCommand<O extends Record<string, CommandOption>> extends C
 export interface UserCommand extends CommandSettings {
   /** Shown under Apps when right-clicking a user. */
   type: "user";
+  /** The name of the command. */
   name: string;
+  /** What happens when someone uses it. */
   run(interaction: CommandInteraction, user: User): unknown;
 }
 
@@ -81,7 +87,9 @@ export interface UserCommand extends CommandSettings {
 export interface MessageCommand extends CommandSettings {
   /** Shown under Apps when right-clicking a message. */
   type: "message";
+  /** The name of the command. */
   name: string;
+  /** What happens when someone uses it. */
   run(interaction: CommandInteraction, message: Message): unknown;
 }
 
@@ -93,7 +101,9 @@ type StoredCommand =
 
 /** A command that the bot knows, for example for a help command. */
 export interface CommandInfo {
+  /** Whether it is a slash command (`"slash"`) or in a right-click menu. */
   type: "slash" | "user" | "message";
+  /** The name of the command. */
   name: string;
   /** Null for user and message commands. */
   description: string | null;

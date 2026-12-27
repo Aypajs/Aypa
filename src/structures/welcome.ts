@@ -4,6 +4,7 @@ import { newSnowflake } from "./snowflake.js";
 
 /** A channel on the welcome screen. */
 export interface WelcomeChannel {
+  /** The ID of the channel. */
   id: string;
   /** Up to 50 characters. */
   description: string;
@@ -13,12 +14,14 @@ export interface WelcomeChannel {
 
 /** What new members of a Community server see first. */
 export interface WelcomeScreen {
+  /** The description of the welcome screen. */
   description: string | null;
   /** Up to 5 channels. */
   channels: WelcomeChannel[];
 }
 
 export interface EditWelcomeScreenOptions {
+  /** Whether it is turned on. */
   enabled?: boolean;
   /** Up to 140 characters. */
   description?: string | null;
@@ -32,7 +35,9 @@ export interface EditWelcomeScreenOptions {
 export interface OnboardingAnswer {
   /** Set for answers that already exist. */
   id?: string;
+  /** The title of the answer. */
   title: string;
+  /** The description of the answer. */
   description?: string | null;
   /** A unicode emoji ("👍") or a custom one ("name:id", or "a:name:id" if it is animated). */
   emoji?: string | null;
@@ -46,6 +51,7 @@ export interface OnboardingAnswer {
 export interface OnboardingQuestion {
   /** Set for questions that already exist. */
   id?: string;
+  /** The title of the question. */
   title: string;
   /** What they can pick. */
   answers: readonly OnboardingAnswer[];
@@ -61,6 +67,7 @@ export interface OnboardingQuestion {
 
 /** The questions a Community server asks new members. */
 export interface Onboarding {
+  /** Whether it is turned on. */
   enabled: boolean;
   /** The channels everyone sees. */
   defaultChannelIds: string[];

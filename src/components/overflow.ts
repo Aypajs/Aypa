@@ -8,6 +8,7 @@ export interface OverflowItem {
   id?: string;
   /** Opens a link instead of triggering an interaction. Use either `id` or `url`. */
   url?: string;
+  /** The text on the action. */
   label: string;
   /** Shown below the label. */
   description?: string;
@@ -15,6 +16,7 @@ export interface OverflowItem {
   emoji?: string;
   /** "danger" is for actions that cannot be undone. Default: "default". */
   style?: "default" | "danger";
+  /** Whether it is grayed out and cannot be used. */
   disabled?: boolean;
 }
 

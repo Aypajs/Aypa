@@ -2,8 +2,11 @@ import type { RawGuildPreview, RawGuildWidget, RawVoiceRegion } from "../types/i
 
 /** What everyone can see about a public server. */
 export interface GuildPreview {
+  /** The ID of the server. */
   id: string;
+  /** The name of the server. */
   name: string;
+  /** The description of the server. */
   description: string | null;
   /** The link to the icon. Null if there is none. */
   iconURL: string | null;
@@ -17,7 +20,9 @@ export interface GuildPreview {
 
 /** The box about a server that can be shown on websites. */
 export interface Widget {
+  /** The ID of the server. */
   guildId: string;
+  /** The name of the server. */
   name: string;
   /** Null if the widget has no channel to invite to. */
   inviteURL: string | null;
@@ -31,6 +36,7 @@ export interface Widget {
 
 /** Whether the server has a widget, and what it invites to. */
 export interface WidgetSettings {
+  /** Whether it is turned on. */
   enabled: boolean;
   /** Where the widget invites people to. Null for no invite. */
   channelId: string | null;
@@ -40,6 +46,7 @@ export interface WidgetSettings {
 export interface VoiceRegion {
   /** For the `voiceRegion` option of a channel. */
   id: string;
+  /** The name of the region. */
   name: string;
   /** Whether it is the closest to the bot. */
   optimal: boolean;

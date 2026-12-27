@@ -74,6 +74,7 @@ export abstract class BaseInteraction<Raw extends RawInteraction = RawInteractio
     return owns(this.purchases, productId);
   }
 
+  /** The ID of the interaction. */
   get id(): string {
     return this.raw.id;
   }
@@ -83,6 +84,7 @@ export abstract class BaseInteraction<Raw extends RawInteraction = RawInteractio
     return this.raw.guild_id ?? null;
   }
 
+  /** The ID of the channel. */
   get channelId(): string | null {
     return this.raw.channel?.id ?? null;
   }

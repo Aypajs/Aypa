@@ -40,8 +40,11 @@ export interface AllowedMentions {
 }
 
 export interface MessageOptions {
+  /** The text. */
   content?: string;
+  /** The embeds, which are boxes with a title, fields and pictures. */
   embeds?: RawEmbed[];
+  /** The rows of buttons and menus. */
   components?: RawMessageComponent[];
   /**
    * Builds the whole message out of `text()`, `section()`, `container()` and other parts, including
@@ -54,6 +57,7 @@ export interface MessageOptions {
   poll?: PollOptions;
   /** IDs of up to 3 stickers of the same server. */
   stickerIds?: readonly string[];
+  /** Who gets notified by mentions in the text. */
   allowedMentions?: AllowedMentions;
   /** Message flags bitfield. */
   flags?: number;
@@ -91,10 +95,12 @@ export class Message {
     this.#client = client;
   }
 
+  /** The ID of the message. */
   get id(): string {
     return this.raw.id;
   }
 
+  /** The ID of the channel. */
   get channelId(): string {
     return this.raw.channel_id;
   }
@@ -122,6 +128,7 @@ export class Message {
     return this.raw.content;
   }
 
+  /** Who sent it. */
   get author(): User {
     return (this.#author ??= new User(this.raw.author));
   }
@@ -136,10 +143,12 @@ export class Message {
     return (this.#member ??= new Member(this.#client, guild_id, { ...member, user: author }));
   }
 
+  /** The embeds, which are boxes with a title, fields and pictures. */
   get embeds(): RawEmbed[] {
     return this.raw.embeds;
   }
 
+  /** The files that were sent with it. */
   get attachments(): RawAttachment[] {
     return this.raw.attachments;
   }
@@ -159,6 +168,7 @@ export class Message {
     return this.raw.message_snapshots?.[0]?.message ?? null;
   }
 
+  /** When it was sent. */
   get createdAt(): Date {
     return createdAt(this.id);
   }
@@ -179,6 +189,7 @@ export class Message {
     return this.#client.editMessage(this.channelId, this.id, message);
   }
 
+  /** Deletes the message. */
   delete(reason?: string): Promise<void> {
     return this.#client.deleteMessage(this.channelId, this.id, reason);
   }

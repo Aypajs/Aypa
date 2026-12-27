@@ -236,6 +236,16 @@ test("waiting for the next message, and deleting a reply", async (t) => {
   assert.equal((await bot.command("ping")).message, undefined);
 });
 
+test("several people at the same time", async (t) => {
+  let delay = 0;
+  const bot = await start(t, ping(async (i) => {
+    await new Promise((resolve) => setTimeout(resolve, (delay += 20)));
+    await i.reply(i.user.username);
+  }));
+  const replies = await Promise.all([bot.command("ping"), bot.command("ping", { by: bot.owner })]);
+  assert.deepEqual(replies.map(({ content }) => content), ["tester", "owner"]);
+});
+
 test("events that a bot would not get", async (t) => {
   const seen = [];
   const bot = await start(t, (client) => client.on("messageCreate", ({ content }) => seen.push(content)), { intents: ["guilds", "guildMessages"] });

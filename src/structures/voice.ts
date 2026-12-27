@@ -6,7 +6,9 @@ import type { Member } from "./member.js";
 
 /** Someone joined, left or changed something in a voice channel. */
 export interface VoiceChange {
+  /** The ID of the server. */
   guildId: string;
+  /** The ID of the user. */
   userId: string;
   /** Null if Discord left it out. */
   member: Member | null;
@@ -22,6 +24,7 @@ export class VoiceState {
 
   constructor(
     client: Client,
+    /** The ID of the server. */
     readonly guildId: string,
     /** The data Discord sent, without the member. */
     readonly raw: Omit<RawVoiceState, "member">,
@@ -29,6 +32,7 @@ export class VoiceState {
     this.#client = client;
   }
 
+  /** The ID of the user. */
   get userId(): string {
     return this.raw.user_id;
   }

@@ -27,8 +27,11 @@ export type Autocomplete<T> = (
 ) => readonly Choice<T>[] | Promise<readonly Choice<T>[]>;
 
 interface OptionBase {
+  /** What people see below the name of the option. */
   description: string;
+  /** The name in other languages, such as `{ de: "…" }`. */
   nameTranslations?: Translations;
+  /** The description in other languages, such as `{ de: "…" }`. */
   descriptionTranslations?: Translations;
   /** Default: false. */
   required?: boolean;
@@ -36,11 +39,15 @@ interface OptionBase {
 
 /** A command option for text. */
 export interface StringOption extends OptionBase {
+  /** Makes it an option for text. */
   type: "string";
   /** The only values the user can pick, up to 25. */
   choices?: readonly Choice<string>[];
+  /** Suggests values while someone types. */
   autocomplete?: Autocomplete<string>;
+  /** The fewest characters. */
   minLength?: number;
+  /** The most characters. */
   maxLength?: number;
 }
 
@@ -50,13 +57,17 @@ export interface NumberOption extends OptionBase {
   type: "integer" | "number";
   /** The only values the user can pick, up to 25. */
   choices?: readonly Choice<number>[];
+  /** Suggests values while someone types. */
   autocomplete?: Autocomplete<number>;
+  /** The lowest number. */
   min?: number;
+  /** The highest number. */
   max?: number;
 }
 
 /** A command option for a channel. */
 export interface ChannelOption extends OptionBase {
+  /** Makes it an option for a channel. */
   type: "channel";
   /** Only offer these kinds of channels, e.g. `["text", "forum"]`. */
   channelTypes?: readonly ChannelType[];
@@ -64,6 +75,7 @@ export interface ChannelOption extends OptionBase {
 
 /** A command option for a file. */
 export interface AttachmentOption extends OptionBase {
+  /** Makes it an option for a file. */
   type: "attachment";
   /** Which files can be picked: "image", "video", "audio", or extensions such as ".pdf". Only checks the name. */
   fileTypes?: readonly RawFileType[];

@@ -84,7 +84,9 @@ export const NEEDED_INTENTS: { [K in keyof ClientEvents]?: readonly IntentName[]
 
 /** A message that was deleted. */
 export interface DeletedMessage {
+  /** The ID of the message. */
   id: string;
+  /** The ID of the channel. */
   channelId: string;
   /** Null in direct messages. */
   guildId: string | null;
@@ -94,7 +96,9 @@ export interface DeletedMessage {
 
 /** A user who left, was kicked or banned, or whose ban was lifted. */
 export interface GuildUser {
+  /** The ID of the server. */
   guildId: string;
+  /** The user. */
   user: User;
 }
 
@@ -106,7 +110,9 @@ export interface RemovedMember extends GuildUser {
 
 /** People joined or left a thread. */
 export interface ThreadMembersChange {
+  /** The ID of the thread. */
   threadId: string;
+  /** The ID of the server. */
   guildId: string;
   /** Discord stops counting at 50. */
   memberCount: number;
@@ -120,14 +126,19 @@ export interface ThreadMembersChange {
 export interface ScheduledEventUser {
   /** The ID of the event. */
   eventId: string;
+  /** The ID of the user. */
   userId: string;
+  /** The ID of the server. */
   guildId: string;
 }
 
 /** Someone sent an emoji reaction or a soundboard sound into a voice channel. */
 export interface VoiceEffect {
+  /** The ID of the user. */
   userId: string;
+  /** The ID of the channel. */
   channelId: string;
+  /** The ID of the server. */
   guildId: string;
   /** The same format `react()` takes. */
   emoji: string | null;
@@ -137,7 +148,9 @@ export interface VoiceEffect {
 
 /** When people started to use a voice channel. */
 export interface VoiceStartChange {
+  /** The ID of the channel. */
   channelId: string;
+  /** The ID of the server. */
   guildId: string;
   /** Since when people are in the voice channel. Null if everyone has left. */
   startedAt: Date | null;
@@ -145,6 +158,7 @@ export interface VoiceStartChange {
 
 /** A server that the bot is no longer in. */
 export interface RemovedGuild {
+  /** The ID of the server. */
   id: string;
   /** Undefined if it was not cached. */
   guild: Guild | undefined;
@@ -152,7 +166,9 @@ export interface RemovedGuild {
 
 /** A role that was deleted. */
 export interface DeletedRole {
+  /** The ID of the role. */
   id: string;
+  /** The ID of the server. */
   guildId: string;
   /** Undefined if it was not cached. */
   role: Role | undefined;
@@ -160,8 +176,11 @@ export interface DeletedRole {
 
 /** A reaction to a message. */
 export interface Reaction {
+  /** The ID of the user. */
   userId: string;
+  /** The ID of the channel. */
   channelId: string;
+  /** The ID of the message. */
   messageId: string;
   /** Null in direct messages. */
   guildId: string | null;
@@ -177,7 +196,9 @@ export interface AddedReaction extends Reaction {
 
 /** All reactions of a message were removed, or all with one emoji. */
 export interface ClearedReactions {
+  /** The ID of the channel. */
   channelId: string;
+  /** The ID of the message. */
   messageId: string;
   /** Null in direct messages. */
   guildId: string | null;
@@ -187,7 +208,9 @@ export interface ClearedReactions {
 
 /** Someone started to type. */
 export interface Typing {
+  /** The ID of the user. */
   userId: string;
+  /** The ID of the channel. */
   channelId: string;
   /** Null in direct messages. */
   guildId: string | null;
@@ -197,6 +220,7 @@ export interface Typing {
 
 /** A message was pinned or unpinned. */
 export interface PinsChange {
+  /** The ID of the channel. */
   channelId: string;
   /** Null in direct messages. */
   guildId: string | null;
@@ -206,8 +230,11 @@ export interface PinsChange {
 
 /** Someone voted in a poll, or took the vote back. */
 export interface PollVote {
+  /** The ID of the user. */
   userId: string;
+  /** The ID of the channel. */
   channelId: string;
+  /** The ID of the message. */
   messageId: string;
   /** Null in direct messages. */
   guildId: string | null;

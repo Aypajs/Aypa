@@ -32,10 +32,12 @@ export class Template {
     return `https://discord.new/${this.code}`;
   }
 
+  /** The name of the template. */
   get name(): string {
     return this.raw.name;
   }
 
+  /** The description of the template. */
   get description(): string | null {
     return this.raw.description || null;
   }
@@ -55,6 +57,7 @@ export class Template {
     return this.raw.creator ? new User(this.raw.creator) : null;
   }
 
+  /** When it was made. */
   get createdAt(): Date {
     return new Date(this.raw.created_at);
   }
@@ -74,10 +77,12 @@ export class Template {
     return new Template(this.#client, await this.#client.rest.put<RawGuildTemplate>(this.#path));
   }
 
+  /** Changes the template. Only what you name changes. */
   async edit({ name, description }: Partial<TemplateOptions>): Promise<Template> {
     return new Template(this.#client, await this.#client.rest.patch<RawGuildTemplate>(this.#path, { body: { name, description } }));
   }
 
+  /** Deletes the template. */
   async delete(): Promise<void> {
     await this.#client.rest.delete(this.#path);
   }

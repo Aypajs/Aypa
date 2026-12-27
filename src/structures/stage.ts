@@ -24,18 +24,22 @@ export class Stage {
     this.#client = client;
   }
 
+  /** The ID of the stage. */
   get id(): string {
     return this.raw.id;
   }
 
+  /** The ID of the server. */
   get guildId(): string {
     return this.raw.guild_id;
   }
 
+  /** The ID of the channel. */
   get channelId(): string {
     return this.raw.channel_id;
   }
 
+  /** The topic of the stage. */
   get topic(): string {
     return this.raw.topic;
   }
@@ -45,6 +49,7 @@ export class Stage {
     return this.raw.guild_scheduled_event_id ?? null;
   }
 
+  /** Changes the stage. Only what you name changes. */
   async edit({ topic, reason }: Pick<StageOptions, "topic" | "reason">): Promise<Stage> {
     const raw = await this.#client.rest.patch<RawStageInstance>(`/stage-instances/${this.channelId}`, { body: { topic }, reason });
     return new Stage(this.#client, raw);

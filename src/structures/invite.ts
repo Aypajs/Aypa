@@ -24,6 +24,7 @@ export interface InviteOptions {
 export interface DeletedInvite {
   /** The part of the link after `discord.gg/`. */
   code: string;
+  /** The ID of the channel. */
   channelId: string;
   /** Null for group chats. */
   guildId: string | null;
@@ -49,14 +50,17 @@ export class Invite {
     return this.raw.code;
   }
 
+  /** The link to the invite. */
   get url(): string {
     return `https://discord.gg/${this.code}`;
   }
 
+  /** The ID of the server. */
   get guildId(): string | null {
     return ("channel_id" in this.raw ? this.raw.guild_id : this.raw.guild?.id) ?? null;
   }
 
+  /** The ID of the channel. */
   get channelId(): string | null {
     return "channel_id" in this.raw ? this.raw.channel_id : (this.raw.channel?.id ?? null);
   }

@@ -56,6 +56,9 @@ WORKDIR /bot
 COPY package.json yarn.lock ./
 RUN yarn install --frozen-lockfile --production
 COPY src ./src
+# For files that have to stay, such as a database.
+RUN mkdir /data && chown node /data
+ENV DATABASE=/data/bot.db
 USER node
 CMD ["node", "src/bot.js"]
 ```
@@ -65,11 +68,11 @@ music extra also needs `RUN apt-get update && apt-get install -y ffmpeg`.
 
 ```sh
 docker build -t my-bot .
-docker run -d --name my-bot --init --restart unless-stopped --env-file .env my-bot
+docker run -d --name my-bot --init --restart unless-stopped --env-file .env -v my-bot-data:/data my-bot
 ```
 
-`docker logs -f my-bot` shows what the bot prints. A container loses its files when you replace it, so keep an
-[SQLite database](./databases) in a volume.
+`docker logs -f my-bot` shows what the bot prints. A container loses its files when you replace it, except those in
+`/data`. The [SQLite example](./databases) puts its database there.
 
 ## Keep the token safe
 

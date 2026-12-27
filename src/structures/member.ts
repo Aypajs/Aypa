@@ -31,10 +31,12 @@ export interface BanOptions {
 /** A user in a server, with their nickname, roles and permissions there. */
 export class Member {
   readonly #client: Client;
+  /** The account, which is the same in every server. */
   readonly user: User;
 
   constructor(
     client: Client,
+    /** The ID of the server. */
     readonly guildId: string,
     /** The data Discord sent. `permissions` is only set in interactions. */
     readonly raw: RawMember & { permissions?: string },

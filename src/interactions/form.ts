@@ -13,6 +13,7 @@ const FILE_UPLOAD = 19;
 
 /** Someone submitted a form. */
 export class FormInteraction extends ReplyableInteraction<RawModalInteraction> {
+  /** The ID that you gave it. */
   get customId(): string {
     return this.raw.data.custom_id;
   }

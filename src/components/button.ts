@@ -11,11 +11,13 @@ export interface ButtonOptions {
   url?: string;
   /** Lets people buy this product. Discord chooses the look, so nothing else but `disabled` works with it. */
   productId?: string;
+  /** The text on the button. */
   label?: string;
   /** A unicode emoji ("👍") or a custom one ("name:id"). */
   emoji?: string;
   /** Default: "secondary". */
   style?: keyof typeof BUTTON_STYLES;
+  /** Whether it is grayed out and cannot be used. */
   disabled?: boolean;
 }
 

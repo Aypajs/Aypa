@@ -3,7 +3,9 @@ import type { RawChoice, RawFileType, RawFormField, RawModal } from "../types/in
 import { select, type SelectOptions } from "./select.js";
 
 interface FieldBase {
+  /** The text above the field. */
   label: string;
+  /** A smaller text below the label. */
   description?: string;
   /** Default: true. */
   required?: boolean;
@@ -11,23 +13,29 @@ interface FieldBase {
 
 /** A field the user types in. */
 export interface FormField extends FieldBase {
+  /** Makes it a text field, which is the default. */
   type?: "text";
   /** "short" is one line, "paragraph" is a large box. Default: "short". */
   style?: "short" | "paragraph";
+  /** The gray text that shows while nothing is filled in. */
   placeholder?: string;
   /** Text that is already filled in. */
   value?: string;
+  /** The fewest characters. */
   minLength?: number;
+  /** The most characters. */
   maxLength?: number;
 }
 
 /** A menu with your own options, or with the server's users, roles or channels. */
 export interface FormMenuField extends FieldBase, Pick<SelectOptions, "options" | "placeholder" | "min" | "max"> {
+  /** What can be picked, such as users. */
   type: "select" | NonNullable<SelectOptions["type"]>;
 }
 
 /** Lets the user upload files. */
 export interface FormFileField extends FieldBase {
+  /** Makes it a field for files. */
   type: "file";
   /** Fewest files. Default: 1, or 0 if the field is not required. */
   min?: number;
@@ -39,9 +47,11 @@ export interface FormFileField extends FieldBase {
 
 /** Something to pick in a form. */
 export interface FormChoice {
+  /** The text on the choice. */
   label: string;
   /** What your bot gets when it is picked. */
   value: string;
+  /** A smaller text below the label. */
   description?: string;
   /** Selected from the start. */
   default?: boolean;
@@ -49,13 +59,17 @@ export interface FormChoice {
 
 /** Shows 2 to 10 options, of which the user picks one. */
 export interface FormRadioField extends FieldBase {
+  /** Makes it a list where one can be picked. */
   type: "radio";
+  /** What can be picked. */
   options: readonly (string | FormChoice)[];
 }
 
 /** Shows up to 10 options, of which the user can pick several. */
 export interface FormCheckboxesField extends FieldBase {
+  /** Makes it a list of boxes to tick. */
   type: "checkboxes";
+  /** What can be picked. */
   options: readonly (string | FormChoice)[];
   /** Fewest options. Default: 1, or 0 if the field is not required. */
   min?: number;
@@ -65,6 +79,7 @@ export interface FormCheckboxesField extends FieldBase {
 
 /** A single box to tick. For one that has to be ticked, use "checkboxes" with one option. */
 export interface FormCheckboxField extends Omit<FieldBase, "required"> {
+  /** Makes it a single box to tick. */
   type: "checkbox";
   /** Ticked from the start. Default: false. */
   checked?: boolean;
@@ -72,6 +87,7 @@ export interface FormCheckboxField extends Omit<FieldBase, "required"> {
 
 /** Lets the user pick a color. */
 export interface FormColorField extends FieldBase {
+  /** Makes it a color picker. */
   type: "color";
   /** The color that is selected at first, such as `0x439cfb`. */
   value?: number;
@@ -92,6 +108,7 @@ export type FormFields = Record<
 export interface FormOptions<F extends FormFields = FormFields> {
   /** Identifies the form in `client.form()`. Up to 100 characters. */
   id: string;
+  /** The title of the form. */
   title: string;
   /** One to five fields, by name. */
   fields: F;

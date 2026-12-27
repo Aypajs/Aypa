@@ -14,6 +14,7 @@ export interface WebhookOptions {
 }
 
 export interface CreateWebhookOptions {
+  /** The name of the webhook. */
   name: string;
   /** A PNG, JPEG, GIF or WebP image. */
   avatar?: Uint8Array;
@@ -22,6 +23,7 @@ export interface CreateWebhookOptions {
 }
 
 export interface EditWebhookOptions {
+  /** The name of the webhook. */
   name?: string;
   /** A PNG, JPEG, GIF or WebP image, or null to remove it. */
   avatar?: Uint8Array | null;
@@ -46,6 +48,7 @@ export interface WebhookMessageOptions extends Omit<MessageOptions, "replyTo" | 
 
 /** Posts messages in one channel, under any name. Needs no bot. */
 export class Webhook {
+  /** The ID of the webhook. */
   readonly id: string;
   /** The data as Discord sent it, but without the secret token. Undefined for webhooks made from a URL. */
   readonly raw: Omit<RawWebhook, "token" | "url"> | undefined;
@@ -133,6 +136,7 @@ export class Webhook {
     await this.#rest.delete(`${this.#path}/messages/${segment(messageId)}`, { query: { thread_id: threadId } });
   }
 
+  /** Changes the webhook. Only what you name changes. */
   async edit({ name, avatar, channelId, reason }: EditWebhookOptions): Promise<Webhook> {
     if (channelId !== undefined && !this.#client) {
       throw new AypaError("A webhook made from a URL cannot be moved to another channel");
@@ -144,6 +148,7 @@ export class Webhook {
     return this.#client ? new Webhook({ ...raw, token: raw.token ?? this.#token }, this.#client) : this;
   }
 
+  /** Deletes the webhook. */
   async delete(reason?: string): Promise<void> {
     await this.#rest.delete(this.#ownPath, { reason });
   }
@@ -176,6 +181,7 @@ export class WebhookMessage {
     this.#threadId = threadId;
   }
 
+  /** The ID of the message. */
   get id(): string {
     return this.raw.id;
   }
@@ -185,14 +191,17 @@ export class WebhookMessage {
     return this.raw.channel_id;
   }
 
+  /** The text. */
   get content(): string {
     return this.raw.content;
   }
 
+  /** Changes the message. Only what you name changes. */
   edit(message: string | MessageOptions): Promise<WebhookMessage> {
     return this.#webhook.editMessage(this.id, message, this.#threadId);
   }
 
+  /** Deletes the message. */
   delete(): Promise<void> {
     return this.#webhook.deleteMessage(this.id, this.#threadId);
   }

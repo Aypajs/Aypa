@@ -15,6 +15,7 @@ export type AutoModTrigger = keyof typeof TRIGGERS;
 export type AutoModPreset = keyof typeof PRESETS;
 
 export interface EditAutoModRuleOptions {
+  /** The name of the rule. */
   name?: string;
   /** For "keywords" and "profile". Use * for any text: "cat*" also finds "cats". Up to 1000. */
   keywords?: readonly string[];
@@ -48,6 +49,7 @@ export interface EditAutoModRuleOptions {
 }
 
 export interface AutoModRuleOptions extends EditAutoModRuleOptions {
+  /** The name of the rule. */
   name: string;
   /** Cannot be changed later. */
   trigger: AutoModTrigger;
@@ -55,6 +57,7 @@ export interface AutoModRuleOptions extends EditAutoModRuleOptions {
 
 /** Something an AutoMod rule did. */
 export interface AutoModAction {
+  /** The ID of the server. */
   guildId: string;
   /** The ID of the rule. */
   ruleId: string;
@@ -86,14 +89,17 @@ export class AutoModRule {
     this.#client = client;
   }
 
+  /** The ID of the rule. */
   get id(): string {
     return this.raw.id;
   }
 
+  /** The ID of the server. */
   get guildId(): string {
     return this.raw.guild_id;
   }
 
+  /** The name of the rule. */
   get name(): string {
     return this.raw.name;
   }
@@ -103,6 +109,7 @@ export class AutoModRule {
     return nameOf(TRIGGERS, this.raw.trigger_type);
   }
 
+  /** Whether it is turned on. */
   get enabled(): boolean {
     return this.raw.enabled;
   }
@@ -121,6 +128,7 @@ export class AutoModRule {
     return new AutoModRule(this.#client, raw);
   }
 
+  /** Deletes the rule. */
   async delete(reason?: string): Promise<void> {
     await this.#client.rest.delete(this.#path, { reason });
   }

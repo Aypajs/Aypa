@@ -61,6 +61,7 @@ export interface TestClickOptions extends Omit<Actor, "channel" | "direct"> {
 export type TestFieldValue = string | number | boolean | readonly (string | Member | User | Role | Channel | TestFile)[];
 
 export interface TestMemberOptions {
+  /** Their username. */
   name?: string;
   /** Their name in this server. */
   nickname?: string;
@@ -75,7 +76,9 @@ export interface TestMemberOptions {
 }
 
 export interface TestRoleOptions {
+  /** The name of the role. */
   name?: string;
+  /** The ID of the role. */
   id?: string;
   /** What people with this role may do. */
   permissions?: PermissionInput;
@@ -86,10 +89,13 @@ export interface TestRoleOptions {
 }
 
 export interface TestChannelOptions {
+  /** The name of the channel. */
   name?: string;
+  /** The ID of the channel. */
   id?: string;
   /** Default: "text". */
   type?: ChannelType;
+  /** The topic of the channel. */
   topic?: string;
   /** Default: false. */
   nsfw?: boolean;
@@ -126,7 +132,8 @@ export class TestBot {
   readonly #jobs = new Set<Job>();
   readonly #current = new AsyncLocalStorage<Job>();
   readonly #errors: Error[] = [];
-  #wake: () => void = () => {};
+  /** Tests that wait until the bot is done. There are several if a test does things at the same time. */
+  readonly #waiting = new Set<() => void>();
   #timeout = DEFAULT_TIMEOUT;
   #connected = false;
   #appPermissions = Permissions.Administrator as bigint;
@@ -417,7 +424,7 @@ export class TestBot {
     }, this.#timeout * 1000);
     try {
       for (;;) {
-        const woken = new Promise<void>((resolve) => (this.#wake = resolve));
+        const woken = new Promise<void>((resolve) => this.#waiting.add(resolve));
         // Everything that can go on right away has done so after this.
         await new Promise((resolve) => soon(resolve));
         const busy = [...this.#jobs].find(({ waiting }) => !waiting);
@@ -512,6 +519,11 @@ export class TestBot {
       void this.#track(`A listener for "${event}"`, run).catch(failed);
     }
     return listeners.length > 0;
+  }
+
+  #wake(): void {
+    for (const resolve of this.#waiting) resolve();
+    this.#waiting.clear();
   }
 
   async #track(name: string, run: () => Promise<void>): Promise<void> {

@@ -17,6 +17,7 @@ export type EditEmojiOptions = Partial<Omit<EmojiOptions, "image">>;
 
 /** The emojis of a server were changed. */
 export interface EmojiChange {
+  /** The ID of the server. */
   guildId: string;
   /** All emojis the server has now. */
   emojis: Emoji[];
@@ -31,18 +32,22 @@ abstract class CustomEmoji {
     readonly raw: RawEmoji,
   ) {}
 
+  /** The ID of the emoji. */
   get id(): string {
     return this.raw.id!;
   }
 
+  /** The name of the emoji. */
   get name(): string {
     return this.raw.name ?? "";
   }
 
+  /** Whether it moves. */
   get animated(): boolean {
     return this.raw.animated ?? false;
   }
 
+  /** The link to the emoji. */
   get url(): string {
     return `https://cdn.discordapp.com/emojis/${this.id}.${this.animated ? "gif" : "png"}`;
   }
@@ -59,6 +64,7 @@ export class Emoji extends CustomEmoji {
 
   constructor(
     client: Client,
+    /** The ID of the server. */
     readonly guildId: string,
     raw: RawEmoji,
   ) {
@@ -66,6 +72,7 @@ export class Emoji extends CustomEmoji {
     this.#client = client;
   }
 
+  /** Changes the emoji. Only what you name changes. */
   async edit(options: EditEmojiOptions): Promise<Emoji> {
     const raw = await this.#client.rest.patch<RawEmoji>(`/guilds/${this.guildId}/emojis/${this.id}`, {
       body: { name: options.name, roles: options.roles },
@@ -74,6 +81,7 @@ export class Emoji extends CustomEmoji {
     return new Emoji(this.#client, this.guildId, raw);
   }
 
+  /** Deletes the emoji. */
   async delete(reason?: string): Promise<void> {
     await this.#client.rest.delete(`/guilds/${this.guildId}/emojis/${this.id}`, { reason });
   }
@@ -91,10 +99,12 @@ export class AppEmoji extends CustomEmoji {
     this.#list = list;
   }
 
+  /** Changes the emoji. Only what you name changes. */
   async edit({ name }: { name: string }): Promise<AppEmoji> {
     return new AppEmoji(this.#client, this.#list, await this.#client.rest.patch<RawEmoji>(`${this.#list}/${this.id}`, { body: { name } }));
   }
 
+  /** Deletes the emoji. */
   async delete(): Promise<void> {
     await this.#client.rest.delete(`${this.#list}/${this.id}`);
   }

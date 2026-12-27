@@ -2,11 +2,15 @@ import type { RawCommandPermissions, RawIntegration } from "../types/index.js";
 
 /** Another app or service that is connected to a server, such as a bot or Twitch. */
 export interface Integration {
+  /** The ID of the integration. */
   id: string;
+  /** The ID of the server. */
   guildId: string;
+  /** The name of the integration. */
   name: string;
   /** For example "discord" for bots, "twitch" or "youtube". */
   type: string;
+  /** Whether it is turned on. */
   enabled: boolean;
   /** For bots, the ID of the app. */
   applicationId: string | null;
@@ -16,7 +20,9 @@ export interface Integration {
 
 /** An integration that was removed. */
 export interface DeletedIntegration {
+  /** The ID of the integration. */
   id: string;
+  /** The ID of the server. */
   guildId: string;
   /** For bots, the ID of the app. */
   applicationId: string | null;
@@ -24,6 +30,7 @@ export interface DeletedIntegration {
 
 /** Server admins changed who can use the bot's commands. */
 export interface CommandPermissionsChange {
+  /** The ID of the server. */
   guildId: string;
   /** Null if the change is for all of the bot's commands. */
   commandId: string | null;

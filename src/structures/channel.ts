@@ -19,6 +19,7 @@ import { type CreateWebhookOptions, Webhook, webhookBody } from "./webhook.js";
 export interface PermissionOverwrite {
   /** Role or user ID. The server's own ID stands for @everyone. */
   id: string;
+  /** Whether this is about a role or a member. */
   type: "role" | "member";
   /** What they may do here, whatever their roles say. */
   allow?: PermissionInput;
@@ -51,7 +52,9 @@ export interface FetchArchivedThreadsOptions {
 
 /** A thread that was deleted. */
 export interface DeletedThread {
+  /** The ID of the thread. */
   id: string;
+  /** The ID of the server. */
   guildId: string;
   /** The channel it was in. */
   parentId: string;
@@ -60,11 +63,15 @@ export interface DeletedThread {
 }
 
 export interface EditChannelOptions {
+  /** The name of the channel. */
   name?: string;
+  /** The topic of the channel. */
   topic?: string | null;
   /** The category to put the channel in, or null for none. */
   parentId?: string | null;
+  /** Where it is in the list. Starts at 0. */
   position?: number;
+  /** Whether it is only for adults. */
   nsfw?: boolean;
   /** Seconds members have to wait between messages. 0 turns it off. */
   slowmode?: number;
@@ -92,12 +99,14 @@ export interface EditChannelOptions {
 }
 
 export interface CreateChannelOptions extends Omit<EditChannelOptions, "archived" | "locked" | "tagIds" | "pinned"> {
+  /** The name of the channel. */
   name: string;
   /** Default: "text". */
   type?: Exclude<ChannelType, `${string}Thread` | "dm" | "groupDM">;
 }
 
 export interface ThreadOptions {
+  /** The name of the thread. */
   name: string;
   /** Minutes without activity before the thread is hidden from the channel list. */
   autoArchive?: 60 | 1440 | 4320 | 10080;
@@ -123,7 +132,9 @@ export interface MessageWaitOptions extends WaitOptions<[message: Message]> {
 
 /** The text below the name of a voice channel changed. */
 export interface VoiceStatusChange {
+  /** The ID of the channel. */
   channelId: string;
+  /** The ID of the server. */
   guildId: string;
   /** Null if it was removed. */
   status: string | null;
@@ -151,6 +162,7 @@ export class Channel {
     this.#client = client;
   }
 
+  /** The ID of the channel. */
   get id(): string {
     return this.raw.id;
   }
@@ -175,6 +187,7 @@ export class Channel {
     return this.#client.guilds.get(this.raw.guild_id ?? "") ?? null;
   }
 
+  /** The topic of the channel. */
   get topic(): string | null {
     return this.raw.topic ?? null;
   }
@@ -184,10 +197,12 @@ export class Channel {
     return this.raw.parent_id ?? null;
   }
 
+  /** Where it is in the list. Starts at 0. */
   get position(): number {
     return this.raw.position ?? 0;
   }
 
+  /** Whether it is only for adults. */
   get nsfw(): boolean {
     return this.raw.nsfw ?? false;
   }
@@ -486,6 +501,7 @@ export class Channel {
     return webhooks.map((raw) => new Webhook(raw, this.#client));
   }
 
+  /** Changes the channel. Only what you name changes. */
   async edit(options: EditChannelOptions): Promise<Channel> {
     const raw = await this.#client.rest.patch<RawChannel>(`/channels/${this.id}`, {
       body: { ...channelBody(options), flags: this.#flags(options.pinned) },
@@ -507,6 +523,7 @@ export class Channel {
     return this.#move(channelId, 1, reason);
   }
 
+  /** Deletes the channel. */
   async delete(reason?: string): Promise<void> {
     await this.#client.rest.delete(`/channels/${this.id}`, { reason });
   }

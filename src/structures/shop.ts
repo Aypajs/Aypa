@@ -20,14 +20,17 @@ export class Product {
     readonly raw: RawSku,
   ) {}
 
+  /** The ID of the product. */
   get id(): string {
     return this.raw.id;
   }
 
+  /** The name of the product. */
   get name(): string {
     return this.raw.name;
   }
 
+  /** Whether it is bought once or a subscription. */
   get type(): ProductType {
     return PRODUCT_TYPES[this.raw.type] ?? "unknown";
   }
@@ -54,6 +57,7 @@ export interface FetchPurchasesOptions {
   userId?: string;
   /** Only what this server has. */
   guildId?: string;
+  /** The IDs of the products. */
   productIds?: readonly string[];
   /** Also those that have ended. Default: false. */
   ended?: boolean;
@@ -66,9 +70,11 @@ export interface FetchPurchasesOptions {
 }
 
 export interface TestPurchaseOptions {
+  /** The ID of the product. */
   productId: string;
   /** Who gets it. Use either `userId` or `guildId`, whichever the product is for. */
   userId?: string;
+  /** The ID of the server. */
   guildId?: string;
 }
 
@@ -84,14 +90,17 @@ export class Purchase {
     this.#client = client;
   }
 
+  /** The ID of the purchase. */
   get id(): string {
     return this.raw.id;
   }
 
+  /** The ID of the product. */
   get productId(): string {
     return this.raw.sku_id;
   }
 
+  /** The ID of the user. */
   get userId(): string | null {
     return this.raw.user_id ?? null;
   }
@@ -153,14 +162,17 @@ export class Subscription {
     readonly raw: RawSubscription,
   ) {}
 
+  /** The ID of the subscription. */
   get id(): string {
     return this.raw.id;
   }
 
+  /** The ID of the user. */
   get userId(): string {
     return this.raw.user_id;
   }
 
+  /** The IDs of the products. */
   get productIds(): readonly string[] {
     return this.raw.sku_ids;
   }
@@ -170,6 +182,7 @@ export class Subscription {
     return (["active", "inactive", "ending"] as const)[this.raw.status] ?? "inactive";
   }
 
+  /** When it began. */
   get createdAt(): Date {
     return createdAt(this.id);
   }

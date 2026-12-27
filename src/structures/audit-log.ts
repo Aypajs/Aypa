@@ -98,6 +98,7 @@ export interface FetchAuditLogOptions {
 /** Something that was done in a server, and by whom. */
 export class AuditLogEntry {
   constructor(
+    /** The ID of the server. */
     readonly guildId: string,
     /** The data exactly as Discord sent it. */
     readonly raw: RawAuditLogEntry,
@@ -105,6 +106,7 @@ export class AuditLogEntry {
     readonly user: User | null = null,
   ) {}
 
+  /** The ID of the entry. */
   get id(): string {
     return this.raw.id;
   }
@@ -114,6 +116,7 @@ export class AuditLogEntry {
     return NAMES.get(this.raw.action_type) ?? null;
   }
 
+  /** The ID of who did it. */
   get userId(): string | null {
     return this.raw.user_id;
   }
@@ -123,6 +126,7 @@ export class AuditLogEntry {
     return this.raw.target_id;
   }
 
+  /** The reason that was given. Null if there was none. */
   get reason(): string | null {
     return this.raw.reason ?? null;
   }
@@ -132,6 +136,7 @@ export class AuditLogEntry {
     return (this.raw.changes ?? []).map((change) => ({ key: change.key, old: change.old_value, new: change.new_value }));
   }
 
+  /** When it was made. */
   get createdAt(): Date {
     return createdAt(this.id);
   }

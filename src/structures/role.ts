@@ -6,6 +6,7 @@ import { positionsBody } from "./order.js";
 import { type PermissionInput, resolvePermissions } from "./permissions.js";
 
 export interface RoleOptions {
+  /** The name of the role. */
   name?: string;
   /**
    * For example `0x5865f2`. Two colors make a gradient, and "holographic" is Discord's own style. Both
@@ -36,6 +37,7 @@ export class Role {
 
   constructor(
     client: Client,
+    /** The ID of the server. */
     readonly guildId: string,
     /** The data exactly as Discord sent it. */
     readonly raw: RawRole,
@@ -43,10 +45,12 @@ export class Role {
     this.#client = client;
   }
 
+  /** The ID of the role. */
   get id(): string {
     return this.raw.id;
   }
 
+  /** The name of the role. */
   get name(): string {
     return this.raw.name;
   }
@@ -88,6 +92,7 @@ export class Role {
     return this.raw.hoist;
   }
 
+  /** Whether everyone can mention it. */
   get mentionable(): boolean {
     return this.raw.mentionable;
   }
@@ -97,6 +102,7 @@ export class Role {
     return this.raw.managed;
   }
 
+  /** Changes the role. Only what you name changes. */
   async edit(options: RoleOptions): Promise<Role> {
     const raw = await this.#client.rest.patch<RawRole>(`/guilds/${this.guildId}/roles/${this.id}`, {
       body: roleBody(options),
@@ -115,6 +121,7 @@ export class Role {
     return this.#move(roleId, 0, reason);
   }
 
+  /** Deletes the role. */
   async delete(reason?: string): Promise<void> {
     await this.#client.rest.delete(`/guilds/${this.guildId}/roles/${this.id}`, { reason });
   }

@@ -54,6 +54,7 @@ const MAX_ATTEMPTS = 5;
 export interface DisconnectInfo {
   /** WebSocket close code, or null when Aypa closed the connection itself. */
   code: number | null;
+  /** What Discord or the network said. */
   reason: string;
   /** False when the client has stopped for good. */
   reconnecting: boolean;

@@ -11,7 +11,9 @@ const MAX_TIMER = 2 ** 31 - 1;
 
 /** A file to send. */
 export interface FileUpload {
+  /** The name of the file. */
   name: string;
+  /** The content of the file. */
   data: Uint8Array | Blob | string;
 }
 
@@ -20,6 +22,7 @@ export interface RequestOptions {
   body?: unknown;
   /** Lists are sent as several values with the same name. */
   query?: Record<string, string | number | boolean | readonly string[] | undefined>;
+  /** Files to send with it. */
   files?: readonly FileUpload[];
   /** Shown in the server's audit log. */
   reason?: string;
@@ -118,6 +121,7 @@ export class Rest {
     return this.request<T>("PATCH", path, options);
   }
 
+  /** Deletes something. */
   delete<T = unknown>(path: string, options?: RequestOptions): Promise<T> {
     return this.request<T>("DELETE", path, options);
   }

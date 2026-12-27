@@ -32,7 +32,9 @@ export type LoopMode = "off" | "track" | "queue";
 export class Track {
   /** What you gave to `play()`. */
   readonly source: AudioSource;
+  /** What you gave as `title`. */
   readonly title: string | null;
+  /** What you gave as `data`. */
   readonly data: unknown;
   /** In seconds. Null before it starts, for live streams, and if it is not known. */
   duration: number | null = null;
@@ -75,6 +77,7 @@ export interface PlayerEvents {
 
 /** The bot in a voice channel. */
 export class Player extends EventEmitter<PlayerEvents> {
+  /** The ID of the server. */
   readonly guildId: string;
   /** What to repeat. Default: "off". Streams can only be played once. */
   loop: LoopMode = "off";
@@ -138,6 +141,7 @@ export class Player extends EventEmitter<PlayerEvents> {
     return this.#connection;
   }
 
+  /** The ID of the voice channel. */
   get channelId(): string {
     return this.#connection.channelId;
   }

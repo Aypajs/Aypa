@@ -10,8 +10,11 @@ const IN_VOICE = 2;
 const ELSEWHERE = 3;
 
 export interface EditScheduledEventOptions {
+  /** The name of the event. */
   name?: string;
+  /** The description of the event. */
   description?: string;
+  /** When it starts. */
   startsAt?: Date;
   /** Required for events with a `location`. */
   endsAt?: Date;
@@ -43,18 +46,22 @@ export class ScheduledEvent {
     this.#client = client;
   }
 
+  /** The ID of the event. */
   get id(): string {
     return this.raw.id;
   }
 
+  /** The ID of the server. */
   get guildId(): string {
     return this.raw.guild_id;
   }
 
+  /** The name of the event. */
   get name(): string {
     return this.raw.name;
   }
 
+  /** The description of the event. */
   get description(): string | null {
     return this.raw.description ?? null;
   }
@@ -64,10 +71,12 @@ export class ScheduledEvent {
     return STATUSES[this.raw.status - 1]!;
   }
 
+  /** When it starts. */
   get startsAt(): Date {
     return new Date(this.raw.scheduled_start_time);
   }
 
+  /** When it ends. */
   get endsAt(): Date | null {
     return this.raw.scheduled_end_time ? new Date(this.raw.scheduled_end_time) : null;
   }
@@ -82,6 +91,7 @@ export class ScheduledEvent {
     return this.raw.entity_metadata?.location ?? null;
   }
 
+  /** The ID of who made it. Null for some old events. */
   get creatorId(): string | null {
     return this.raw.creator_id ?? null;
   }
@@ -96,6 +106,7 @@ export class ScheduledEvent {
     return `https://discord.com/events/${this.guildId}/${this.id}`;
   }
 
+  /** Changes the event. Only what you name changes. */
   async edit(options: EditScheduledEventOptions): Promise<ScheduledEvent> {
     return this.#patch(await scheduledEventBody(this.#client, options, true), options.reason);
   }
@@ -110,6 +121,7 @@ export class ScheduledEvent {
     return this.#patch({ status: this.status === "active" ? 3 : 4 }, reason);
   }
 
+  /** Deletes the event. */
   async delete(): Promise<void> {
     await this.#client.rest.delete(this.#path);
   }
