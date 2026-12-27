@@ -1,0 +1,33 @@
+{
+  "name": "create-aypa",
+  "version": "0.9.0",
+  "description": "Start a new Discord bot with Aypa",
+  "type": "module",
+  "bin": "./index.js",
+  "files": [
+    "index.js",
+    "template"
+  ],
+  "engines": {
+    "node": ">=22.12"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Aypajs/Aypa.git",
+    "directory": "create-aypa"
+  },
+  "keywords": [
+    "aypa",
+    "create",
+    "discord",
+    "discord-bot",
+    "starter",
+    "template"
+  ],
+  "author": "iAutistic",
+  "license": "MIT",
+  "bugs": {
+    "url": "https://github.com/Aypajs/Aypa/issues"
+  },
+  "homepage": "https://aypajs.github.io/Aypa/"
+}
