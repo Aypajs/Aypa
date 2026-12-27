@@ -175,10 +175,19 @@ run("closing while connecting", { shards: 3, concurrency: 1, autoConnect: false 
   c.close();
   await r;
   await new Promise((r) => setTimeout(r, 300));
-  // The next connection may be open already, but does not log in.
+  // The next connection may have been open already, waiting for its turn to log in.
   assert.equal(s.conns.filter(({ got }) => got.some(({ op }) => op === 2)).length, 1);
+  assert.ok(s.conns.length <= 2);
+  assert.ok(s.conns.every(({ closed }) => closed));
   assert.equal(readies(), 0);
   assert.equal(errs.length, 0);
+});
+run("closing at the moment a connection is ready", { shards: 3, concurrency: 1, autoConnect: false }, async ({ s, c }) => {
+  c.on("raw", ({ t }) => t === "READY" && c.close());
+  await assert.rejects(c.connect(), /closed before/);
+  await new Promise((r) => setTimeout(r, 300));
+  assert.equal(s.conns.length, 1);
+  assert.ok(s.conns[0].closed);
 });
 run(
   "servers with an outage do not block ready",
