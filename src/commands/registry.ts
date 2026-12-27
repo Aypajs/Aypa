@@ -124,8 +124,11 @@ export class Commands {
     const roots = new Map<string, CommandBody>();
     for (const command of this.#commands.values()) {
       const settings = settingsBody(command);
-      // Discord only knows this setting for commands that are not limited to one server.
-      if (!global) delete settings.integration_types;
+      // Discord only has these for commands that are not limited to one server.
+      if (!global) {
+        delete settings.contexts;
+        delete settings.integration_types;
+      }
       if (command.type === "user" || command.type === "message") {
         roots.set(`${command.type}:${command.name}`, { type: TYPE_NUMBERS[command.type], name: command.name, name_localizations: command.nameTranslations, ...settings });
         continue;

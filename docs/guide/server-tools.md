@@ -84,8 +84,18 @@ for (const event of await guild.fetchScheduledEvents()) {
 }
 ```
 
-`event.start()` starts an event and `event.end()` ends or cancels it. There are also `edit()`,
-`delete()` and `fetchUsers()`. `scheduledEventCreate`, `scheduledEventUpdate` and
+`event.start()` starts an event, and `event.end()` ends it, or cancels it if it has not started. Both
+return the changed event, as does `edit()`, so continue with that one:
+
+```ts
+const guild = client.guilds.get("SERVER_ID")!;
+
+let [event] = await guild.fetchScheduledEvents();
+event = await event?.start();
+await event?.end();
+```
+
+There are also `delete()` and `fetchUsers()`. `scheduledEventCreate`, `scheduledEventUpdate` and
 `scheduledEventDelete` need the `guildScheduledEvents` intent.
 
 ## Audit log

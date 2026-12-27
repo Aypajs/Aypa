@@ -96,7 +96,7 @@ export class ScheduledEvent {
   }
 
   async edit(options: EditScheduledEventOptions): Promise<ScheduledEvent> {
-    return this.#patch(await scheduledEventBody(this.#client, options), options.reason);
+    return this.#patch(await scheduledEventBody(this.#client, options, true), options.reason);
   }
 
   /** Starts the event now. */
@@ -128,8 +128,11 @@ export class ScheduledEvent {
   }
 }
 
-export async function scheduledEventBody(client: Client, options: EditScheduledEventOptions): Promise<object> {
+/** `editing` is for events that already exist. */
+export async function scheduledEventBody(client: Client, options: EditScheduledEventOptions, editing = false): Promise<object> {
   const { channelId, location } = options;
+  // An event that moves has to give up its old place, but a new one has none.
+  const cleared = editing ? null : undefined;
   if (channelId !== undefined && location !== undefined) {
     throw new AypaError("An event has either a channelId or a location, not both");
   }
@@ -139,11 +142,11 @@ export async function scheduledEventBody(client: Client, options: EditScheduledE
     scheduled_start_time: options.startsAt?.toISOString(),
     scheduled_end_time: options.endsAt?.toISOString(),
     image: options.image && imageData(options.image),
-    ...(location !== undefined && { entity_type: ELSEWHERE, channel_id: null, entity_metadata: { location } }),
+    ...(location !== undefined && { entity_type: ELSEWHERE, channel_id: cleared, entity_metadata: { location } }),
     ...(channelId !== undefined && {
       entity_type: await isStage(client, channelId) ? IN_STAGE : IN_VOICE,
       channel_id: channelId,
-      entity_metadata: null,
+      entity_metadata: cleared,
     }),
   };
 }

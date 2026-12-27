@@ -1,4 +1,5 @@
 import type { Client } from "../client.js";
+import { AypaError } from "../errors.js";
 import { segment } from "../rest/route.js";
 import type {
   RawAuditLog,
@@ -173,6 +174,10 @@ export class Guild {
 
   /** Who did what, newest first. Needs the `ViewAuditLog` permission. */
   async fetchAuditLog({ action, userId, limit, before, after }: FetchAuditLogOptions = {}): Promise<AuditLogEntry[]> {
+    // Discord would return everything instead.
+    if (action !== undefined && !Object.hasOwn(AuditLogActions, action)) {
+      throw new AypaError(`Unknown audit log action "${action}"`);
+    }
     const log = await this.#client.rest.get<RawAuditLog>(`/guilds/${this.id}/audit-logs`, {
       query: { action_type: action && AuditLogActions[action], user_id: userId, limit, before, after },
     });
