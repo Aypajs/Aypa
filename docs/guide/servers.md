@@ -59,6 +59,21 @@ client.command({
 });
 ```
 
+### Channels the bot cannot see
+
+Discord keeps the details of channels your bot has no access to for itself. They are still in
+`channels`, but their name is `___hidden___` and their settings are placeholders. Only `id`, `type`,
+`position` and `parentId` are real. Use `hidden` to leave them out:
+
+```ts
+const guild = client.guilds.get("SERVER_ID")!;
+
+const visible = [...guild.channels.values()].filter((channel) => !channel.hidden);
+```
+
+`guild.fetchChannels()` doesn't return them at all. Once your bot gets access, Discord sends the real
+details and `channelUpdate` is emitted.
+
 ## Threads
 
 ```ts

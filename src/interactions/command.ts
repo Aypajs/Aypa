@@ -86,11 +86,11 @@ export class CommandInteraction extends FormInteraction<RawCommandInteraction> {
     return raw && new Role(this.context.client, this.raw.guild_id ?? "", raw);
   }
 
-  /** Interactions only include a channel's basic details, so the cached channel is better. */
+  /** Interactions only include a channel's basic details, so the cached channel is better, unless the bot cannot see it. */
   #channel(raw: RawResolvedChannel | undefined): Channel | undefined {
     if (!raw) return undefined;
     const cached = this.context.client.channels.get(raw.id);
-    return cached ?? new Channel(this.context.client, { ...raw, guild_id: this.raw.guild_id } as RawChannel);
+    return cached && !cached.hidden ? cached : new Channel(this.context.client, { ...raw, guild_id: this.raw.guild_id } as RawChannel);
   }
 }
 

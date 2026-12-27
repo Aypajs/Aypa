@@ -68,6 +68,9 @@ export interface MessageWaitOptions extends WaitOptions<[message: Message]> {
   userId?: string;
 }
 
+/** Marks a channel whose details Discord leaves out, because the bot cannot see it. */
+const HIDDEN_FLAG = 1 << 17;
+
 /** A channel, category or thread. */
 export class Channel {
   readonly #client: Client;
@@ -119,6 +122,14 @@ export class Channel {
 
   get nsfw(): boolean {
     return this.raw.nsfw ?? false;
+  }
+
+  /**
+   * Whether the bot cannot see this channel. Discord then only tells its `id`, `type`, `position` and
+   * `parentId`. The other details, including the name, are placeholders.
+   */
+  get hidden(): boolean {
+    return ((this.raw.flags ?? 0) & HIDDEN_FLAG) !== 0;
   }
 
   get isThread(): boolean {

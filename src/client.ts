@@ -583,7 +583,7 @@ export class Client extends EventEmitter<ClientEvents> {
         cache.removeChannel(packet.d.id, packet.d.guild_id);
         return undefined;
       case "THREAD_LIST_SYNC":
-        for (const thread of packet.d.threads) cache.setChannel({ ...thread, guild_id: packet.d.guild_id });
+        cache.syncThreads(packet.d.guild_id, packet.d.channel_ids, packet.d.threads);
         return undefined;
 
       case "GUILD_ROLE_CREATE": {

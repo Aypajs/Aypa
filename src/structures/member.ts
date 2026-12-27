@@ -101,7 +101,10 @@ export class Member {
     return this.raw.permissions === undefined ? this.#serverPermissions() : BigInt(this.raw.permissions);
   }
 
-  /** Whether the member has a permission. Pass a channel to include that channel's own settings. */
+  /**
+   * Whether the member has a permission. Pass a channel to include that channel's own settings. Fails
+   * for channels the bot cannot see, unless you ask about the bot itself.
+   */
   can(permission: PermissionName, channel?: Channel): boolean {
     const bit = permissionBit(permission);
     const permissions = channel ? this.#channelPermissions(channel) : this.permissions;
@@ -201,6 +204,12 @@ export class Member {
     if (bits & Permissions.Administrator) return bits;
     // Threads use the settings of the channel they are in.
     const source = this.#client.channels.get((channel.isThread && channel.parentId) || channel.id) ?? channel;
+    if (source.hidden) {
+      if (this.id === this.#client.user.id) return 0n;
+      throw new AypaError(
+        `The bot cannot see channel ${channel.id}, so Discord hides its permission settings. In a command, use can() without a channel`,
+      );
+    }
     const overwrites = source.raw.permission_overwrites;
     if (!overwrites || channel.guildId !== this.guildId) {
       throw new AypaError(`The permission settings of channel ${channel.id} are not available in this server`);

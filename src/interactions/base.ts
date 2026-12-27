@@ -1,11 +1,11 @@
 import type { Client } from "../client.js";
 import { AypaError } from "../errors.js";
-import type { Channel } from "../structures/channel.js";
+import { Channel } from "../structures/channel.js";
 import type { Guild } from "../structures/guild.js";
 import { Member } from "../structures/member.js";
 import { type AllowedMentions, filesOf, Message, messageBody, type MessageOptions } from "../structures/message.js";
 import { User } from "../structures/user.js";
-import type { RawInteraction, RawMessage } from "../types/index.js";
+import type { RawChannel, RawInteraction, RawMessage } from "../types/index.js";
 import type { WaitOptions } from "../waiters.js";
 import type { ComponentInteraction } from "./component.js";
 
@@ -75,7 +75,10 @@ export abstract class BaseInteraction<Raw extends RawInteraction = RawInteractio
 
   /** The channel, if it is cached. */
   get channel(): Channel | null {
-    return this.context.client.channels.get(this.channelId ?? "") ?? null;
+    const cached = this.context.client.channels.get(this.channelId ?? "");
+    // The cache has no details of channels the bot cannot see, but interactions do.
+    if (cached?.hidden) return new Channel(this.context.client, { ...this.raw.channel, guild_id: this.raw.guild_id } as RawChannel);
+    return cached ?? null;
   }
 
   /** The user who triggered the interaction. */

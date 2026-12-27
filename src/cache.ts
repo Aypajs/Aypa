@@ -66,8 +66,19 @@ export class Cache {
     if (siblings) {
       siblings.set(raw.id, channel);
       this.channels.set(raw.id, channel);
+      // Discord sends no events for the threads of a channel that the bot can no longer see.
+      if (channel.hidden) this.syncThreads(raw.guild_id!, [raw.id], []);
     }
     return channel;
+  }
+
+  /** Replaces the active threads of these channels, or of the whole server. */
+  syncThreads(guildId: string, channelIds: readonly string[] | undefined, threads: readonly RawChannel[]): void {
+    const current = new Set(threads.map(({ id }) => id));
+    for (const { id, isThread, parentId } of this.guilds.get(guildId)?.channels.values() ?? []) {
+      if (isThread && !current.has(id) && (!channelIds || channelIds.includes(parentId!))) this.removeChannel(id, guildId);
+    }
+    for (const thread of threads) this.setChannel({ ...thread, guild_id: guildId });
   }
 
   /** Also forgets the threads in the channel. */

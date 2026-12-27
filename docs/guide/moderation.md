@@ -95,6 +95,9 @@ the current channel, so you don't need to pass it.
 
 Administrators and the owner can do everything, and someone who is timed out can only read.
 
+Discord hides the settings of [channels your bot can't see](./servers#channels-the-bot-cannot-see), so
+`can()` throws an error for them. If you ask about the bot itself, the answer is `false`.
+
 ## Listing members
 
 ```ts
