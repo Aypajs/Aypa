@@ -30,7 +30,7 @@ bun create aypa
 ```
 
 This makes a bot with folders for commands and events, in JavaScript or TypeScript, and with moderation,
-welcome messages or music if you want. Add more with `yarn aypa gen`. The
+welcome messages or music if you want. Add more with `yarn aypa add`. The
 [guide](https://aypajs.github.io/Aypa/guide/getting-started) shows how to get a token. Coming from
 Discord.js? See [what is different](https://aypajs.github.io/Aypa/guide/from-discord-js).
 

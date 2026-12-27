@@ -23,8 +23,8 @@ my-bot/
   .env
 ```
 
-You can add moderation commands, a greeting for new members, and music. Later, `yarn aypa gen command` and
-`yarn aypa gen event` make more files in the right place.
+You can add moderation commands, a greeting for new members, and music. Later, `yarn aypa add command` and
+`yarn aypa add event` make more files in the right place.
 
 To answer in advance:
 

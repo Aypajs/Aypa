@@ -97,27 +97,27 @@ export default [
 
 `form()` does the same for [forms](./forms).
 
-## Make files with the generator
+## Add files with one command
 
 In a bot from `yarn create aypa`, this asks for a name and a category, and puts the file in the right place:
 
 ::: code-group
 
 ```sh [yarn]
-yarn aypa gen command
-yarn aypa gen event
+yarn aypa add command
+yarn aypa add event
 ```
 
 ```sh [npm]
-npx aypa gen command
-npx aypa gen event
+npx aypa add command
+npx aypa add event
 ```
 
 :::
 
-You can answer in advance: `yarn aypa gen command ban --category moderation`. `yarn aypa` opens a menu.
+You can answer in advance: `yarn aypa add command ban --category moderation`. `yarn aypa` opens a menu.
 
-The generator reads the language from `aypa.json`. In another project, add that file yourself:
+The language comes from `aypa.json`. In another project, add that file yourself:
 `{ "language": "typescript", "packageManager": "yarn" }`.
 
 ## Anything else

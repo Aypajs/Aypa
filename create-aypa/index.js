@@ -257,8 +257,8 @@ Everything in \`src/commands\` and \`src/events\` is loaded by itself, except na
 ## Add commands and events
 
 \`\`\`sh
-${runWith(manager, "aypa gen command")}
-${runWith(manager, "aypa gen event")}
+${runWith(manager, "aypa add command")}
+${runWith(manager, "aypa add event")}
 \`\`\`
 `;
 }
@@ -283,6 +283,6 @@ function printNextSteps(target, { extras, manager, installed }) {
     runWith(manager, "start"),
   ];
   console.log(`\nYour bot is in ${target}\n\nNext steps:\n${steps.map((step, i) => `  ${i + 1}. ${step}`).join("\n")}`);
-  console.log(`\nAdd commands and events with: ${runWith(manager, "aypa gen")}`);
+  console.log(`\nAdd commands and events with: ${runWith(manager, "aypa add")}`);
   console.log("How to get a token: https://aypajs.github.io/Aypa/guide/getting-started");
 }

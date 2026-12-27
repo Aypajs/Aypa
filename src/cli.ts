@@ -71,8 +71,8 @@ const HELP = `Add something to a bot that was made with create-aypa.
 
   aypa                                      Choose from a menu
   aypa new                                  Make a new bot
-  aypa gen command [name] [--category x]    Make a file for a command
-  aypa gen event [names...]                 Make a file for one or more events`;
+  aypa add command [name] [--category x]    Add a command
+  aypa add event [names...]                 Add one or more events`;
 
 interface Project {
   ending: "ts" | "js";
@@ -98,13 +98,13 @@ async function main(): Promise<void> {
   const { ask, close } = openPrompt();
   let [action, kind, ...names] = positionals;
   try {
-    action ??= await choose(ask, "What do you want to do?", ["new", "generate"]);
-    if (action === "gen" || action === "generate") {
+    action ??= await choose(ask, "What do you want to do?", ["add", "new"]);
+    if (action === "add") {
       const project = await readProject();
-      kind ??= await choose(ask, "What do you want to make?", ["command", "event"]);
+      kind ??= await choose(ask, "What do you want to add?", ["command", "event"]);
       if (kind === "command") await makeCommand(ask, project, names.join(" "), values.category);
       else if (kind === "event") await makeEvents(ask, project, names);
-      else throw new AypaError(`Aypa can make a command or an event, not "${kind}"`);
+      else throw new AypaError(`Aypa can add a command or an event, not "${kind}"`);
     } else if (action !== "new") throw new AypaError(`There is no "${action}".\n\n${HELP}`);
   } finally {
     close();
@@ -214,7 +214,7 @@ async function makeEvents(ask: Ask, project: Project, names: string[]): Promise<
   }
   const events = names.map((name) => {
     const event = EVENT_NAMES[Number(name) - 1] ?? EVENT_NAMES.find((event) => event === name);
-    if (!event) throw new AypaError(`There is no event "${name}". See the list with: aypa gen event`);
+    if (!event) throw new AypaError(`There is no event "${name}". See the list with: aypa add event`);
     return event;
   });
   for (const name of new Set(events)) {
@@ -246,7 +246,7 @@ async function create({ ending }: Project, path: string, content: string): Promi
     if ((error as NodeJS.ErrnoException).code === "EEXIST") throw new AypaError(`${file} already exists`);
     throw error;
   }
-  console.log(`Made ${file}`);
+  console.log(`Added ${file}`);
 }
 
 async function foldersIn(path: string): Promise<string[]> {

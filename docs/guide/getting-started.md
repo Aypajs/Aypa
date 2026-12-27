@@ -49,7 +49,7 @@ It asks a few questions, and whether you want extras:
 Then put your token in the `.env` file and start the bot with the command it shows. Type `/ping` in your server and the bot
 answers. `/help` lists the other commands.
 
-Add a command or an event with `yarn aypa gen`, or `npx aypa gen` with npm. [Commands in files](./folders) explains the
+Add a command or an event with `yarn aypa add`, or `npx aypa add` with npm. [Commands in files](./folders) explains the
 folders.
 
 ## Or start from scratch
