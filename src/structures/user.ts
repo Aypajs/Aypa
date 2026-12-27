@@ -14,6 +14,7 @@ export class User {
     return this.raw.id;
   }
 
+  /** The name that nobody else has. */
   get username(): string {
     return this.raw.username;
   }
@@ -29,6 +30,7 @@ export class User {
     return discriminator && discriminator !== "0" ? `${username}#${discriminator}` : username;
   }
 
+  /** Whether this is a bot. */
   get bot(): boolean {
     return this.raw.bot ?? false;
   }

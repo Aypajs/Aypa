@@ -1,6 +1,7 @@
 import { ACTIVITY_TYPES } from "../gateway/status.js";
 import type { RawActivity, RawPresence } from "../types/index.js";
 
+/** Whether someone is online. */
 export type OnlineStatus = "online" | "idle" | "dnd" | "offline";
 
 /** What someone is doing, such as playing a game or listening to music. */
@@ -15,6 +16,7 @@ export interface Activity {
   state: string | null;
   /** For "streaming". */
   url: string | null;
+  /** When it started. Null if Discord does not say. */
   startedAt: Date | null;
   endsAt: Date | null;
 }
@@ -41,6 +43,7 @@ export class Presence {
     return (this.raw.client_status ?? {}) as { [device in "desktop" | "mobile" | "web"]?: OnlineStatus };
   }
 
+  /** What the person is doing, such as a game they play. */
   get activities(): Activity[] {
     return (this.raw.activities ?? []).map(readActivity);
   }

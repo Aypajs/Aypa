@@ -37,8 +37,10 @@ export interface FormFileField extends FieldBase {
   fileTypes?: readonly RawFileType[];
 }
 
+/** Something to pick in a form. */
 export interface FormChoice {
   label: string;
+  /** What your bot gets when it is picked. */
   value: string;
   description?: string;
   /** Selected from the start. */
@@ -75,6 +77,7 @@ export interface FormColorField extends FieldBase {
   value?: number;
 }
 
+/** The fields of a form, by name. */
 export type FormFields = Record<
   string,
   | FormField

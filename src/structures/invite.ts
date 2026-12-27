@@ -20,7 +20,9 @@ export interface InviteOptions {
   reason?: string;
 }
 
+/** An invite that was deleted. */
 export interface DeletedInvite {
+  /** The part of the link after `discord.gg/`. */
   code: string;
   channelId: string;
   /** Null for group chats. */
@@ -42,6 +44,7 @@ export class Invite {
     this.#client = client;
   }
 
+  /** The part of the link after `discord.gg/`. */
   get code(): string {
     return this.raw.code;
   }

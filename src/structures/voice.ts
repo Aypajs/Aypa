@@ -73,6 +73,7 @@ export class VoiceState {
     return this.raw.self_stream ?? false;
   }
 
+  /** Whether the camera is on. */
   get camera(): boolean {
     return this.raw.self_video;
   }

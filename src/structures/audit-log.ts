@@ -77,6 +77,7 @@ export const AuditLogActions = {
   voiceChannelStatusDelete: 193,
 } as const;
 
+/** The name of something that the audit log keeps. */
 export type AuditLogAction = keyof typeof AuditLogActions;
 
 const NAMES = new Map(Object.entries(AuditLogActions).map(([name, number]) => [number as number, name as AuditLogAction]));

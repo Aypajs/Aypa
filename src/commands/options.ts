@@ -34,6 +34,7 @@ interface OptionBase {
   required?: boolean;
 }
 
+/** A command option for text. */
 export interface StringOption extends OptionBase {
   type: "string";
   /** The only values the user can pick, up to 25. */
@@ -43,6 +44,7 @@ export interface StringOption extends OptionBase {
   maxLength?: number;
 }
 
+/** A command option for a number. */
 export interface NumberOption extends OptionBase {
   /** "integer" only accepts whole numbers. */
   type: "integer" | "number";
@@ -53,23 +55,27 @@ export interface NumberOption extends OptionBase {
   max?: number;
 }
 
+/** A command option for a channel. */
 export interface ChannelOption extends OptionBase {
   type: "channel";
   /** Only offer these kinds of channels, e.g. `["text", "forum"]`. */
   channelTypes?: readonly ChannelType[];
 }
 
+/** A command option for a file. */
 export interface AttachmentOption extends OptionBase {
   type: "attachment";
   /** Which files can be picked: "image", "video", "audio", or extensions such as ".pdf". Only checks the name. */
   fileTypes?: readonly RawFileType[];
 }
 
+/** A command option without settings of its own, such as one for a member. */
 export interface OtherOption extends OptionBase {
   /** "member" gives you a user's server profile, or undefined if they are not in the server. */
   type: "boolean" | "user" | "member" | "role" | "mentionable";
 }
 
+/** Any option of a slash command. */
 export type CommandOption = StringOption | NumberOption | ChannelOption | AttachmentOption | OtherOption;
 
 interface OptionTypes {

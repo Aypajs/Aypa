@@ -14,10 +14,13 @@ const MAX_EMBEDS = 10;
 
 /** A request your bot made. */
 export interface TestRequest {
+  /** The HTTP method. */
   method: Method;
   /** For example `/guilds/123/bans/456`. */
   path: string;
+  /** What was sent, in Discord's own format. */
   body: any;
+  /** What stands after the "?" in the address. */
   query: NonNullable<RequestOptions["query"]>;
   /** The reason for the audit log. */
   reason: string | undefined;

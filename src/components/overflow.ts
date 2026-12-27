@@ -2,6 +2,7 @@ import { AypaError } from "../errors.js";
 import type { RawMenuItem, RawOverflowMenu } from "../types/index.js";
 import { emojiBody } from "./emoji.js";
 
+/** An action in an overflow menu. */
 export interface OverflowItem {
   /** Identifies the action in `client.component()`. Up to 100 characters. */
   id?: string;
@@ -17,9 +18,11 @@ export interface OverflowItem {
   disabled?: boolean;
 }
 
+/** A group of actions, with a line around it. */
 export interface OverflowGroup {
   /** Shown above the group. */
   label?: string;
+  /** The actions in this group. */
   items: readonly OverflowItem[];
 }
 

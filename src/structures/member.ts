@@ -53,6 +53,7 @@ export class Member {
     return this.#client.guilds.get(this.guildId) ?? null;
   }
 
+  /** The name in this server. Null if there is none. */
   get nickname(): string | null {
     return this.raw.nick ?? null;
   }
@@ -146,6 +147,7 @@ export class Member {
     return this.#edit({ communication_disabled_until: until }, reason);
   }
 
+  /** Lets the member write and speak again. */
   removeTimeout(reason?: string): Promise<Member> {
     return this.#edit({ communication_disabled_until: null }, reason);
   }
@@ -155,10 +157,12 @@ export class Member {
     return this.#edit({ nick: nickname }, reason);
   }
 
+  /** Gives the member a role. */
   async addRole(roleId: string, reason?: string): Promise<void> {
     await this.#client.rest.put(`${this.#path}/roles/${segment(roleId)}`, { reason });
   }
 
+  /** Takes a role from the member. */
   async removeRole(roleId: string, reason?: string): Promise<void> {
     await this.#client.rest.delete(`${this.#path}/roles/${segment(roleId)}`, { reason });
   }
@@ -168,6 +172,7 @@ export class Member {
     await this.#client.rest.delete(this.#path, { reason });
   }
 
+  /** Removes the member and keeps them from joining again. */
   ban(options?: BanOptions): Promise<void> {
     return banUser(this.#client, this.guildId, this.id, options);
   }

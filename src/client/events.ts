@@ -82,6 +82,7 @@ export const NEEDED_INTENTS: { [K in keyof ClientEvents]?: readonly IntentName[]
   webhooksUpdate: ["guildWebhooks"],
 };
 
+/** A message that was deleted. */
 export interface DeletedMessage {
   id: string;
   channelId: string;
@@ -103,17 +104,21 @@ export interface RemovedMember extends GuildUser {
   member: Member | undefined;
 }
 
+/** People joined or left a thread. */
 export interface ThreadMembersChange {
   threadId: string;
   guildId: string;
   /** Discord stops counting at 50. */
   memberCount: number;
+  /** The IDs of those who joined. */
   addedIds: string[];
+  /** The IDs of those who left. */
   removedIds: string[];
 }
 
 /** Someone clicked on "Interested" for a scheduled event, or took it back. */
 export interface ScheduledEventUser {
+  /** The ID of the event. */
   eventId: string;
   userId: string;
   guildId: string;
@@ -126,9 +131,11 @@ export interface VoiceEffect {
   guildId: string;
   /** The same format `react()` takes. */
   emoji: string | null;
+  /** The ID of the sound, if it was one. */
   soundId: string | null;
 }
 
+/** When people started to use a voice channel. */
 export interface VoiceStartChange {
   channelId: string;
   guildId: string;
@@ -136,12 +143,14 @@ export interface VoiceStartChange {
   startedAt: Date | null;
 }
 
+/** A server that the bot is no longer in. */
 export interface RemovedGuild {
   id: string;
   /** Undefined if it was not cached. */
   guild: Guild | undefined;
 }
 
+/** A role that was deleted. */
 export interface DeletedRole {
   id: string;
   guildId: string;
@@ -149,6 +158,7 @@ export interface DeletedRole {
   role: Role | undefined;
 }
 
+/** A reaction to a message. */
 export interface Reaction {
   userId: string;
   channelId: string;
@@ -159,6 +169,7 @@ export interface Reaction {
   emoji: string;
 }
 
+/** Someone reacted to a message. */
 export interface AddedReaction extends Reaction {
   /** Who reacted. Null in direct messages. */
   member: Member | null;
@@ -174,6 +185,7 @@ export interface ClearedReactions {
   emoji: string | null;
 }
 
+/** Someone started to type. */
 export interface Typing {
   userId: string;
   channelId: string;
@@ -183,6 +195,7 @@ export interface Typing {
   member: Member | null;
 }
 
+/** A message was pinned or unpinned. */
 export interface PinsChange {
   channelId: string;
   /** Null in direct messages. */
@@ -191,6 +204,7 @@ export interface PinsChange {
   lastPinnedAt: Date | null;
 }
 
+/** Someone voted in a poll, or took the vote back. */
 export interface PollVote {
   userId: string;
   channelId: string;
@@ -201,6 +215,7 @@ export interface PollVote {
   answerId: number;
 }
 
+/** What each event passes to its listeners. */
 export interface ClientEvents {
   /** The bot is online and its servers are loaded. Emitted again if Discord starts a new session after a disconnect. */
   ready: [];
@@ -220,18 +235,23 @@ export interface ClientEvents {
   banAdd: [ban: GuildUser];
   /** Needs the `guildModeration` intent. */
   banRemove: [ban: GuildUser];
+  /** A channel was made. */
   channelCreate: [channel: Channel];
   /** `old` is undefined if the channel was not cached. */
   channelUpdate: [channel: Channel, old: Channel | undefined];
+  /** A channel was deleted. */
   channelDelete: [channel: Channel];
   /** Someone started a thread, or made a post in a forum. */
   threadCreate: [thread: Channel];
   /** Also when a thread is archived or opened again. `old` is undefined if the thread was not cached, like archived ones. */
   threadUpdate: [thread: Channel, old: Channel | undefined];
+  /** A thread was deleted. */
   threadDelete: [thread: DeletedThread];
+  /** A role was made. */
   roleCreate: [role: Role];
   /** `old` is undefined if the role was not cached. */
   roleUpdate: [role: Role, old: Role | undefined];
+  /** A role was deleted. */
   roleDelete: [role: DeletedRole];
   /** Needs the `guildMessageReactions` or `directMessageReactions` intent. */
   reactionAdd: [reaction: AddedReaction];
@@ -245,9 +265,11 @@ export interface ClientEvents {
   purchaseUpdate: [purchase: Purchase];
   /** Discord gave the money back, or a test purchase was deleted. */
   purchaseDelete: [purchase: Purchase];
+  /** Someone subscribed to one of your products. */
   subscriptionCreate: [subscription: Subscription];
   /** For example, it was renewed or canceled. */
   subscriptionUpdate: [subscription: Subscription];
+  /** A subscription was removed. */
   subscriptionDelete: [subscription: Subscription];
   /** Someone started typing. Needs the `guildMessageTyping` or `directMessageTyping` intent. */
   typingStart: [typing: Typing];
@@ -262,7 +284,9 @@ export interface ClientEvents {
   voiceStatusUpdate: [change: VoiceStatusChange];
   /** A stage channel went live. */
   stageStart: [stage: Stage];
+  /** The topic of a live stage changed. */
   stageUpdate: [stage: Stage];
+  /** A stage is over. */
   stageEnd: [stage: Stage];
   /** Needs the `guildMessagePolls` or `directMessagePolls` intent. */
   pollVoteAdd: [vote: PollVote];
@@ -330,6 +354,7 @@ export interface ClientEvents {
   commandPermissionsUpdate: [change: CommandPermissionsChange];
   /** The bot's own name or pictures changed. */
   botUpdate: [user: User, old: User | undefined];
+  /** Someone sent a message, or the bot did. */
   messageCreate: [message: Message];
   /** Also when Discord adds the preview of a link. `old` is undefined if the message was not cached. */
   messageUpdate: [message: Message, old: Message | undefined];

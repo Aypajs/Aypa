@@ -5,6 +5,7 @@ export interface GuildPreview {
   id: string;
   name: string;
   description: string | null;
+  /** The link to the icon. Null if there is none. */
   iconURL: string | null;
   /** Approximate. */
   memberCount: number;
@@ -20,6 +21,7 @@ export interface Widget {
   name: string;
   /** Null if the widget has no channel to invite to. */
   inviteURL: string | null;
+  /** How many members are online. */
   onlineCount: number;
   /** Up to 100 people who are online. Discord hides their real IDs. */
   members: { name: string; avatarURL: string; status: string }[];
@@ -27,6 +29,7 @@ export interface Widget {
   channels: { id: string; name: string }[];
 }
 
+/** Whether the server has a widget, and what it invites to. */
 export interface WidgetSettings {
   enabled: boolean;
   /** Where the widget invites people to. Null for no invite. */

@@ -33,6 +33,7 @@ export class DiscordAPIError extends AypaError {
     readonly status: number,
     /** Discord's own JSON error code, or 0 when it sent none. */
     readonly code: number,
+    /** The HTTP method of the request. */
     readonly method: string,
     /** The endpoint, with IDs and tokens replaced by placeholders. */
     readonly route: string,
@@ -50,7 +51,9 @@ export class RateLimitError extends AypaError {
   override name = "RateLimitError";
 
   constructor(
+    /** The HTTP method of the request. */
     readonly method: string,
+    /** The endpoint, with IDs and tokens replaced by placeholders. */
     readonly route: string,
     /** Milliseconds until the limit resets. */
     readonly retryAfter: number,

@@ -9,6 +9,7 @@ const USER_AGENT = `DiscordBot (https://github.com/Aypajs/Aypa, ${VERSION})`;
 const GLOBAL_LIMIT = 50;
 const MAX_TIMER = 2 ** 31 - 1;
 
+/** A file to send. */
 export interface FileUpload {
   name: string;
   data: Uint8Array | Blob | string;
@@ -37,6 +38,7 @@ export interface RestOptions {
   maxWait?: number;
 }
 
+/** An HTTP method. */
 export type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
 interface Job {
@@ -96,18 +98,22 @@ export class Rest {
     this.#simulation = simulation;
   }
 
+  /** Reads something. */
   get<T = unknown>(path: string, options?: RequestOptions): Promise<T> {
     return this.request<T>("GET", path, options);
   }
 
+  /** Makes something new. */
   post<T = unknown>(path: string, options?: RequestOptions): Promise<T> {
     return this.request<T>("POST", path, options);
   }
 
+  /** Sets something. */
   put<T = unknown>(path: string, options?: RequestOptions): Promise<T> {
     return this.request<T>("PUT", path, options);
   }
 
+  /** Changes a part of something. */
   patch<T = unknown>(path: string, options?: RequestOptions): Promise<T> {
     return this.request<T>("PATCH", path, options);
   }

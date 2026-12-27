@@ -8,6 +8,7 @@ export type Choice<T> = T | { name: string; value: T; nameTranslations?: Transla
 
 /** Someone is typing in an option that has autocomplete. */
 export class AutocompleteInteraction extends BaseInteraction<RawAutocompleteInteraction> {
+  /** The command that is being typed. */
   get commandName(): string {
     return commandPath(this.raw.data).name;
   }

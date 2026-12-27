@@ -27,6 +27,7 @@ export interface TestBotOptions {
   timeout?: number;
 }
 
+/** Who does something in a test, and where. */
 export interface Actor {
   /** Who does it. Default: `bot.tester`, who has no special permissions. */
   by?: Member;
@@ -41,6 +42,7 @@ export interface Actor {
 /** A file to upload in a test. */
 export type TestFile = SentFile;
 
+/** What someone fills into the option of a command. */
 export type TestOptionValue = string | number | boolean | Member | User | Role | Channel | TestFile;
 
 export interface TestCommandOptions extends Actor {
@@ -55,13 +57,16 @@ export interface TestClickOptions extends Omit<Actor, "channel" | "direct"> {
   on?: TestReply | TestMessage;
 }
 
+/** What someone fills into the field of a form. */
 export type TestFieldValue = string | number | boolean | readonly (string | Member | User | Role | Channel | TestFile)[];
 
 export interface TestMemberOptions {
   name?: string;
+  /** Their name in this server. */
   nickname?: string;
   /** For bots that look for someone in particular. Default: a new ID. */
   id?: string;
+  /** Roles they have, from `bot.addRole()`. */
   roles?: readonly Role[];
   /** Gives them a role that allows this. */
   permissions?: PermissionInput;
@@ -72,9 +77,11 @@ export interface TestMemberOptions {
 export interface TestRoleOptions {
   name?: string;
   id?: string;
+  /** What people with this role may do. */
   permissions?: PermissionInput;
   /** Higher ones are above lower ones. Default: above the roles before it. */
   position?: number;
+  /** Such as `0x439cfb`. */
   color?: number;
 }
 
@@ -90,6 +97,7 @@ export interface TestChannelOptions {
   parentId?: string;
 }
 
+/** The error that Discord answers with. */
 export interface TestRefusal {
   /** Discord's own error code. Default: 50013, for missing permissions. */
   code?: number;
@@ -111,6 +119,7 @@ type LooseInteraction = Record<string, unknown> & { type: number; data: object }
 
 /** A bot in a test, in a server with one channel. Made by `testBot()`. */
 export class TestBot {
+  /** Your client. */
   readonly client: Client;
   readonly #access: ClientAccess;
   readonly #discord: FakeDiscord;
@@ -193,10 +202,12 @@ export class TestBot {
     return this.member(user.id);
   }
 
+  /** Makes a role, without telling the bot. */
   addRole({ name = "role", ...options }: TestRoleOptions = {}): Role {
     return this.client.cache.setRole(this.guildId, copy(this.#discord.addRole(defined({ name, ...options }))));
   }
 
+  /** Makes a channel, without telling the bot. */
   addChannel({ name = "channel", id, type = "text", topic, nsfw, parentId }: TestChannelOptions = {}): Channel {
     const number = channelTypeNumber(type);
     const thread = number >= 10 && number <= 12;

@@ -100,6 +100,7 @@ export interface ClientOptions {
   cache?: boolean | CacheOptions;
   /** How many connections to use. Only bots in many servers need more than one. Default: "auto". */
   shards?: ShardOptions;
+  /** How requests to Discord are made. */
   rest?: RestOptions;
 }
 
@@ -492,6 +493,7 @@ export class Client extends EventEmitter<ClientEvents> {
     await this.rest.put(`/users/@me${await this.#application()}/role-connection`, { body: linkedRoleBody(options), accessToken });
   }
 
+  /** Sends a message to a channel. */
   async sendMessage(channelId: string, message: string | MessageOptions): Promise<Message> {
     const raw = await this.rest.post<RawMessage>(`/channels/${segment(channelId)}/messages`, {
       body: messageBody(message, this.allowedMentions),
@@ -509,6 +511,7 @@ export class Client extends EventEmitter<ClientEvents> {
     return new Message(this, raw);
   }
 
+  /** Deletes a message. */
   async deleteMessage(channelId: string, messageId: string, reason?: string): Promise<void> {
     await this.rest.delete(`/channels/${segment(channelId)}/messages/${segment(messageId)}`, { reason });
   }
@@ -519,6 +522,7 @@ export class Client extends EventEmitter<ClientEvents> {
     return this.sendMessage(channel.id, message);
   }
 
+  /** Loads a message from Discord. */
   async fetchMessage(channelId: string, messageId: string): Promise<Message> {
     return new Message(this, await this.rest.get(`/channels/${segment(channelId)}/messages/${segment(messageId)}`));
   }
@@ -557,6 +561,7 @@ export class Client extends EventEmitter<ClientEvents> {
     return readWidget(await this.rest.get<RawGuildWidget>(`/guilds/${segment(guildId)}/widget.json`));
   }
 
+  /** Loads a user from Discord, also one who shares no server with the bot. */
   async fetchUser(userId: string): Promise<User> {
     return new User(await this.rest.get<RawUser>(`/users/${segment(userId)}`));
   }

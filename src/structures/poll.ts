@@ -12,9 +12,11 @@ export interface PollOptions {
   multiple?: boolean;
 }
 
+/** An answer in a poll, and its votes. */
 export interface PollAnswer {
   /** What `fetchVoters()` and the poll events use. */
   id: number;
+  /** What the answer says. */
   text: string;
   /** The same format `react()` takes. Null if the answer has none. */
   emoji: string | null;
@@ -22,9 +24,13 @@ export interface PollAnswer {
   votes: number | null;
 }
 
+/** A poll in a message. */
 export interface Poll {
+  /** What is asked. */
   question: string;
+  /** What people can vote for. */
   answers: PollAnswer[];
+  /** Whether people can pick more than one answer. */
   multiple: boolean;
   /** Null if the poll never ends. */
   endsAt: Date | null;

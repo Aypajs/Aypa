@@ -20,7 +20,9 @@ export interface PermissionOverwrite {
   /** Role or user ID. The server's own ID stands for @everyone. */
   id: string;
   type: "role" | "member";
+  /** What they may do here, whatever their roles say. */
   allow?: PermissionInput;
+  /** What they may not do here, whatever their roles say. */
   deny?: PermissionInput;
 }
 
@@ -208,6 +210,7 @@ export class Channel {
     return ((this.raw.flags ?? 0) & HIDDEN_FLAG) !== 0;
   }
 
+  /** Whether this is a thread or a forum post. */
   get isThread(): boolean {
     return this.raw.type >= 10 && this.raw.type <= 12;
   }
@@ -335,10 +338,12 @@ export class Channel {
     await this.#client.rest.post(`/channels/${this.id}/typing`);
   }
 
+  /** Sends a message here. */
   send(message: string | MessageOptions): Promise<Message> {
     return this.#client.sendMessage(this.id, message);
   }
 
+  /** Loads a message in this channel. */
   fetchMessage(messageId: string): Promise<Message> {
     return this.#client.fetchMessage(this.id, messageId);
   }

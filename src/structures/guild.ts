@@ -91,6 +91,7 @@ export interface InactiveMemberOptions {
 }
 
 export interface EditBotProfileOptions {
+  /** The bot's name in this server. Null removes it. */
   nickname?: string | null;
   /** A PNG, JPEG, GIF or WebP image. Null shows the bot's normal one. */
   avatar?: Uint8Array | null;
@@ -113,6 +114,7 @@ export interface EditGuildOptions {
   banner?: Uint8Array | null;
   /** Shown behind invites. A PNG or JPEG image. Needs a server with enough boosts. */
   inviteBackground?: Uint8Array | null;
+  /** What new members need before they can write. */
   verificationLevel?: VerificationLevel;
   /** Whose images and videos Discord scans for explicit content. */
   mediaFilter?: (typeof MEDIA_FILTERS)[number];
@@ -188,6 +190,7 @@ export class Guild {
     return this.raw.name;
   }
 
+  /** The ID of the owner. */
   get ownerId(): string {
     return this.raw.owner_id;
   }
@@ -227,6 +230,7 @@ export class Guild {
     return createdAt(this.id);
   }
 
+  /** What new members need before they can write. */
   get verificationLevel(): VerificationLevel {
     return VERIFICATION_LEVELS[this.raw.verification_level] ?? "highest";
   }
@@ -498,6 +502,7 @@ export class Guild {
     return result;
   }
 
+  /** Lets someone join again. */
   async unban(userId: string, reason?: string): Promise<void> {
     await this.#client.rest.delete(`/guilds/${this.id}/bans/${segment(userId)}`, { reason });
   }
@@ -613,6 +618,7 @@ export class Guild {
     return webhooks.map((raw) => new Webhook(raw, this.#client));
   }
 
+  /** Makes a channel. */
   async createChannel(options: CreateChannelOptions): Promise<Channel> {
     const raw = await this.#client.rest.post<RawChannel>(`/guilds/${this.id}/channels`, {
       body: channelBody(options),
@@ -621,6 +627,7 @@ export class Guild {
     return new Channel(this.#client, raw);
   }
 
+  /** Makes a role. */
   async createRole(options: RoleOptions & { name: string }): Promise<Role> {
     const raw = await this.#client.rest.post<RawRole>(`/guilds/${this.id}/roles`, {
       body: roleBody(options),
@@ -629,6 +636,7 @@ export class Guild {
     return new Role(this.#client, this.id, raw);
   }
 
+  /** The name. */
   toString(): string {
     return this.name;
   }

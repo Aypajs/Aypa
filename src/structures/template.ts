@@ -22,6 +22,7 @@ export class Template {
     this.#client = client;
   }
 
+  /** The part of the link after `discord.new/`. */
   get code(): string {
     return this.raw.code;
   }
@@ -49,6 +50,7 @@ export class Template {
     return this.raw.source_guild_id;
   }
 
+  /** Who made it. */
   get creator(): User | null {
     return this.raw.creator ? new User(this.raw.creator) : null;
   }

@@ -6,7 +6,9 @@ type Content = "image" | "sound" | "video" | "file" | "sticker" | "embed" | "lin
 export interface SearchMessagesOptions {
   /** Words that the message contains. */
   content?: string;
+  /** Only messages in these channels. */
   channelIds?: readonly string[];
+  /** Only messages from these people. */
   authorIds?: readonly string[];
   /** Who wrote it. Start with "-" to leave them out: `["-bot"]`. */
   authorTypes?: readonly (Author | `-${Author}`)[];
@@ -14,7 +16,9 @@ export interface SearchMessagesOptions {
   has?: readonly (Content | `-${Content}`)[];
   /** Users who are mentioned in it. */
   mentionIds?: readonly string[];
+  /** Only messages that mention one of these roles. */
   mentionedRoleIds?: readonly string[];
+  /** Only messages that are pinned, or only those that are not. */
   pinned?: boolean;
   /** Websites that it links to: `["github.com"]`. */
   linkHosts?: readonly string[];

@@ -16,6 +16,7 @@ const TYPES = {
   media: 16,
 } as const;
 
+/** The kind of a channel. */
 export type ChannelType = keyof typeof TYPES;
 
 const NAMES = new Map<number, ChannelType>(Object.entries(TYPES).map(([name, type]) => [type, name as ChannelType]));

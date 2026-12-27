@@ -14,6 +14,7 @@ export interface Integration {
   raw: RawIntegration;
 }
 
+/** An integration that was removed. */
 export interface DeletedIntegration {
   id: string;
   guildId: string;

@@ -3,9 +3,9 @@
  *
  * @module aypa/voice
  */
+import type { Plugin } from "../plugin.js";
 import type { Client } from "../client.js";
 import { AypaError } from "../errors.js";
-import type { Plugin } from "../plugin.js";
 import type { Channel } from "../structures/channel.js";
 import { loadDavey } from "./dave.js";
 import { Player } from "./player.js";

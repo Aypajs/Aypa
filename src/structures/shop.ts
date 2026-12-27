@@ -59,7 +59,9 @@ export interface FetchPurchasesOptions {
   ended?: boolean;
   /** From 1 to 100. Default: 100. */
   limit?: number;
+  /** Only purchases before this ID. */
   before?: string;
+  /** Only purchases after this ID. */
   after?: string;
 }
 
@@ -177,10 +179,12 @@ export class Subscription {
     return new Date(this.raw.current_period_start);
   }
 
+  /** When the time that is paid for ends. */
   get periodEnd(): Date {
     return new Date(this.raw.current_period_end);
   }
 
+  /** When it was canceled. Null if it was not. */
   get canceledAt(): Date | null {
     return this.raw.canceled_at ? new Date(this.raw.canceled_at) : null;
   }

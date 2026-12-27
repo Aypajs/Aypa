@@ -26,7 +26,10 @@
   "files": [
     "dist"
   ],
-  "sideEffects": false,
+  "sideEffects": [
+    "./dist/testing/index.js",
+    "./dist/cli.js"
+  ],
   "engines": {
     "node": ">=22.12"
   },

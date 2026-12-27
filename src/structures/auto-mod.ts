@@ -11,6 +11,7 @@ const ACTIONS = { block: 1, alert: 2, timeout: 3, blockMember: 4 } as const;
  * mentions, or words in member profiles.
  */
 export type AutoModTrigger = keyof typeof TRIGGERS;
+/** A word list that Discord keeps up to date. */
 export type AutoModPreset = keyof typeof PRESETS;
 
 export interface EditAutoModRuleOptions {
@@ -55,6 +56,7 @@ export interface AutoModRuleOptions extends EditAutoModRuleOptions {
 /** Something an AutoMod rule did. */
 export interface AutoModAction {
   guildId: string;
+  /** The ID of the rule. */
   ruleId: string;
   /** Whose message or profile it was. */
   userId: string;

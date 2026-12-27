@@ -28,6 +28,7 @@ export const Intents = {
   directMessagePolls: 1 << 25,
 } as const;
 
+/** The name of a group of events. */
 export type IntentName = keyof typeof Intents;
 
 /** Turns intent names (or a ready-made bitfield) into the number Discord expects. */

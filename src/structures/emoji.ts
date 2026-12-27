@@ -18,6 +18,7 @@ export type EditEmojiOptions = Partial<Omit<EmojiOptions, "image">>;
 /** The emojis of a server were changed. */
 export interface EmojiChange {
   guildId: string;
+  /** All emojis the server has now. */
   emojis: Emoji[];
   /** Undefined if the server was not cached. */
   old: Emoji[] | undefined;

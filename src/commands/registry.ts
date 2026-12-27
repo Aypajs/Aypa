@@ -21,7 +21,9 @@ export type Translations = { readonly [L in Locale]?: string };
  */
 export type CommandCheck = (interaction: CommandInteraction) => boolean | string | Promise<boolean | string>;
 
+/** How long people wait before they use a command again. */
 export interface Cooldown {
+  /** How long the wait is. */
   seconds: number;
   /** How often they can use the command in that time, which starts with the first use. Default: 1. */
   uses?: number;
@@ -55,6 +57,7 @@ interface CommandSettings {
   cooldown?: number | Cooldown;
 }
 
+/** A command that starts with a slash. */
 export interface SlashCommand<O extends Record<string, CommandOption>> extends CommandSettings {
   type?: "slash";
   /** Lowercase. Use spaces for subcommands: "tag add". */
@@ -66,6 +69,7 @@ export interface SlashCommand<O extends Record<string, CommandOption>> extends C
   run(interaction: CommandInteraction, options: OptionValues<O>): unknown;
 }
 
+/** A command in the right-click menu of people. */
 export interface UserCommand extends CommandSettings {
   /** Shown under Apps when right-clicking a user. */
   type: "user";
@@ -73,6 +77,7 @@ export interface UserCommand extends CommandSettings {
   run(interaction: CommandInteraction, user: User): unknown;
 }
 
+/** A command in the right-click menu of messages. */
 export interface MessageCommand extends CommandSettings {
   /** Shown under Apps when right-clicking a message. */
   type: "message";
@@ -92,7 +97,9 @@ export interface CommandInfo {
   name: string;
   /** Null for user and message commands. */
   description: string | null;
+  /** What you gave as `category`. */
   category: string | null;
+  /** Whether only the bot's owners can use it. */
   ownerOnly: boolean;
 }
 

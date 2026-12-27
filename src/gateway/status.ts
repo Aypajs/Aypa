@@ -18,6 +18,7 @@ export interface Presence {
   since: null;
   afk: false;
   status: string;
+  /** What the person is doing, such as a game they play. */
   activities: { type: number; name: string; state?: string; url?: string }[];
 }
 

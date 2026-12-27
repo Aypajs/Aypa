@@ -4,8 +4,10 @@ import { emojiBody } from "./emoji.js";
 
 const SELECT_TYPES = { string: 3, user: 5, role: 6, mentionable: 7, channel: 8 } as const;
 
+/** Something to pick in a menu. */
 export interface SelectOption {
   label: string;
+  /** What your bot gets when it is picked. */
   value: string;
   description?: string;
   /** A unicode emoji ("👍") or a custom one ("name:id"). */
@@ -29,6 +31,7 @@ export interface SelectOptions {
   disabled?: boolean;
 }
 
+/** Creates a select menu. Put it in a `row()` of its own. */
 export function select(options: SelectOptions): RawSelect {
   const { id, type, placeholder, min, max, disabled } = options;
   if ((options.options === undefined) === (type === undefined)) throw new AypaError("A select menu needs either options or a type");

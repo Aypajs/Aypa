@@ -60,6 +60,7 @@ export const Permissions = {
   BypassSlowmode: 1n << 52n,
 } as const;
 
+/** The name of a permission. */
 export type PermissionName = keyof typeof Permissions;
 
 /** Permission names, or a ready-made bitfield. */

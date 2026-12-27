@@ -25,6 +25,7 @@ export interface ThumbnailOptions extends MediaOptions {
   fixed?: boolean;
 }
 
+/** A part of a collapsible list. */
 export interface CollapsibleItem {
   /** Always visible. Plain text, up to 100 characters. */
   label: string;
@@ -36,6 +37,7 @@ export interface CollapsibleItem {
   parts: RawCollapsible["items"][number]["components"];
 }
 
+/** A picture or video in a gallery. */
 export interface GalleryItem extends MediaOptions {
   /** A link, or the name of a file in the same message's `files`. */
   image: string;

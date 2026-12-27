@@ -50,6 +50,7 @@ interface GatewayRequest {
 /** Failed attempts before `connect()` gives up, or before a session is abandoned for a new one. */
 const MAX_ATTEMPTS = 5;
 
+/** Why a connection ended. */
 export interface DisconnectInfo {
   /** WebSocket close code, or null when Aypa closed the connection itself. */
   code: number | null;

@@ -40,6 +40,7 @@ export class Stage {
     return this.raw.topic;
   }
 
+  /** The ID of the event it belongs to. Null if there is none. */
   get scheduledEventId(): string | null {
     return this.raw.guild_scheduled_event_id ?? null;
   }

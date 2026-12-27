@@ -9,6 +9,7 @@ import { type AllowedMentions, filesOf, messageBody, type MessageOptions } from 
 export interface WebhookOptions {
   /** Default mention rules for every message. `@everyone` is off unless allowed here or per message. */
   allowedMentions?: AllowedMentions;
+  /** How requests to Discord are made. */
   rest?: RestOptions;
 }
 
@@ -91,6 +92,7 @@ export class Webhook {
     return this.#token ? `https://discord.com/api/webhooks/${this.id}/${this.#token}` : null;
   }
 
+  /** Sends a message. */
   async send(message: string | WebhookMessageOptions): Promise<WebhookMessage> {
     const options = typeof message === "string" ? { content: message } : message;
     const raw = await this.#rest.post<RawMessage>(this.#path, {

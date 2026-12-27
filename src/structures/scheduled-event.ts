@@ -59,6 +59,7 @@ export class ScheduledEvent {
     return this.raw.description ?? null;
   }
 
+  /** Whether it is still to come, live or over. */
   get status(): (typeof STATUSES)[number] {
     return STATUSES[this.raw.status - 1]!;
   }

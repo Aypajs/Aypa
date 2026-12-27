@@ -20,6 +20,7 @@ export type EditStickerOptions = Partial<Omit<StickerOptions, "image">>;
 /** The stickers of a server were changed. */
 export interface StickerChange {
   guildId: string;
+  /** All stickers the server has now. */
   stickers: Sticker[];
   /** Undefined if the server was not cached. */
   old: Sticker[] | undefined;

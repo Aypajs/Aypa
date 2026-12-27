@@ -19,6 +19,7 @@ export interface ButtonOptions {
   disabled?: boolean;
 }
 
+/** Creates a button. Put it in a `row()`. */
 export function button(options: ButtonOptions): RawButton {
   const { id, url, productId, label, emoji, style = "secondary", disabled } = options;
   if ([id, url, productId].filter((value) => value !== undefined).length !== 1) {

@@ -27,6 +27,7 @@ import type { WaitOptions } from "../waiters.js";
 /** Marks a message that is made of layout components. */
 const LAYOUT_FLAG = 1 << 15;
 
+/** Which mentions in a message notify people. */
 export interface AllowedMentions {
   /** Allow @everyone and @here. Default: false. */
   everyone?: boolean;
@@ -162,10 +163,12 @@ export class Message {
     return createdAt(this.id);
   }
 
+  /** When it was last edited. Null if never. */
   get editedAt(): Date | null {
     return this.raw.edited_timestamp ? new Date(this.raw.edited_timestamp) : null;
   }
 
+  /** Answers the message. */
   reply(message: string | MessageOptions): Promise<Message> {
     const options = typeof message === "string" ? { content: message } : message;
     return this.#client.sendMessage(this.channelId, { ...options, replyTo: this.id });
@@ -229,10 +232,12 @@ export class Message {
     return new Message(this.#client, await this.#client.rest.post(`/channels/${this.channelId}/polls/${this.id}/expire`));
   }
 
+  /** Pins the message in its channel. */
   async pin(reason?: string): Promise<void> {
     await this.#client.rest.put(`/channels/${this.channelId}/messages/pins/${this.id}`, { reason });
   }
 
+  /** Takes the message off the pinned ones. */
   async unpin(reason?: string): Promise<void> {
     await this.#client.rest.delete(`/channels/${this.channelId}/messages/pins/${this.id}`, { reason });
   }

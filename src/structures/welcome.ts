@@ -2,6 +2,7 @@ import { emojiBody, emojiName } from "../components/emoji.js";
 import type { RawOnboarding, RawWelcomeScreen } from "../types/index.js";
 import { newSnowflake } from "./snowflake.js";
 
+/** A channel on the welcome screen. */
 export interface WelcomeChannel {
   id: string;
   /** Up to 50 characters. */
@@ -27,6 +28,7 @@ export interface EditWelcomeScreenOptions {
   reason?: string;
 }
 
+/** An answer that new members can pick. */
 export interface OnboardingAnswer {
   /** Set for answers that already exist. */
   id?: string;
@@ -40,10 +42,12 @@ export interface OnboardingAnswer {
   channelIds?: readonly string[];
 }
 
+/** A question for new members. */
 export interface OnboardingQuestion {
   /** Set for questions that already exist. */
   id?: string;
   title: string;
+  /** What they can pick. */
   answers: readonly OnboardingAnswer[];
   /** Let people pick more than one answer. Default: false. */
   multiple?: boolean;
@@ -60,6 +64,7 @@ export interface Onboarding {
   enabled: boolean;
   /** The channels everyone sees. */
   defaultChannelIds: string[];
+  /** What new members are asked. */
   questions: OnboardingQuestion[];
 }
 

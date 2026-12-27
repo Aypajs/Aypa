@@ -1,10 +1,12 @@
 import type { RawButton, RawFormField, RawMenuItem, RawMessage, RawSelect } from "../types/index.js";
 
+/** A file that was sent. */
 export interface SentFile {
   name: string;
   data: Uint8Array | Blob | string;
 }
 
+/** A button, or an action in an overflow menu. */
 export interface TestButton {
   /** Undefined for links. */
   id: string | undefined;
@@ -13,6 +15,7 @@ export interface TestButton {
   disabled: boolean;
 }
 
+/** A select menu. */
 export interface TestMenu {
   id: string;
   placeholder: string | undefined;
@@ -21,6 +24,7 @@ export interface TestMenu {
   disabled: boolean;
 }
 
+/** A form that opened. */
 export interface TestForm {
   id: string;
   title: string;
@@ -107,6 +111,7 @@ export class TestMessage {
       .map(({ custom_id: id, label, url, disabled = false }) => ({ id, label, url, disabled }));
   }
 
+  /** The select menus. */
   get menus(): TestMenu[] {
     return selectsOf(this.raw).map(({ custom_id: id, placeholder, options = [], disabled = false }) => ({
       id,
@@ -126,6 +131,7 @@ export class TestMessage {
     return ((this.raw.flags ?? 0) & 64) !== 0;
   }
 
+  /** Whether the bot deleted it. */
   get deleted(): boolean {
     return this.#stored.deleted;
   }
@@ -164,10 +170,12 @@ export class TestReply {
     return this.message?.embeds ?? [];
   }
 
+  /** The buttons, and the actions in overflow menus. */
   get buttons(): TestButton[] {
     return this.message?.buttons ?? [];
   }
 
+  /** The select menus. */
   get menus(): TestMenu[] {
     return this.message?.menus ?? [];
   }
@@ -176,6 +184,7 @@ export class TestReply {
     return this.message?.files ?? [];
   }
 
+  /** Whether only this person sees it. */
   get ephemeral(): boolean {
     return this.message?.ephemeral ?? false;
   }

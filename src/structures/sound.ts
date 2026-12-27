@@ -18,6 +18,7 @@ export interface SoundOptions {
 
 export type EditSoundOptions = Partial<Omit<SoundOptions, "audio">>;
 
+/** A sound that was deleted. */
 export interface DeletedSound {
   id: string;
   guildId: string;

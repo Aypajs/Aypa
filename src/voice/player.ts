@@ -30,6 +30,7 @@ export type LoopMode = "off" | "track" | "queue";
 
 /** Something to play. */
 export class Track {
+  /** What you gave to `play()`. */
   readonly source: AudioSource;
   readonly title: string | null;
   readonly data: unknown;
@@ -54,7 +55,9 @@ export class Track {
   }
 }
 
+/** What each event of a player passes to its listeners. */
 export interface PlayerEvents {
+  /** A track started to play. */
   trackStart: [track: Track];
   /** Also when it was skipped or stopped. */
   trackEnd: [track: Track];
@@ -149,6 +152,7 @@ export class Player extends EventEmitter<PlayerEvents> {
     return this.#queue;
   }
 
+  /** Whether it is paused. */
   get paused(): boolean {
     return this.#paused;
   }
@@ -230,10 +234,12 @@ export class Player extends EventEmitter<PlayerEvents> {
     }
   }
 
+  /** Stops until `resume()`. */
   pause(): void {
     this.#paused = true;
   }
 
+  /** Goes on after `pause()`. */
   resume(): void {
     this.#paused = false;
     this.#run();

@@ -17,6 +17,7 @@ export interface RoleOptions {
    * to 256 KB. Null removes it. Needs a server with enough boosts.
    */
   icon?: string | Uint8Array | null;
+  /** What people with this role may do. */
   permissions?: PermissionInput;
   /** Show members with this role separately in the member list. */
   hoist?: boolean;
@@ -82,6 +83,7 @@ export class Role {
     return BigInt(this.raw.permissions);
   }
 
+  /** Whether its members are shown apart from the others. */
   get hoist(): boolean {
     return this.raw.hoist;
   }
