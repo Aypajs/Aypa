@@ -1,9 +1,11 @@
 {
   "name": "create-aypa",
-  "version": "0.9.0",
+  "version": "1.0.0",
   "description": "Start a new Discord bot with Aypa",
   "type": "module",
-  "bin": "./index.js",
+  "bin": {
+    "create-aypa": "index.js"
+  },
   "files": [
     "index.js",
     "template"
