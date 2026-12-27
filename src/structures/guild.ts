@@ -52,6 +52,8 @@ const MEMBER_PAGE = 1000;
 const BAN_BATCH = 200;
 /** Discord's error code for when none of the users could be banned. */
 const NOBODY_BANNED = 500000;
+/** Discord's error code for a server that never set up its welcome screen. */
+const NO_WELCOME_SCREEN = 10069;
 
 /** From Discord's least to its most strict setting. */
 const VERIFICATION_LEVELS = ["none", "low", "medium", "high", "highest"] as const;
@@ -268,9 +270,14 @@ export class Guild {
     return new Member(this.#client, this.id, raw);
   }
 
-  /** What new members see first. Needs the `ManageGuild` permission while it is turned off. */
+  /** What new members see first, without channels if it was never set up. Needs the `ManageGuild` permission while it is turned off. */
   async fetchWelcomeScreen(): Promise<WelcomeScreen> {
-    return readWelcomeScreen(await this.#client.rest.get<RawWelcomeScreen>(`/guilds/${this.id}/welcome-screen`));
+    try {
+      return readWelcomeScreen(await this.#client.rest.get<RawWelcomeScreen>(`/guilds/${this.id}/welcome-screen`));
+    } catch (error) {
+      if (error instanceof DiscordAPIError && error.code === NO_WELCOME_SCREEN) return { description: null, channels: [] };
+      throw error;
+    }
   }
 
   /** Community servers only. Needs the `ManageGuild` permission. */
