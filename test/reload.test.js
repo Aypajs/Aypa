@@ -121,6 +121,45 @@ test("a mistake changes nothing until it is repaired", { skip }, async (t) => {
   assert.equal(await bot.call("use", "c"), "new text");
 });
 
+test("the helpers of a removed command can still be reloaded", { skip }, async (t) => {
+  const bot = await start(t, { ...FILES, "commands/z.js": command("z", "text", 'import { text } from "../utils/text.js";') });
+  bot.remove("commands/z.js");
+  assert.deepEqual(await bot.reload(), { files: ["z.js"], restart: [] });
+  bot.write("utils/deep.js", 'export const word = "three";');
+  assert.deepEqual(await bot.reload(), { files: ["a.js"], restart: [] });
+  assert.equal(await bot.call("use", "a"), "text three");
+});
+
+test("a cooldown that became shorter", { skip }, async (t) => {
+  const slow = (seconds) => command("slow", '"ok"').replace("description:", `cooldown: ${seconds}, description:`);
+  const bot = await start(t, { ...FILES, "commands/slow.js": slow(60) });
+  assert.equal(await bot.call("use", "slow"), "ok");
+  assert.match(await bot.call("use", "slow"), /again/);
+  bot.write("commands/slow.js", slow(0.05));
+  await bot.reload();
+  // The first person still has the long one, which comes before the others.
+  assert.match(await bot.call("use", "slow"), /again/);
+  for (let i = 0; i < 2; i++) {
+    assert.equal(await bot.call("useAsAnna", "slow"), "ok");
+    await new Promise((done) => setTimeout(done, 100));
+  }
+});
+
+test("files are in use although Discord refused the commands", { skip }, async (t) => {
+  const bot = await start(t);
+  await bot.call("sync");
+  await bot.call("refuse", true);
+  bot.write("commands/b.js", command("new", '"new"'));
+  const { files, syncError } = await bot.call("reload");
+  assert.equal(files.length, 1);
+  assert.match(syncError, /Missing Permissions/);
+  assert.equal(await bot.call("use", "new"), "new");
+  await bot.call("refuse", false);
+  const before = await bot.call("published");
+  assert.equal((await bot.call("reload")).syncError, undefined);
+  assert.equal(await bot.call("published"), before + 1);
+});
+
 test("commands are synced again, but only where they were, and only if they look different", { skip }, async (t) => {
   const bot = await start(t);
   bot.write("commands/d.js", command("d", '"d"'));
@@ -211,6 +250,18 @@ test("aypa dev swaps files, and restarts if it has to", { skip }, async (t) => {
   await bot.see("The bot stopped with code 1");
   bot.write("bot.js", DEV_FILES["bot.js"]);
   await bot.see("started second");
+});
+
+test("aypa dev starts one bot if something changes while the old one ends", { skip }, async (t) => {
+  const bot = await dev(t, { ...DEV_FILES, "bot.js": DEV_FILES["bot.js"].replace('console.log("cleaned up"); process.exit();', 'console.log("ending"); setTimeout(() => process.exit(), 700);') });
+  await bot.see("started first");
+  bot.write("client.js", `${DEV_FILES["client.js"]}\n`);
+  await bot.see("ending");
+  bot.write("commands/a.js", command("a", '"a"', 'console.log("a is new");'));
+  await bot.see("a is new");
+  await bot.see("started first");
+  await new Promise((done) => setTimeout(done, 1000));
+  assert.equal(bot.output().split("started first").length - 1, 2);
 });
 
 test("aypa dev with a bot in several processes", { skip }, async (t) => {

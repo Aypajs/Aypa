@@ -41,7 +41,10 @@ async function answer(files: string[]): Promise<void> {
   const send = (answer: FromBot) => process.send?.({ aypa: answer } satisfies Envelope<FromBot>);
   try {
     if (reloading.onlyRestarts) send({ type: "reloaded", files: [], restart: files.filter((file) => !file.endsWith(".json")) });
-    else send({ type: "reloaded", ...(await reloadFiles()) });
+    else {
+      const { files, restart, syncError } = await reloadFiles();
+      send({ type: "reloaded", files, restart, syncError: syncError?.message });
+    }
   } catch (error) {
     send({ type: "notReloaded", message: toError(error).message });
   }

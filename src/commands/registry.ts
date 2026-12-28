@@ -209,8 +209,11 @@ export class Commands {
       ends.delete(other);
     }
     const current = ends.get(key);
-    if (!current) ends.set(key, { end: now + seconds * 1000, uses: 1 });
-    else if (current.uses < uses) current.uses++;
+    // After a reload with a shorter cooldown, the first ones no longer end first.
+    if (!current || current.end <= now) {
+      ends.delete(key);
+      ends.set(key, { end: now + seconds * 1000, uses: 1 });
+    } else if (current.uses < uses) current.uses++;
     else return current.end - now;
     return 0;
   }

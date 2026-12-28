@@ -51,9 +51,10 @@ export default command({
   async run(interaction) {
     await interaction.defer({ ephemeral: true });
     try {
-      const { files, restart } = await interaction.client.reload();
+      const { files, restart, syncError } = await interaction.client.reload();
       const later = restart.length ? ` ${restart.length} more need a restart.` : "";
-      await interaction.editReply(`${files.length} files were loaded again.${later}`);
+      const problem = syncError ? ` Discord did not take the commands: ${syncError.message}` : "";
+      await interaction.editReply(`${files.length} files were loaded again.${later}${problem}`);
     } catch (error) {
       await interaction.editReply(`Nothing has changed: ${error instanceof Error ? error.message : error}`);
     }
@@ -61,7 +62,8 @@ export default command({
 });
 ```
 
-Either all changed files work, or none of them is used. `restart` has the changed files that only a restart can bring in.
+Either all changed files work, or none of them is used. `restart` has the changed files that only a restart can
+bring in. If the new commands could not be synced, the files are in use anyway, `syncError` says why, and the next reload tries again.
 
 A bot in [several processes](./sharding#several-processes) does not need this. `client.processes.restart()` restarts them one
 after another. `client.reload()` would only change the process it is used in.

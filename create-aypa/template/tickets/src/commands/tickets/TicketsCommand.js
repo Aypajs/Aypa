@@ -57,8 +57,7 @@ export default [
   }),
 
   component("ticket:close:*", async (interaction, logId) => {
-    const thread = interaction.channel;
-    if (!thread) throw new UserError("I cannot see this ticket.");
+    const thread = await interaction.client.fetchChannel(interaction.channelId ?? "");
     await interaction.reply({
       content: `${interaction.user} closed this ticket.`,
       components: [row(button({ id: `ticket:reopen:${logId}`, label: "Open again" }))],
@@ -68,8 +67,8 @@ export default [
   }),
 
   component("ticket:reopen:*", async (interaction, logId) => {
-    const thread = interaction.channel;
-    if (!thread) throw new UserError("I cannot see this ticket.");
+    // After a restart, the bot only remembers open threads, so it asks Discord.
+    const thread = await interaction.client.fetchChannel(interaction.channelId ?? "");
     // Has to come first, because nobody can write in a closed ticket.
     await thread.edit({ archived: false, locked: false });
     await interaction.update({ content: `${interaction.user} opened this ticket again.`, components: [] });

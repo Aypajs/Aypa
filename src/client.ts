@@ -372,7 +372,7 @@ export class Client extends EventEmitter<ClientEvents> {
   /**
    * Loads the files from `load()` again that have changed since, without a restart. If one has a mistake,
    * this rejects and the bot goes on with what it had. If a command looks different now, it is synced
-   * again where `syncCommands()` did that before. Start the bot with `node --import aypa/reload`.
+   * again where `syncCommands()` did that before, and `syncError` says if that failed. Start the bot with `node --import aypa/reload`.
    */
   reload(): Promise<ReloadResult> {
     return reloadFiles();

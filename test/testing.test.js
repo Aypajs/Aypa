@@ -14,6 +14,18 @@ const start = async (t, setup, { intents = all, options, client: more } = {}) =>
 };
 const ping = (run, extra) => (client) => client.command({ name: "ping", description: "d", run, ...extra });
 
+test("closed threads are forgotten, as in a real bot", async (t) => {
+  const bot = await start(t);
+  const thread = await bot.channel.createThread({ name: "t" });
+  assert.ok(bot.client.channels.has(thread.id));
+  await thread.edit({ archived: true, locked: true });
+  assert.equal(bot.client.channels.has(thread.id), false);
+  const fetched = await bot.client.fetchChannel(thread.id);
+  assert.deepEqual([fetched.archived, fetched.locked], [true, true]);
+  await fetched.edit({ archived: false, locked: false });
+  assert.equal(bot.client.channels.get(thread.id).archived, false);
+});
+
 test("a command, its options and who uses it", async (t) => {
   const seen = [];
   const bot = await start(t, (client) => {

@@ -480,7 +480,9 @@ export class FakeDiscord {
   }
 
   #cacheChannel(channel: RawChannel): RawChannel {
-    this.#client.cache.setChannel(copy(channel));
+    // As with a real bot, which only remembers open threads.
+    if (channel.thread_metadata?.archived) this.#client.cache.removeChannel(channel.id, channel.guild_id);
+    else this.#client.cache.setChannel(copy(channel));
     return channel;
   }
 

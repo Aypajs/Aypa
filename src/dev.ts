@@ -44,6 +44,7 @@ class Runner {
   }
 
   start(): void {
+    if (this.#bot) return;
     const bot = fork(this.#file, {
       execArgv: ["--import", new URL("./reload/index.js", import.meta.url).href, ENV_OPTION],
       env: { ...process.env, [DEV]: "1" },
@@ -93,8 +94,8 @@ class Runner {
     const files = [...this.#changed];
     this.#changed.clear();
     await this.watchFolders();
-    await this.#stopping;
-    if (this.#ending) return;
+    // The next bot reads the newest files anyway.
+    if (this.#ending || this.#stopping) return;
     if (!this.#bot) this.start();
     else if (files.includes(ENV_FILE)) await this.#restart([ENV_FILE]);
     else send(this.#bot, { type: "changed", files: files.filter((file) => /\.[^.\\/]+$/.test(file)) });
@@ -105,6 +106,9 @@ class Runner {
       console.error(`${paint.bad("✖")} ${message.message}\n${paint.quiet("  The bot goes on with what it had before")}`);
     } else if (message.restart.length) void this.#restart(message.restart);
     else if (message.files.length) console.log(`${paint.good("✔")} Reloaded ${names(message.files)}`);
+    if (message.type === "reloaded" && message.syncError !== undefined) {
+      console.error(`${paint.bad("✖")} The commands could not be synced: ${message.syncError}\n${paint.quiet("  Aypa tries again after your next change")}`);
+    }
   }
 
   async #restart(files: string[]): Promise<void> {

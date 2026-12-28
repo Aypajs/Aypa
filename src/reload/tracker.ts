@@ -79,11 +79,13 @@ export class Tracker {
     for (const [url, now] of seen) this.#known.set(url, now);
   }
 
-  /** A file and everything that imports it, directly or not. */
+  /** A file and everything that imports it, directly or not. Files that are gone import nothing anymore. */
   #usersOf(url: string): Set<string> {
     const users = new Set([url]);
     // A set also visits what is added on the way.
-    for (const user of users) for (const importer of this.#importers.get(user) ?? []) users.add(importer);
+    for (const user of users) {
+      for (const importer of this.#importers.get(user) ?? []) if (look(importer)) users.add(importer);
+    }
     return users;
   }
 }

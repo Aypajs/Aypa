@@ -1,6 +1,6 @@
 import type { EventEmitter } from "node:events";
 import type { Client } from "../client.js";
-import { AypaError } from "../errors.js";
+import { AypaError, toError } from "../errors.js";
 import { reloading } from "../reload/state.js";
 import type { Setup } from "./folder.js";
 
@@ -10,6 +10,11 @@ export interface ReloadResult {
   files: string[];
   /** Changed files that need a restart, because the bot only uses them once, such as `bot.js`. */
   restart: string[];
+  /**
+   * Why the changed commands could not be synced. The bot uses the new files anyway, and the next
+   * `reload()` tries to sync again.
+   */
+  syncError?: Error;
 }
 
 /** A file that a client loaded, and what it added to the client. */
@@ -24,6 +29,8 @@ interface LoadedFile {
 /** Only filled if the bot can reload. */
 const folders: { client: Client; root: string }[] = [];
 let loaded: LoadedFile[] = [];
+/** Those whose commands changed since they were synced. */
+const unsynced = new Set<Client>();
 let loading: Promise<unknown> = Promise.resolve();
 let current: Promise<ReloadResult> | undefined;
 
@@ -70,7 +77,6 @@ async function reload(): Promise<ReloadResult> {
   const next = wanted.filter((file) => outdated.has(urlOf(file)) || !loaded.some(same(file)));
   const old = [...gone, ...loaded.filter((file) => next.some(same(file)))];
   let undo = () => {};
-  let works = false;
   try {
     const contents = [];
     for (const { path } of next) contents.push(await read(path));
@@ -84,21 +90,28 @@ async function reload(): Promise<ReloadResult> {
     };
     for (const { client, names } of old) names.forEach((list, i) => list.forEach((name) => client.registrations[i]!.delete(name)));
     for (const [i, file] of next.entries()) await setUp(file, contents[i]!);
-    works = true;
     for (const file of old) stopListening(file);
     clients.forEach((client, i) => client.registrations.forEach((names, j) => refill(names, inOrder(names, before[i]![j]!))));
     loaded = [...loaded.filter((file) => !old.includes(file)), ...next];
     tracker.finish(true);
-    const changed = clients.filter((client, i) => JSON.stringify(client.commandBodies()) !== published[i]);
-    for (const client of changed) await client.syncAgain();
+    clients.forEach((client, i) => {
+      if (JSON.stringify(client.commandBodies()) !== published[i]) unsynced.add(client);
+    });
   } catch (error) {
-    if (!works) {
-      undo();
-      tracker.finish(false);
-    }
+    undo();
+    tracker.finish(false);
     throw error;
   }
-  return { files: [...new Set([...next, ...gone].map(({ path }) => path))], restart };
+  const result: ReloadResult = { files: [...new Set([...next, ...gone].map(({ path }) => path))], restart };
+  try {
+    for (const client of unsynced) {
+      await client.syncAgain();
+      unsynced.delete(client);
+    }
+  } catch (error) {
+    result.syncError = toError(error);
+  }
+  return result;
 }
 
 /** Adds everything in a file to the client, and remembers what that was. */

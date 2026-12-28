@@ -82,7 +82,12 @@ async function checkExtras(folder, ending) {
   const command = join(folder, `src/commands/moderation/BanCommand.${ending}`);
   mkdirSync(join(folder, "src/commands/moderation"));
   writeFileSync(command, "export default () => {};\n");
-  const output = await run(folder, creator, "--add", "moderation,tickets,welcome");
+  const output = await run(folder, creator, "--add", "moderation,tickets,welcome,music");
+  // Follows the steps that it shows.
+  const client = join(folder, `src/client/client.${ending}`);
+  const text = readFileSync(client, "utf8").replace('"guilds"', '"guilds", "guildMembers", "guildVoiceStates"').replace("export default new Client", 'import { voice } from "aypa/voice";\nconst client = new Client');
+  writeFileSync(client, `${text}export const audio = client.use(voice());\nexport default client;\n`);
+  if (!output.includes("export const audio = client.use(voice());\n     export default client;")) throw new Error(output);
   if (!/BanCommand\.\w+ already exists/.test(output) || !output.includes('"guildMembers"')) throw new Error(output);
   if (readFileSync(command, "utf8") !== "export default () => {};\n") throw new Error("BanCommand was replaced");
   await run(folder, "--test", `test/*.test.${ending}`);
@@ -112,7 +117,7 @@ test("tickets", async () => {
   assert.deepEqual(threads().map(({ name }) => name), ["anna: Help"]);
   assert.match((await bot.click("Open a ticket", { by: anna, on: panel })).content, /already have a ticket/);
   await bot.click("Close", { by: bot.owner });
-  assert.ok(threads().every(({ archived }) => archived));
+  assert.deepEqual(threads(), []);
   await bot.click("Open again", { by: anna });
   assert.deepEqual(threads().map(({ archived, locked }) => archived || locked), [false]);
   const lines = bot.messages.filter(({ channelId }) => channelId === log.id).map(({ content }) => content.replace(/<.*?>/g, "x"));

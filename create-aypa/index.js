@@ -177,7 +177,7 @@ async function addExtras(extras) {
       steps.push(paint.command(`${project.packageManager === "npm" ? "npm install" : `${project.packageManager} add`} ${name}@${version}`));
     }
     if (intents.length) steps.push(`Add ${intents.map((name) => `"${name}"`).join(", ")} to the intents in src/client/client.${ending}, unless it is there`);
-    if (extra === "music") steps.push(`Add this to src/client/client.${ending}:\n\n     import { voice } from "aypa/voice";\n     export const audio = client.use(voice());\n`);
+    if (extra === "music") steps.push(`Give the client a name in src/client/client.${ending}, and add the voice:\n\n     import { voice } from "aypa/voice";\n\n     const client = new Client(…); // This was "export default new Client(…);"\n     export const audio = client.use(voice());\n     export default client;\n`);
     if (note) steps.push(note);
   }
   if (steps.length) console.log(`\n${paint.title("Next steps")}\n${steps.map((step, i) => `  ${i + 1}. ${step}`).join("\n")}`);
