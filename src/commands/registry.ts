@@ -303,14 +303,13 @@ function checkBot(needed: readonly PermissionName[], interaction: CommandInterac
   const { guildId, raw } = interaction;
   const allowed = BigInt(raw.app_permissions);
   if (!guildId || allowed & Permissions.Administrator) return;
-  const missing = needed.reduce((bits, name) => bits | permissionBit(name), 0n) & ~allowed;
-  if (missing) throw new UserError(ownText(interaction.client.texts, interaction, "aypa.permissions", { permissions: permissionNames(missing) }));
+  const missing = needed.filter((name) => !(allowed & permissionBit(name)));
+  if (missing.length) throw new UserError(ownText(interaction.client.texts, interaction, "aypa.permissions", { permissions: permissionNames(missing) }));
 }
 
 /** Permissions as a text. "BanMembers" is "Ban Members" in Discord's settings. */
-export function permissionNames(bits: bigint): string {
-  const names = Object.entries(Permissions).filter(([, bit]) => bits & bit);
-  return names.map(([name]) => name.replace(/([a-z])([A-Z])/g, "$1 $2")).join(", ");
+export function permissionNames(names: readonly string[]): string {
+  return names.map((name) => name.replace(/([a-z])([A-Z])/g, "$1 $2")).join(", ");
 }
 
 /** The key of a command in the list: its type and name. */

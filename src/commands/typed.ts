@@ -105,8 +105,8 @@ export async function checkAccess(command: TypedCommand & { botPermissions?: rea
 function checkMember(input: PermissionInput, permissions: bigint, interaction: TypedInteraction): void {
   if (permissions & Permissions.Administrator) return;
   const needed = resolvePermissions(input) || Permissions.Administrator;
-  const missing = needed & ~permissions;
-  if (missing) refuse(interaction, "aypa.memberPermissions", { permissions: permissionNames(missing) });
+  const missing = Object.entries(Permissions).filter(([, bit]) => needed & ~permissions & bit);
+  if (missing.length) refuse(interaction, "aypa.memberPermissions", { permissions: permissionNames(missing.map(([name]) => name)) });
 }
 
 /** Reads the options from the text after the command, and puts them where Discord would. */
