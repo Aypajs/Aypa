@@ -48,6 +48,7 @@ option has its own page:
 | `setStatus({ status, type, text, url })` | Sets the [bot's status](./guide/status) |
 | `waitFor(event, { seconds, filter })` | [Waits](./guide/waiting#any-event) for an event |
 | `syncCommands({ guildId })` | Publishes the registered commands, if something changed |
+| `fetchCommandPermissions(guildId)` | [Who may use](./guide/commands#who-can-use-a-command) the commands in a server |
 | `mentionCommand(name, { guildId })` | A [clickable command](./guide/commands#mention-a-command) for messages |
 | `editProfile({ username, avatar, banner, bio })` | Changes [how the bot looks](./guide/server-setup#your-bot-s-name-and-picture) |
 | `sendMessage(channelId, message)` | Sends a [message](./guide/messages) |
@@ -89,7 +90,7 @@ option has its own page:
 `fetchScheduledEvents()`, `fetchInvites()`, `fetchVanityInvite()`, `fetchIntegrations()`, `removeIntegration()`, `fetchAuditLog()`, `fetchWebhooks()`,
 `createAutoModRule()`, `fetchAutoModRules()`, `fetchActiveThreads()`, `pause()`, `countInactiveMembers()`,
 `removeInactiveMembers()`, `fetchRoleMemberCounts()`, `editBotProfile()`, `fetchWelcomeScreen()`,
-`editWelcomeScreen()`, `fetchOnboarding()`, `editOnboarding()`, `searchMessages()`, `fetchTemplates()`, `createTemplate()`,
+`editWelcomeScreen()`, `fetchOnboarding()`, `editOnboarding()`, `searchMessages()`, `fetchJoinRequests()`, `fetchTemplates()`, `createTemplate()`,
 `fetchMemberPermissions()`, `fetchRolePermissions()`, `systemChannelId`, `rulesChannelId`, `afkChannelId`
 
 ## Channel
@@ -103,7 +104,7 @@ option has its own page:
 `setVoiceStatus()`, `startStage()` and `fetchStage()`.
 
 [Threads and forums](./guide/forums) add `ownerId`, `archived`, `archivedAt`, `locked`, `pinned`,
-`tagIds`, `availableTags`, `fetchArchivedThreads()`, `joinThread()`, `leaveThread()`,
+`tagIds`, `availableTags`, `fetchArchivedThreads()`, `searchThreads()`, `joinThread()`, `leaveThread()`,
 `addThreadMember()`, `removeThreadMember()` and `fetchThreadMembers()`.
 
 ## Member
@@ -170,7 +171,14 @@ Discord's own sounds have `null` as `guildId`, and cannot be changed.
 ## ScheduledEvent
 
 `id`, `name`, `description`, `status`, `startsAt`, `endsAt`, `repeats`, `channelId`, `location`, `creatorId`,
-`userCount`, `url`, `guildId`, `raw`, `edit()`, `start()`, `end()`, `delete()`, `fetchUsers()`
+`userCount`, `url`, `guildId`, `raw`, `edit()`, `start()`, `end()`, `delete()`, `fetchUsers()`, `fetchUserCount()`, `nextDates()`,
+`changeDate()`, `cancelDate()`, `changedDates`
+
+The last three have `id`, `startsAt`, `endsAt`, `canceled`, `raw` and `undo()`.
+
+## JoinRequest
+
+`id`, `status`, `user`, `userId`, `answers`, `createdAt`, `reviewedAt`, `rejectionReason`, `guildId`, `raw`, `approve()`, `reject()`
 
 ## AuditLogEntry
 

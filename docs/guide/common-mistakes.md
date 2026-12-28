@@ -1,6 +1,39 @@
 # Common mistakes
 
-Search this page for the message you see.
+Let Aypa look for the mistake first. In the folder of your bot:
+
+::: code-group
+
+```sh [Yarn]
+yarn aypa doctor
+```
+
+```sh [npm]
+npx aypa doctor
+```
+
+:::
+
+It checks your version of Node.js, the token, the intents, the bot's permissions in each server, and whether Discord has your newest
+commands. For each problem, it says what to do:
+
+```
+✔ Node.js 24.4.0 is new enough
+✔ The token belongs to My Bot
+✖ The bot asks for the "messageContent" intent, which is turned off
+  → Turn on the Message Content Intent on the Bot page of https://discord.com/developers/applications
+✖ In "My server", the bot may not: Ban Members
+  → Change its role there, or invite it again: https://discord.com/oauth2/authorize?…
+✔ The commands on Discord are up to date
+
+2 problems to fix
+```
+
+It runs your files up to `client.connect()`, but the bot does not go online, and Aypa changes nothing on Discord. If the bot does not start in
+`src/bot.js` or `src/bot.ts`, name its file: `yarn aypa doctor index.js`. It ends with an error if there is a problem, so you can also use it
+before you put a new version online.
+
+Otherwise, search this page for the message you see.
 
 ## Starting the bot
 

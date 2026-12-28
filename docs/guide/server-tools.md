@@ -126,6 +126,21 @@ await guild.createScheduledEvent({
 Discord counts the days in UTC, also for `"weekdays"` (Monday to Friday) and `"weekends"`. If an event starts late in the evening in
 America, that is already the next day.
 
+### One date of an event
+
+```ts
+const guild = client.guilds.get("SERVER_ID")!;
+const events = await guild.fetchScheduledEvents();
+const quiz = events.find((event) => event.name === "Quiz night")!;
+
+const [next, second] = quiz.nextDates();
+await quiz.cancelDate(next!);
+const moved = await quiz.changeDate(second!, { startsAt: new Date(second!.getTime() + 3_600_000) });
+```
+
+All other dates stay as they are. `nextDates()` lists the dates of the rule, and `changedDates` those that were moved or canceled.
+`moved.undo()` makes a date like the others again. This is new in Discord, so it may still change.
+
 ### Look at events and change them
 
 ```ts
@@ -147,7 +162,7 @@ event = await event?.start();
 await event?.end();
 ```
 
-There are also `delete()` and `fetchUsers()`. `scheduledEventCreate`, `scheduledEventUpdate` and
+There are also `delete()`, `fetchUsers()`, and `fetchUserCount()` for how many people are interested right now. `scheduledEventCreate`, `scheduledEventUpdate` and
 `scheduledEventDelete` need the `guildScheduledEvents` intent.
 
 ## The server's own link

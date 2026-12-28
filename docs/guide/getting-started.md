@@ -48,6 +48,11 @@ It asks a few questions, and whether you want extras:
 | Tickets | `/tickets` sends a button. Members press it to write to your team in a private thread. |
 | Reminders | `/remind` and `/reminders`, also after a restart. Needs Node.js 22.13. |
 | Levels | Members get points for writing. `/rank` and `/leaderboard` show them. Needs Node.js 22.13. |
+| Roles | `/roles` lets members pick their own roles with buttons or a menu. Needs Node.js 22.13. |
+| Giveaways | `/giveaway` lets people join with a button, and draws the winners on time. Needs Node.js 22.13. |
+| Logs | Writes deleted and edited messages, joins, leaves and bans to a channel. Needs Node.js 22.13, the **Server Members Intent** and the **Message Content Intent**. |
+
+[Ready-made extras](./extras) has more about each of them, and you can add them later too.
 
 Then put your token in the `.env` file and start the bot with the command it shows. Type `/ping` in your server and the bot
 answers. `/help` lists the other commands.

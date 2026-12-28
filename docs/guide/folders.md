@@ -125,7 +125,7 @@ Choose with the arrow keys, and type to search in long lists. You can also answe
 | `aypa add form` | A command that opens a [form](./forms), and what happens with the answers |
 | `aypa add menu` | A [right-click command](./commands), with `--on user` or `--on message` |
 | `aypa add language` | A copy of your main language to [translate](./languages) |
-| `aypa add extra` | Moderation, a welcome, music, tickets, reminders or levels |
+| `aypa add extra` | [Ready-made parts](./extras), such as moderation, tickets, giveaways or logs |
 
 It never replaces a file. If you have to change something in one of yours, it says what. Only a task adds its folder to `src/bot` and
 the test by itself.

@@ -83,6 +83,19 @@ console.log(older.map((thread) => thread.name));
 Use `private: true` for private threads. If your bot runs without the
 [cache](./remembering), `guild.fetchActiveThreads()` lists the active ones.
 
+### Search
+
+```ts
+const forum = client.channels.get("FORUM_ID")!;
+
+const { threads, total } = await forum.searchThreads({ name: "crash", tagIds: ["TAG_ID"], sort: "newest" });
+console.log(`${total} posts, such as ${threads[0]?.name}`);
+```
+
+This finds active and archived threads, 25 at a time. `offset: 25` is the next page. You can also limit it with `archived`,
+`before` and `after`, and `allTags: true` only finds posts with all of the tags. It works in every channel with threads. The search
+is new in Discord, so it may still change.
+
 ## Members of a thread
 
 ```ts

@@ -351,6 +351,8 @@ ${runWith(manager, "aypa add extra")}
 \`${runWith(manager, "aypa add")}\` shows everything there is: buttons, forms, right-click commands and languages too.
 Tasks are things that the bot does by itself at certain times.
 
+If something does not work, \`${runWith(manager, "aypa doctor")}\` finds out why.
+
 The bot can save settings and points with [\`aypa/storage\`](https://aypajs.github.io/Aypa/guide/saving). They are in the
 \`data\` folder, which Git leaves out. Copy it when you move the bot to another computer.
 

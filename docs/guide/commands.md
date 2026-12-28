@@ -209,3 +209,16 @@ client.command({
   run: cleanUp,
 });
 ```
+
+The admins of a server can change who may use a command, under **Integrations** in the server settings. This is how you see
+what they chose:
+
+```ts
+for (const { commandId, permissions } of await client.fetchCommandPermissions("SERVER_ID")) {
+  for (const { type, id, allowed } of permissions) {
+    console.log(commandId ?? "all commands", type, id, allowed ? "allowed" : "denied");
+  }
+}
+```
+
+`type` is `"role"`, `"user"` or `"channel"`. Only admins can change this, and not the bot.

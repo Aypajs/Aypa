@@ -181,6 +181,27 @@ the same intent, and asks Discord once for every 1,000. Use it if your bot does 
 
 `member.voice` lets you move, mute and disconnect someone. See [Voice channels](./voice).
 
+## Requests to join
+
+In some servers, people answer a few questions first, and the team decides who gets in:
+
+```ts
+const guild = client.guilds.get("SERVER_ID")!;
+
+const { requests, total } = await guild.fetchJoinRequests();
+console.log(`${total} people are waiting`);
+
+for (const request of requests) {
+  const answers = request.answers.map(({ question, answer }) => `${question}: ${answer}`);
+  console.log(request.user?.tag, answers.join(", "));
+  if (answers.length) await request.approve();
+  else await request.reject("Please answer the questions.");
+}
+```
+
+`status` finds others: `"started"`, `"waiting"` (the default), `"rejected"` or `"approved"`. This is new in Discord, so it may still
+change.
+
 ## Welcoming people
 
 Joins and leaves need the privileged `guildMembers` intent:

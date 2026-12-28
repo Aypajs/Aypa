@@ -49,6 +49,7 @@ const guide: DefaultTheme.SidebarItem[] = [
     items: [
       { text: "Slash commands", link: "/guide/commands" },
       { text: "Commands in files", link: "/guide/folders" },
+      { text: "Ready-made extras", link: "/guide/extras" },
       { text: "Typed commands", link: "/guide/typed-commands" },
       { text: "Rules for commands", link: "/guide/command-rules" },
       { text: "Languages", link: "/guide/languages" },

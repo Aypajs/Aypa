@@ -4,9 +4,9 @@
  * @module aypa/processes
  */
 // First, because the description above would be lost with an import that has no types.
+import { ProcessManager, type ProcessesOptions } from "./manager.js";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { ProcessManager, type ProcessesOptions } from "./manager.js";
 import { doctorMode } from "../doctor/mode.js";
 import { AypaError } from "../errors.js";
 import { reloading } from "../reload/state.js";
