@@ -234,8 +234,10 @@ test("keeps the connection open between requests, and still ends the process", {
   assert.equal(await connections(""), 1);
 });
 test("leaves someone's own settings for fetch() alone", { concurrency: true, timeout: 20000 }, async () => {
-  const own = `void globalThis.Response; const key = Symbol.for("undici.globalDispatcher.1");
-    const { constructor: Agent } = globalThis[key];
-    globalThis[key] = new Agent({ keepAliveTimeout: 1000 });`;
+  // Newer versions of Node.js have two places for them.
+  const own = `void globalThis.Response;
+    const keys = [2, 1].map((version) => Symbol.for("undici.globalDispatcher." + version)).filter((key) => globalThis[key]);
+    const { constructor: Agent } = globalThis[keys[0]];
+    for (const key of keys) globalThis[key] = new Agent({ keepAliveTimeout: 1000 });`;
   assert.equal(await connections(own), 2);
 });
