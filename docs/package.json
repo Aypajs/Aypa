@@ -10,6 +10,8 @@
     "preview": "vitepress preview"
   },
   "devDependencies": {
+    "@fontsource-variable/jetbrains-mono": "6.0.1",
+    "@fontsource-variable/onest": "6.0.1",
     "typedoc": "0.28.20",
     "typedoc-plugin-markdown": "4.14.1",
     "typescript": "6",
