@@ -54,6 +54,7 @@ import { User } from "./structures/user.js";
 import type {
   GatewayPacket,
   RawChannel,
+  RawCommandPermissions,
   RawEmoji,
   RawEntitlement,
   RawGuild,
@@ -73,6 +74,7 @@ import type {
 import { type AppEvent, readAppEvent, type RawAppEvent } from "./interactions/app-events.js";
 import { readStickerPack, type StickerPack } from "./structures/sticker.js";
 import { Scheduler, type StoredTask, type TaskInfo, type TaskOptions } from "./tasks/scheduler.js";
+import { type CommandPermissionsChange, readCommandPermissions } from "./structures/integration.js";
 import { type Simulation, testMode } from "./test-mode.js";
 import { Waiters, type WaitOptions } from "./waiters.js";
 
@@ -539,6 +541,14 @@ export class Client extends EventEmitter<ClientEvents> {
     if (id) return `</${name}:${id}>`;
     const where = guildId === undefined ? "Discord. If it is only in one server, pass its guildId" : "Discord for this server";
     throw new AypaError(`There is no slash command "${name}" on ${where}. Publish commands with client.syncCommands()`);
+  }
+
+  /**
+   * What the admins of a server changed about who may use the bot's commands. Commands that they left alone are not in it.
+   */
+  async fetchCommandPermissions(guildId: string): Promise<CommandPermissionsChange[]> {
+    const changes = await this.rest.get<RawCommandPermissions[]>(`${await this.#application()}/guilds/${segment(guildId)}/commands/permissions`);
+    return changes.map(readCommandPermissions);
   }
 
   /** Changes the bot's name and pictures everywhere. For one server, use `guild.editBotProfile()`. */

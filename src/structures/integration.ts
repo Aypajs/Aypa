@@ -28,7 +28,7 @@ export interface DeletedIntegration {
   applicationId: string | null;
 }
 
-/** Server admins changed who can use the bot's commands. */
+/** Who may use one of the bot's commands in a server, because its admins changed that. */
 export interface CommandPermissionsChange {
   /** The ID of the server. */
   guildId: string;

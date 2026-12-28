@@ -11,6 +11,7 @@ import { Member } from "./member.js";
 import { type FetchMessagesOptions, filesOf, Message, messageBody, type MessageOptions } from "./message.js";
 import { positionsBody } from "./order.js";
 import { type PermissionInput, resolvePermissions } from "./permissions.js";
+import { search, type SearchThreadsOptions, searchThreadsQuery } from "./search.js";
 import { Stage, stageBody, type StageOptions } from "./stage.js";
 import type { VoiceState } from "./voice.js";
 import { type CreateWebhookOptions, Webhook, webhookBody } from "./webhook.js";
@@ -423,6 +424,14 @@ export class Channel {
       query: { limit: options.limit, before: options.before?.toISOString() },
     });
     return threads.map((raw) => new Channel(this.#client, raw));
+  }
+
+  /**
+   * Searches the threads of this channel or the posts of this forum, 25 at a time. New in Discord, so it may still change.
+   */
+  async searchThreads(options: SearchThreadsOptions = {}): Promise<{ threads: Channel[]; total: number }> {
+    const { found, total } = await search("threads", () => this.#client.rest.get(`/channels/${this.id}/threads/search`, { query: searchThreadsQuery(options) }));
+    return { threads: found.map((raw) => new Channel(this.#client, raw)), total };
   }
 
   /** Adds the bot to this thread. */

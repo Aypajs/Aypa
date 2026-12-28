@@ -1,8 +1,8 @@
 import type { Client } from "../client.js";
 import { AypaError } from "../errors.js";
-import type { RawRecurrenceRule, RawScheduledEvent, RawUser } from "../types/index.js";
+import type { RawEventDate, RawRecurrenceRule, RawScheduledEvent, RawUser } from "../types/index.js";
 import { imageData } from "./image.js";
-import { type EventRepeat, movedRule, readRepeat, repeatRule } from "./repeat.js";
+import { datesOf, type EventRepeat, isOnRule, movedRule, readRepeat, repeatRule } from "./repeat.js";
 import { User } from "./user.js";
 
 const STATUSES = ["scheduled", "active", "completed", "canceled"] as const;
@@ -39,6 +39,54 @@ export type ScheduledEventOptions = EditScheduledEventOptions & { name: string; 
     | { channelId: string; location?: undefined }
     | { location: string; endsAt: Date; channelId?: undefined }
   );
+
+export interface ChangeDateOptions {
+  /** When it starts instead. */
+  startsAt?: Date;
+  /** When it ends instead. */
+  endsAt?: Date;
+}
+
+/** One date of a repeating event that was moved or canceled. */
+export class EventDate {
+  readonly #client: Client;
+  readonly #guildId: string;
+
+  constructor(
+    client: Client,
+    guildId: string,
+    /** The data exactly as Discord sent it. */
+    readonly raw: RawEventDate,
+  ) {
+    this.#client = client;
+    this.#guildId = guildId;
+  }
+
+  /** The ID of the change. */
+  get id(): string {
+    return this.raw.event_exception_id;
+  }
+
+  /** When it starts instead. Null if that is as always. */
+  get startsAt(): Date | null {
+    return this.raw.scheduled_start_time ? new Date(this.raw.scheduled_start_time) : null;
+  }
+
+  /** When it ends instead. Null if that is as always. */
+  get endsAt(): Date | null {
+    return this.raw.scheduled_end_time ? new Date(this.raw.scheduled_end_time) : null;
+  }
+
+  /** Whether the event does not take place on this date. */
+  get canceled(): boolean {
+    return this.raw.is_canceled;
+  }
+
+  /** Makes the date like all others again. */
+  async undo(): Promise<void> {
+    await this.#client.rest.delete(`/guilds/${this.#guildId}/scheduled-events/${this.raw.event_id}/exceptions/${this.id}`);
+  }
+}
 
 /** An event people can sign up for, as shown at the top of a server's channel list. */
 export class ScheduledEvent {
@@ -102,6 +150,11 @@ export class ScheduledEvent {
     return this.raw.recurrence_rule ? readRepeat(this.raw.recurrence_rule) : null;
   }
 
+  /** The dates of a repeating event that were moved or canceled. */
+  get changedDates(): EventDate[] {
+    return (this.raw.guild_scheduled_event_exceptions ?? []).map((raw) => new EventDate(this.#client, this.guildId, raw));
+  }
+
   /** The ID of who made it. Null for some old events. */
   get creatorId(): string | null {
     return this.raw.creator_id ?? null;
@@ -137,6 +190,33 @@ export class ScheduledEvent {
     await this.#client.rest.delete(this.#path);
   }
 
+  /** The next dates of a repeating event, as if none was moved or canceled. Without repeating, only the start. */
+  nextDates(count = 5): Date[] {
+    const rule = this.raw.recurrence_rule;
+    if (rule) return datesOf(rule, Date.now(), count);
+    return this.startsAt.getTime() > Date.now() && count > 0 ? [this.startsAt] : [];
+  }
+
+  /**
+   * Moves one date of a repeating event, and leaves the others alone: `event.changeDate(event.nextDates()[1], { startsAt })`.
+   * New in Discord, so it may still change.
+   */
+  async changeDate(date: Date, { startsAt, endsAt }: ChangeDateOptions): Promise<EventDate> {
+    if (!startsAt && !endsAt) throw new AypaError("Say when the event is instead, with startsAt or endsAt. To leave the date out, use cancelDate()");
+    return this.#exception(date, { scheduled_start_time: startsAt?.toISOString(), scheduled_end_time: endsAt?.toISOString() });
+  }
+
+  /** Leaves out one date of a repeating event: `event.cancelDate(event.nextDates()[0])`. New in Discord, so it may still change. */
+  cancelDate(date: Date): Promise<EventDate> {
+    return this.#exception(date, { is_canceled: true });
+  }
+
+  /** How many people signed up right now. For many events at once, use `userCount` after `guild.fetchScheduledEvents()`. */
+  async fetchUserCount(): Promise<number> {
+    const { guild_scheduled_event_count: count } = await this.#client.rest.get<{ guild_scheduled_event_count: number }>(`${this.#path}/users/counts`);
+    return count;
+  }
+
   /** The people who signed up, up to 100 at a time in order of user ID. */
   async fetchUsers(options: { limit?: number; after?: string } = {}): Promise<User[]> {
     const users = await this.#client.rest.get<{ user: RawUser }[]>(`${this.#path}/users`, { query: { ...options } });
@@ -145,6 +225,14 @@ export class ScheduledEvent {
 
   get #path(): string {
     return `/guilds/${this.guildId}/scheduled-events/${this.id}`;
+  }
+
+  async #exception(date: Date, body: object): Promise<EventDate> {
+    const rule = this.raw.recurrence_rule;
+    if (!rule) throw new AypaError("This event does not repeat. Use edit() or end()");
+    if (!isOnRule(rule, date)) throw new AypaError(`The event does not take place at ${Number.isNaN(date.getTime()) ? "an invalid date" : date.toISOString()}. Use one of event.nextDates()`);
+    const raw = await this.#client.rest.post<RawEventDate>(`${this.#path}/exceptions`, { body: { original_scheduled_start_time: date.toISOString(), ...body } });
+    return new EventDate(this.#client, this.guildId, raw);
   }
 
   async #patch(body: object, reason?: string): Promise<ScheduledEvent> {

@@ -241,6 +241,33 @@ export interface RawCommandPermissions {
   permissions: { id: string; type: 1 | 2 | 3; permission: boolean }[];
 }
 
+export interface RawJoinRequest {
+  id: string;
+  created_at: string;
+  reviewed_at: string | null;
+  application_status: "STARTED" | "SUBMITTED" | "REJECTED" | "APPROVED" | null;
+  rejection_reason: string | null;
+  guild_id: string;
+  user_id: string;
+  user?: RawUser | null;
+  form_responses?: RawJoinRequestField[] | null;
+  actioned_by_user?: RawUser | null;
+}
+
+/** A question of the server, with the answer. */
+export interface RawJoinRequestField {
+  /** TERMS, TEXT_INPUT, PARAGRAPH or MULTIPLE_CHOICE. */
+  field_type: string;
+  label?: string;
+  description?: string;
+  required?: boolean;
+  /** The rules, for TERMS. */
+  values?: string[];
+  /** For MULTIPLE_CHOICE. The response is the place in this list. */
+  choices?: string[];
+  response?: string | number | boolean;
+}
+
 export interface RawGuildPreview {
   id: string;
   name: string;
@@ -306,6 +333,17 @@ export interface RawScheduledEvent {
   user_count?: number;
   image?: string | null;
   recurrence_rule?: RawRecurrenceRule | null;
+  /** The dates that are different from the rule. */
+  guild_scheduled_event_exceptions?: RawEventDate[];
+}
+
+/** One date of a repeating event that was moved or canceled. */
+export interface RawEventDate {
+  event_id: string;
+  event_exception_id: string;
+  scheduled_start_time: string | null;
+  scheduled_end_time: string | null;
+  is_canceled: boolean;
 }
 
 export interface RawInvite {

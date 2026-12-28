@@ -140,6 +140,7 @@ export {
 } from "./structures/guild.js";
 export type { GuildPreview, VoiceRegion, Widget, WidgetSettings } from "./structures/guild-preview.js";
 export type { CommandPermissionsChange, DeletedIntegration, Integration } from "./structures/integration.js";
+export { JoinRequest, type FetchJoinRequestsOptions, type JoinRequestStatus } from "./structures/join-request.js";
 export { Invite, type DeletedInvite, type InviteOptions, type VanityInvite } from "./structures/invite.js";
 export type { LinkedRoleField, LinkedRoleOptions } from "./structures/linked-role.js";
 export type { ChannelType } from "./structures/channel-type.js";
@@ -157,12 +158,14 @@ export type { Poll, PollAnswer, PollOptions } from "./structures/poll.js";
 export { type Activity, type OnlineStatus, Presence } from "./structures/presence.js";
 export { Role, type RoleOptions } from "./structures/role.js";
 export {
+  EventDate,
   ScheduledEvent,
+  type ChangeDateOptions,
   type EditScheduledEventOptions,
   type ScheduledEventOptions,
 } from "./structures/scheduled-event.js";
 export type { EventRepeat } from "./structures/repeat.js";
-export type { SearchMessagesOptions } from "./structures/search.js";
+export type { SearchMessagesOptions, SearchThreadsOptions } from "./structures/search.js";
 export {
   Product,
   Purchase,

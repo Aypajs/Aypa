@@ -1,4 +1,3 @@
-import { setTimeout } from "node:timers/promises";
 import type { Client } from "../client.js";
 import { AypaError, DiscordAPIError } from "../errors.js";
 import { segment } from "../rest/route.js";
@@ -12,6 +11,7 @@ import type {
   RawGuildTemplate,
   RawIntegration,
   RawInvite,
+  RawJoinRequest,
   RawMember,
   RawOnboarding,
   RawRole,
@@ -31,13 +31,14 @@ import { Emoji, emojiCreateBody, type EmojiOptions } from "./emoji.js";
 import { iconOf, readRegion, type VoiceRegion, type WidgetSettings } from "./guild-preview.js";
 import { imageData } from "./image.js";
 import { type Integration, readIntegration } from "./integration.js";
+import { type FetchJoinRequestsOptions, JoinRequest, joinRequestsQuery } from "./join-request.js";
 import { Invite, type VanityInvite } from "./invite.js";
 import { banBody, type BanOptions, banUser, Member } from "./member.js";
 import { Message } from "./message.js";
 import type { Presence } from "./presence.js";
 import { Role, roleBody, type RoleOptions } from "./role.js";
 import { ScheduledEvent, scheduledEventBody, type ScheduledEventOptions } from "./scheduled-event.js";
-import { type RawSearchResult, type SearchMessagesOptions, searchQuery } from "./search.js";
+import { search, type SearchMessagesOptions, searchQuery } from "./search.js";
 import { createdAt } from "./snowflake.js";
 import { Sound, soundBody, type SoundOptions } from "./sound.js";
 import { Sticker, stickerForm, type StickerOptions } from "./sticker.js";
@@ -65,8 +66,6 @@ const NOBODY_BANNED = 500000;
 /** Discord's error code for a server that never set up its welcome screen. */
 const NO_WELCOME_SCREEN = 10069;
 
-/** How often to ask again while Discord prepares a search. */
-const SEARCH_ATTEMPTS = 5;
 
 /** From Discord's least to its most strict setting. */
 const VERIFICATION_LEVELS = ["none", "low", "medium", "high", "highest"] as const;
@@ -412,14 +411,8 @@ export class Guild {
    * searched the server for a while, Discord prepares it first, and this waits.
    */
   async searchMessages(options: SearchMessagesOptions = {}): Promise<{ messages: Message[]; total: number }> {
-    for (let attempt = 1; ; attempt++) {
-      const result = await this.#client.rest.get<RawSearchResult>(`/guilds/${this.id}/messages/search`, { query: searchQuery(options) });
-      if (result.messages) {
-        return { messages: result.messages.flat().map((raw) => new Message(this.#client, raw)), total: result.total_results ?? 0 };
-      }
-      if (attempt === SEARCH_ATTEMPTS) throw new AypaError("Discord is still preparing the search for this server. Try again in a few minutes");
-      await setTimeout((result.retry_after || attempt) * 1000);
-    }
+    const { found, total } = await search("messages", () => this.#client.rest.get(`/guilds/${this.id}/messages/search`, { query: searchQuery(options) }));
+    return { messages: found.flat().map((raw) => new Message(this.#client, raw)), total };
   }
 
   /** A member's permissions in the whole server, as Discord calculates them. If the server is cached, `member.can()` is faster. */
@@ -641,6 +634,17 @@ export class Guild {
       reason: options.reason,
     });
     return new ScheduledEvent(this.#client, raw);
+  }
+
+  /**
+   * The people who asked to join, in a server where the team decides who gets in. New in Discord, so it may still change.
+   */
+  async fetchJoinRequests(options: FetchJoinRequestsOptions = {}): Promise<{ requests: JoinRequest[]; total: number }> {
+    const { guild_join_requests: requests = [], total = requests.length } = await this.#client.rest.get<{ guild_join_requests?: RawJoinRequest[]; total?: number }>(
+      `/guilds/${this.id}/requests`,
+      { query: joinRequestsQuery(options) },
+    );
+    return { requests: requests.map((raw) => new JoinRequest(this.#client, raw)), total };
   }
 
   /** The webhooks of all channels. Needs the `ManageWebhooks` permission. */

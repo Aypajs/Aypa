@@ -1,4 +1,9 @@
-import type { RawMessage } from "../types/index.js";
+import { setTimeout } from "node:timers/promises";
+import { AypaError } from "../errors.js";
+import type { RawChannel, RawMessage } from "../types/index.js";
+
+/** How often to ask again while Discord prepares a search. */
+const ATTEMPTS = 5;
 
 type Author = "user" | "bot" | "webhook";
 type Content = "image" | "sound" | "video" | "file" | "sticker" | "embed" | "link" | "poll" | "snapshot";
@@ -38,11 +43,59 @@ export interface SearchMessagesOptions {
   offset?: number;
 }
 
-/** What Discord sends instead of messages while it still prepares the search. */
+export interface SearchThreadsOptions {
+  /** Words in the name. */
+  name?: string;
+  /** In a forum, only posts with these tags. */
+  tagIds?: readonly string[];
+  /** Whether a post needs all of the tags, and not just one. Default: false. */
+  allTags?: boolean;
+  /** Only archived threads, or only active ones. */
+  archived?: boolean;
+  /** Only threads from before this thread ID. */
+  before?: string;
+  /** Only threads from after this thread ID. */
+  after?: string;
+  /** What comes first. Default: "active", which are those with the latest message. */
+  sort?: "active" | "newest" | "oldest" | "relevance";
+  /** From 1 to 25. Default: 25. */
+  limit?: number;
+  /** How many results to leave out, for the next page. Up to 9975. */
+  offset?: number;
+}
+
+/** What Discord sends for a search. While it still prepares one, the results are missing. */
 export interface RawSearchResult {
   total_results?: number;
   messages?: RawMessage[][];
+  threads?: RawChannel[];
   retry_after?: number;
+}
+
+/** Searches, and waits while Discord prepares it. */
+export async function search<K extends "messages" | "threads">(kind: K, request: () => Promise<RawSearchResult>) {
+  for (let attempt = 1; ; attempt++) {
+    const result = await request();
+    const found = result[kind];
+    if (found) return { found: found as NonNullable<RawSearchResult[K]>, total: result.total_results ?? 0 };
+    if (attempt === ATTEMPTS) throw new AypaError("Discord is still preparing the search for this server. Try again in a few minutes");
+    await setTimeout((result.retry_after || attempt) * 1000);
+  }
+}
+
+export function searchThreadsQuery({ sort = "active", ...options }: SearchThreadsOptions) {
+  return {
+    name: options.name,
+    tag: options.tagIds,
+    tag_setting: options.tagIds && (options.allTags ? "match_all" : "match_some"),
+    archived: options.archived,
+    max_id: options.before,
+    min_id: options.after,
+    sort_by: { active: "last_message_time", newest: "creation_time", oldest: "creation_time", relevance: "relevance" }[sort],
+    sort_order: sort === "oldest" ? "asc" : "desc",
+    limit: options.limit,
+    offset: options.offset,
+  };
 }
 
 export function searchQuery(options: SearchMessagesOptions) {

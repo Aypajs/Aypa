@@ -4,6 +4,7 @@ import type { RawRecurrenceRule } from "../types/index.js";
 /** How often an event repeats. */
 export type EventRepeat = "daily" | "weekdays" | "weekends" | "weekly" | "everyTwoWeeks" | "monthly" | "yearly";
 
+const DAY = 86_400_000;
 const YEARLY = 0;
 const MONTHLY = 1;
 const WEEKLY = 2;
@@ -45,6 +46,39 @@ export function movedRule(rule: RawRecurrenceRule | null | undefined, startsAt: 
   // Discord also has other days than those of "weekdays" and "weekends", and moving an event keeps them.
   if (rule.frequency === DAILY && rule.by_weekday) return { start: startsAt.toISOString(), frequency: DAILY, interval: 1, by_weekday: rule.by_weekday };
   return repeatRule(readRepeat(rule), startsAt);
+}
+
+/** Whether an event with this rule takes place at this time, unless that date was changed. */
+export function isOnRule(rule: RawRecurrenceRule, date: Date): boolean {
+  const start = new Date(rule.start);
+  const days = (date.getTime() - start.getTime()) / DAY;
+  if (!Number.isInteger(days) || days < 0 || (rule.end && date > new Date(rule.end))) return false;
+  // Discord's weeks start on Monday.
+  const weekday = (date.getUTCDay() + 6) % 7;
+  switch (rule.frequency) {
+    case YEARLY:
+      return date.getUTCMonth() === start.getUTCMonth() && date.getUTCDate() === start.getUTCDate();
+    case MONTHLY:
+      return (rule.by_n_weekday ?? []).some(({ n, day }) => day === weekday && n === Math.ceil(date.getUTCDate() / 7));
+    case WEEKLY:
+      return days % (7 * rule.interval) === 0;
+    default:
+      return !rule.by_weekday?.length || rule.by_weekday.includes(weekday);
+  }
+}
+
+/** The next dates of a rule, from a time on. */
+export function datesOf(rule: RawRecurrenceRule, from: number, count: number): Date[] {
+  const start = Date.parse(rule.start);
+  const dates: Date[] = [];
+  // Leap days are the furthest apart, with up to 8 years between them.
+  for (let days = Math.max(0, Math.ceil((from - start) / DAY)), tries = 0; dates.length < count && tries < 3000; days++, tries++) {
+    const date = new Date(start + days * DAY);
+    if (!isOnRule(rule, date)) continue;
+    dates.push(date);
+    tries = 0;
+  }
+  return dates;
 }
 
 /** People can also choose other pairs of days in Discord, which count as the closest name. */
