@@ -15,6 +15,14 @@ export interface AskOptions<F extends FormFields> extends Omit<FormOptions<F>, "
 export abstract class AskableInteraction<
   Raw extends RawCommandInteraction | RawComponentInteraction = RawCommandInteraction | RawComponentInteraction,
 > extends ReplyableInteraction<Raw> {
+  /**
+   * Opens the Activity of your app, a game or website inside Discord. This has to be the first response.
+   * Turn on Activities for the app in the Discord developer portal first.
+   */
+  async launchActivity(): Promise<void> {
+    await this.respond(12);
+  }
+
   /** Opens a form. This has to be the first response. Handle the result with `client.form()`. */
   async showForm(form: FormOptions): Promise<void> {
     await this.respond(9, formBody(form));

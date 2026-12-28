@@ -62,6 +62,7 @@ import type {
   RawGuildWidget,
   RawInteraction,
   RawInvite,
+  RawStickerPack,
   RawMessage,
   RawSku,
   RawSound,
@@ -69,6 +70,8 @@ import type {
   RawUser,
   RawVoiceRegion,
 } from "./types/index.js";
+import { type AppEvent, readAppEvent, type RawAppEvent } from "./interactions/app-events.js";
+import { readStickerPack, type StickerPack } from "./structures/sticker.js";
 import { Scheduler, type StoredTask, type TaskInfo, type TaskOptions } from "./tasks/scheduler.js";
 import { type Simulation, testMode } from "./test-mode.js";
 import { Waiters, type WaitOptions } from "./waiters.js";
@@ -322,7 +325,7 @@ export class Client extends EventEmitter<ClientEvents> {
   }
 
   /**
-   * Handles one web request from Discord, for when you already have a web server or use a host without
+   * Handles one web request from Discord, an interaction or an event about the app, for when you already have a web server or use a host without
    * one. Needs the `publicKey` option, and the request's body exactly as it arrived. Hosts that stop
    * your code after the answer have a `waitUntil` function. Pass it on to let handlers finish.
    */
@@ -332,12 +335,22 @@ export class Client extends EventEmitter<ClientEvents> {
     const body = await request.text();
     // Discord tests this from time to time with wrong signatures.
     if (!signed(request.headers, body)) return new Response(null, { status: 401 });
-    const raw = JSON.parse(body) as RawInteraction | { type: 1 };
+    const raw = JSON.parse(body) as RawInteraction | { type: 1 } | RawAppEvent;
+    // First, because events have the same type as the test for interactions.
+    if ("event" in raw || raw.type === 0) {
+      const event = readAppEvent(this, raw as RawAppEvent);
+      // Discord sends an event again if the answer takes too long, so nobody waits for the handlers here.
+      if (event) {
+        const work = this.#emitAndWait(event);
+        options.waitUntil?.(work);
+      }
+      return new Response(null, { status: 204 });
+    }
     if (raw.type === 1) return Response.json({ type: 1 });
     // Handlers answer the same way as with a connection. Discord then expects an empty 202 here.
     await new Promise<void>((resolve) => {
       const timer = setTimeout(resolve, WEB_TIMEOUT);
-      const work = this.#handlers.handle(raw, () => {
+      const work = this.#handlers.handle(raw as RawInteraction, () => {
         clearTimeout(timer);
         resolve();
       });
@@ -664,6 +677,12 @@ export class Client extends EventEmitter<ClientEvents> {
     }
   }
 
+  /** The stickers that Discord has for everyone. Bots can send them with `stickerIds`. */
+  async fetchStickerPacks(): Promise<StickerPack[]> {
+    const { sticker_packs: packs } = await this.rest.get<{ sticker_packs: RawStickerPack[] }>("/sticker-packs");
+    return packs.map(readStickerPack);
+  }
+
   /** Places where Discord can run voice channels, for the `voiceRegion` option of channels. */
   async fetchVoiceRegions(): Promise<VoiceRegion[]> {
     return (await this.rest.get<RawVoiceRegion[]>("/voice/regions")).map(readRegion);
@@ -779,6 +798,22 @@ export class Client extends EventEmitter<ClientEvents> {
     } catch (error) {
       this.#report(error);
     }
+  }
+
+  /** Like `#emit()`, but resolves when the listeners are done. */
+  async #emitAndWait([event, ...args]: AppEvent): Promise<void> {
+    this.waiters.offer(`event:${event}`, ...args);
+    // Listeners from `once()` take themselves off the list when they run.
+    const listeners = this.rawListeners(event) as ((...args: unknown[]) => unknown)[];
+    await Promise.all(
+      listeners.map(async (listener) => {
+        try {
+          await Reflect.apply(listener, this, args);
+        } catch (error) {
+          this.#report(error);
+        }
+      }),
+    );
   }
 
   async #fetchCommands(guildId?: string): Promise<{ path: string; commands: RawCommand[] }> {

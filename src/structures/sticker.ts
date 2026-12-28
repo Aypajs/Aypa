@@ -1,6 +1,6 @@
 import type { Client } from "../client.js";
 import { AypaError } from "../errors.js";
-import type { RawSticker } from "../types/index.js";
+import type { RawSticker, RawStickerPack } from "../types/index.js";
 
 export interface StickerOptions {
   /** 2 to 30 characters. */
@@ -66,9 +66,7 @@ export class Sticker {
 
   /** The link to the sticker. */
   get url(): string {
-    const { id, format_type: format } = this.raw;
-    if (format === GIF) return `https://media.discordapp.net/stickers/${id}.gif`;
-    return `https://cdn.discordapp.com/stickers/${id}.${format === LOTTIE ? "json" : "png"}`;
+    return stickerURL(this.raw);
   }
 
   /** Changes the sticker. Only what you name changes. */
@@ -85,6 +83,43 @@ export class Sticker {
   get #path(): string {
     return `/guilds/${this.guildId}/stickers/${this.id}`;
   }
+}
+
+/** A sticker that Discord has for everyone. Send it with `stickerIds: [sticker.id]`. */
+export interface PackSticker {
+  /** The ID of the sticker. */
+  id: string;
+  /** The name of the sticker. */
+  name: string;
+  /** The description of the sticker. */
+  description: string | null;
+  /** The link to the sticker. Many of them are animations in the Lottie format, which ends with `.json`. */
+  url: string;
+}
+
+/** Stickers from Discord that belong together. */
+export interface StickerPack {
+  /** The ID of the pack. */
+  id: string;
+  /** The name of the pack. */
+  name: string;
+  /** The description of the pack. */
+  description: string;
+  /** What is in it. */
+  stickers: PackSticker[];
+  /** The data exactly as Discord sent it. */
+  raw: RawStickerPack;
+}
+
+export function readStickerPack(raw: RawStickerPack): StickerPack {
+  const { id, name, description } = raw;
+  const stickers = raw.stickers.map((sticker) => ({ id: sticker.id, name: sticker.name, description: sticker.description || null, url: stickerURL(sticker) }));
+  return { id, name, description, stickers, raw };
+}
+
+function stickerURL({ id, format_type: format }: RawSticker): string {
+  if (format === GIF) return `https://media.discordapp.net/stickers/${id}.gif`;
+  return `https://cdn.discordapp.com/stickers/${id}.${format === LOTTIE ? "json" : "png"}`;
 }
 
 /** Unlike other endpoints, this one takes plain form fields instead of JSON. */

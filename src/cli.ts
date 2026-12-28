@@ -72,6 +72,8 @@ const EVENTS: Record<keyof ClientEvents, string> = {
   integrationDelete: "integration",
   webhooksUpdate: "change",
   commandPermissionsUpdate: "change",
+  appAdd: "install",
+  appRemove: "user",
   purchaseCreate: "purchase",
   purchaseUpdate: "purchase",
   purchaseDelete: "purchase",

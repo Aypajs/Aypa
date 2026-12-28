@@ -98,6 +98,7 @@ export {
   type ReplyOptions,
   type SubmittedForm,
 } from "./interactions/index.js";
+export type { AppInstall, RawAppEvent } from "./interactions/app-events.js";
 export type { FileUpload, Method, RequestOptions, Rest, RestOptions } from "./rest/rest.js";
 export {
   AuditLogActions,
@@ -139,7 +140,7 @@ export {
 } from "./structures/guild.js";
 export type { GuildPreview, VoiceRegion, Widget, WidgetSettings } from "./structures/guild-preview.js";
 export type { CommandPermissionsChange, DeletedIntegration, Integration } from "./structures/integration.js";
-export { Invite, type DeletedInvite, type InviteOptions } from "./structures/invite.js";
+export { Invite, type DeletedInvite, type InviteOptions, type VanityInvite } from "./structures/invite.js";
 export type { LinkedRoleField, LinkedRoleOptions } from "./structures/linked-role.js";
 export type { ChannelType } from "./structures/channel-type.js";
 export { type MediaWarning, mediaWarnings } from "./structures/media.js";
@@ -160,6 +161,7 @@ export {
   type EditScheduledEventOptions,
   type ScheduledEventOptions,
 } from "./structures/scheduled-event.js";
+export type { EventRepeat } from "./structures/repeat.js";
 export type { SearchMessagesOptions } from "./structures/search.js";
 export {
   Product,
@@ -171,7 +173,7 @@ export {
 } from "./structures/shop.js";
 export { type DeletedSound, type EditSoundOptions, Sound, type SoundOptions } from "./structures/sound.js";
 export { Stage, type StageOptions } from "./structures/stage.js";
-export { type EditStickerOptions, Sticker, type StickerChange, type StickerOptions } from "./structures/sticker.js";
+export { type EditStickerOptions, type PackSticker, Sticker, type StickerChange, type StickerOptions, type StickerPack } from "./structures/sticker.js";
 export type {
   EditOnboardingOptions,
   EditWelcomeScreenOptions,

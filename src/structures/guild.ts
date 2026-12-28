@@ -10,6 +10,7 @@ import type {
   RawEmoji,
   RawGuild,
   RawGuildTemplate,
+  RawIntegration,
   RawInvite,
   RawMember,
   RawOnboarding,
@@ -29,7 +30,8 @@ import { Channel, channelBody, type CreateChannelOptions } from "./channel.js";
 import { Emoji, emojiCreateBody, type EmojiOptions } from "./emoji.js";
 import { iconOf, readRegion, type VoiceRegion, type WidgetSettings } from "./guild-preview.js";
 import { imageData } from "./image.js";
-import { Invite } from "./invite.js";
+import { type Integration, readIntegration } from "./integration.js";
+import { Invite, type VanityInvite } from "./invite.js";
 import { banBody, type BanOptions, banUser, Member } from "./member.js";
 import { Message } from "./message.js";
 import type { Presence } from "./presence.js";
@@ -559,6 +561,23 @@ export class Guild {
   async fetchInvites(): Promise<Invite[]> {
     const invites = await this.#client.rest.get<RawInvite[]>(`/guilds/${this.id}/invites`);
     return invites.map((raw) => new Invite(this.#client, raw));
+  }
+
+  /** The link that the server chose for itself, such as `discord.gg/aypa`. Null if it has none. Needs the `ManageGuild` permission. */
+  async fetchVanityInvite(): Promise<VanityInvite | null> {
+    const { code, uses } = await this.#client.rest.get<{ code: string | null; uses: number }>(`/guilds/${this.id}/vanity-url`);
+    return code ? { code, url: `https://discord.gg/${code}`, uses } : null;
+  }
+
+  /** The bots and services that are connected to the server, up to 50. Needs the `ManageGuild` permission. */
+  async fetchIntegrations(): Promise<Integration[]> {
+    const integrations = await this.#client.rest.get<RawIntegration[]>(`/guilds/${this.id}/integrations`);
+    return integrations.map((raw) => readIntegration({ ...raw, guild_id: this.id }));
+  }
+
+  /** Removes a bot or service from the server. That also kicks the bot. Needs the `ManageGuild` permission. */
+  async removeIntegration(integrationId: string, reason?: string): Promise<void> {
+    await this.#client.rest.delete(`/guilds/${this.id}/integrations/${segment(integrationId)}`, { reason });
   }
 
   /** Asks Discord for the emojis, for when `emojis` may be out of date. */

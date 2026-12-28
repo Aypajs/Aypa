@@ -72,6 +72,16 @@ export interface RawSticker {
   user?: RawUser;
 }
 
+export interface RawStickerPack {
+  id: string;
+  name: string;
+  description: string;
+  stickers: RawSticker[];
+  sku_id: string;
+  cover_sticker_id?: string;
+  banner_asset_id?: string;
+}
+
 export interface RawSound {
   sound_id: string;
   name: string;
@@ -262,6 +272,21 @@ export interface RawVoiceRegion {
   custom: boolean;
 }
 
+export interface RawRecurrenceRule {
+  start: string;
+  end?: string | null;
+  /** 0 yearly, 1 monthly, 2 weekly, 3 daily. */
+  frequency: number;
+  interval: number;
+  /** 0 is Monday. */
+  by_weekday?: number[] | null;
+  by_n_weekday?: { n: number; day: number }[] | null;
+  by_month?: number[] | null;
+  by_month_day?: number[] | null;
+  by_year_day?: number[] | null;
+  count?: number | null;
+}
+
 export interface RawScheduledEvent {
   id: string;
   guild_id: string;
@@ -280,6 +305,7 @@ export interface RawScheduledEvent {
   entity_metadata: { location?: string } | null;
   user_count?: number;
   image?: string | null;
+  recurrence_rule?: RawRecurrenceRule | null;
 }
 
 export interface RawInvite {

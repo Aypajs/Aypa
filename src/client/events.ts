@@ -1,6 +1,7 @@
 import type { CommandRun } from "./handlers.js";
 import type { DisconnectInfo } from "../gateway/gateway.js";
 import type { IntentName } from "../gateway/intents.js";
+import type { AppInstall } from "../interactions/app-events.js";
 import type { Interaction } from "../interactions/index.js";
 import type { AuditLogEntry } from "../structures/audit-log.js";
 import type { AutoModAction, AutoModRule } from "../structures/auto-mod.js";
@@ -287,6 +288,13 @@ export interface ClientEvents {
   reactionRemove: [reaction: Reaction];
   /** Needs the `guildMessageReactions` or `directMessageReactions` intent. */
   reactionsClear: [reactions: ClearedReactions];
+  /**
+   * Someone added the app to a server or to their account. Only arrives over the web: see `listen()`, and
+   * turn on the event under "Webhooks" in the Discord developer portal.
+   */
+  appAdd: [install: AppInstall];
+  /** Someone took back all the rights of the app. Not when a bot is kicked, see `guildRemove`. Arrives like `appAdd`. */
+  appRemove: [user: User];
   /** Someone bought something from the bot, or got it for free. */
   purchaseCreate: [purchase: Purchase];
   /** Usually because a subscription has ended. */

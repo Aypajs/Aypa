@@ -20,6 +20,16 @@ export interface InviteOptions {
   reason?: string;
 }
 
+/** The link that a server chose for itself. */
+export interface VanityInvite {
+  /** The part of the link after `discord.gg/`. */
+  code: string;
+  /** The link to the server. */
+  url: string;
+  /** How many people have used it. */
+  uses: number;
+}
+
 /** An invite that was deleted. */
 export interface DeletedInvite {
   /** The part of the link after `discord.gg/`. */

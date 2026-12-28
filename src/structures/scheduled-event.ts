@@ -2,6 +2,7 @@ import type { Client } from "../client.js";
 import { AypaError } from "../errors.js";
 import type { RawScheduledEvent, RawUser } from "../types/index.js";
 import { imageData } from "./image.js";
+import { type EventRepeat, readRepeat, repeatRule } from "./repeat.js";
 import { User } from "./user.js";
 
 const STATUSES = ["scheduled", "active", "completed", "canceled"] as const;
@@ -24,6 +25,11 @@ export interface EditScheduledEventOptions {
   location?: string;
   /** The cover: a PNG, JPEG, GIF or WebP image. */
   image?: Uint8Array;
+  /**
+   * How often it repeats. The day is that of `startsAt` in UTC: `"monthly"` means "every second Friday"
+   * if it starts on the second Friday of a month. Null stops repeating.
+   */
+  repeats?: EventRepeat | null;
   /** Shown in the server's audit log. */
   reason?: string;
 }
@@ -91,6 +97,11 @@ export class ScheduledEvent {
     return this.raw.entity_metadata?.location ?? null;
   }
 
+  /** How often it repeats. Null if it does not. `raw.recurrence_rule` has the details. */
+  get repeats(): EventRepeat | null {
+    return this.raw.recurrence_rule ? readRepeat(this.raw.recurrence_rule) : null;
+  }
+
   /** The ID of who made it. Null for some old events. */
   get creatorId(): string | null {
     return this.raw.creator_id ?? null;
@@ -108,7 +119,7 @@ export class ScheduledEvent {
 
   /** Changes the event. Only what you name changes. */
   async edit(options: EditScheduledEventOptions): Promise<ScheduledEvent> {
-    return this.#patch(await scheduledEventBody(this.#client, options, true), options.reason);
+    return this.#patch(await scheduledEventBody(this.#client, options, this), options.reason);
   }
 
   /** Starts the event now. */
@@ -141,20 +152,23 @@ export class ScheduledEvent {
   }
 }
 
-/** `editing` is for events that already exist. */
-export async function scheduledEventBody(client: Client, options: EditScheduledEventOptions, editing = false): Promise<object> {
+/** `current` is for events that already exist. */
+export async function scheduledEventBody(client: Client, options: EditScheduledEventOptions, current?: ScheduledEvent): Promise<object> {
   const { channelId, location } = options;
   // An event that moves has to give up its old place, but a new one has none.
-  const cleared = editing ? null : undefined;
+  const cleared = current ? null : undefined;
   if (channelId !== undefined && location !== undefined) {
     throw new AypaError("An event has either a channelId or a location, not both");
   }
+  // Another start can be on another day, which the old rule would not fit.
+  const { startsAt = current?.startsAt, repeats = options.startsAt && current?.repeats } = options;
   return {
     name: options.name,
     description: options.description,
     scheduled_start_time: options.startsAt?.toISOString(),
     scheduled_end_time: options.endsAt?.toISOString(),
     image: options.image && imageData(options.image),
+    recurrence_rule: repeats && startsAt ? repeatRule(repeats, startsAt) : options.repeats,
     ...(location !== undefined && { entity_type: ELSEWHERE, channel_id: cleared, entity_metadata: { location } }),
     ...(channelId !== undefined && {
       entity_type: await isStage(client, channelId) ? IN_STAGE : IN_VOICE,
