@@ -1,3 +1,4 @@
+import type { CommandRun } from "./handlers.js";
 import type { DisconnectInfo } from "../gateway/gateway.js";
 import type { IntentName } from "../gateway/intents.js";
 import type { Interaction } from "../interactions/index.js";
@@ -389,6 +390,8 @@ export interface ClientEvents {
   messageDelete: [message: DeletedMessage];
   /** Any interaction, before its registered handler runs. Useful for logging or handling everything yourself. */
   interactionCreate: [interaction: Interaction];
+  /** Someone used a command, and it is done. Tells how long it took and whether it worked. */
+  commandRun: [run: CommandRun];
   /** Every gateway event exactly as Discord sent it, including ones Aypa has no event for. */
   raw: [packet: GatewayPacket];
   /** The connection was lost. Aypa reconnects by itself when `reconnecting` is true. */

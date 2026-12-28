@@ -119,7 +119,7 @@ export class Member {
    */
   can(permission: PermissionName, channel?: Channel): boolean {
     const bit = permissionBit(permission);
-    const permissions = channel ? this.#channelPermissions(channel) : this.permissions;
+    const permissions = channel ? this.permissionsIn(channel) : this.permissions;
     return (permissions & (bit | Permissions.Administrator)) !== 0n;
   }
 
@@ -215,7 +215,8 @@ export class Member {
     return this.#whileTimedOut(bits);
   }
 
-  #channelPermissions(channel: Channel): bigint {
+  /** Everything the member may do in a channel. @internal */
+  permissionsIn(channel: Channel): bigint {
     let bits = this.#serverPermissions();
     if (bits & Permissions.Administrator) return bits;
     // Threads use the settings of the channel they are in.

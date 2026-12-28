@@ -9,6 +9,7 @@ export type Interaction = CommandInteraction | ComponentInteraction | FormIntera
 export { AutocompleteInteraction, type Choice } from "./autocomplete.js";
 export type { ClickOptions, EditOptions, ReplyOptions } from "./base.js";
 export { CommandInteraction, type OptionValue } from "./command.js";
+export { TypedInteraction } from "./typed.js";
 export { ComponentInteraction } from "./component.js";
 export type { AskOptions } from "./askable.js";
 export type { ConfirmOptions, PagesOptions } from "./prompts.js";

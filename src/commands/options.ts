@@ -7,7 +7,7 @@ import type { User } from "../structures/user.js";
 import type { Translations } from "./registry.js";
 import type { RawAttachment, RawFileType } from "../types/index.js";
 
-const OPTION_TYPES = {
+export const OPTION_TYPES = {
   string: 3,
   integer: 4,
   boolean: 5,
@@ -125,8 +125,7 @@ export interface OptionBody {
 }
 
 export function optionsBody(options: Record<string, CommandOption> = {}): OptionBody[] {
-  return Object.entries(options)
-    .map(([name, option]) => ({
+  return requiredFirst(options).map(([name, option]) => ({
       type: OPTION_TYPES[option.type],
       name,
       name_localizations: option.nameTranslations,
@@ -139,6 +138,10 @@ export function optionsBody(options: Record<string, CommandOption> = {}): Option
       ...((option.type === "integer" || option.type === "number") && { min_value: option.min, max_value: option.max }),
       ...(option.type === "channel" && { channel_types: option.channelTypes?.map(channelTypeNumber) }),
       ...(option.type === "attachment" && { file_types: option.fileTypes }),
-    }))
-    .sort((a, b) => Number(b.required) - Number(a.required));
+    }));
+}
+
+/** The options in the order that Discord wants. */
+export function requiredFirst(options: Record<string, CommandOption> = {}): [name: string, option: CommandOption][] {
+  return Object.entries(options).sort(([, a], [, b]) => Number(b.required ?? false) - Number(a.required ?? false));
 }

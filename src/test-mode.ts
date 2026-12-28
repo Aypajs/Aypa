@@ -6,6 +6,8 @@ import type { GatewayPacket, RawInteraction } from "./types/index.js";
 export interface Simulation {
   connect(): void;
   request(method: Method, path: string, options: RequestOptions): Promise<unknown>;
+  /** Runs something that the test has to wait for. */
+  track(name: string, run: () => Promise<void>): Promise<void>;
   /** Answers a request for members with an event. */
   sendMembers(guildId: string, body: object): void;
 }

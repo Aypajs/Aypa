@@ -526,6 +526,11 @@ export class TestBot {
     this.#waiting.clear();
   }
 
+  /** @internal */
+  track(name: string, run: () => Promise<void>): Promise<void> {
+    return this.#track(name, run);
+  }
+
   async #track(name: string, run: () => Promise<void>): Promise<void> {
     const job: Job = { name, waiting: 0 };
     this.#jobs.add(job);

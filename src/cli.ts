@@ -29,6 +29,7 @@ const EVENTS: Record<keyof ClientEvents, string> = {
   voiceEffect: "effect",
   voiceStartUpdate: "change",
   interactionCreate: "interaction",
+  commandRun: "run",
   banAdd: "ban",
   banRemove: "ban",
   channelCreate: "channel",

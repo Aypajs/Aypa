@@ -29,6 +29,11 @@ export type OptionValue =
 export class CommandInteraction extends AskableInteraction<RawCommandInteraction> {
   #options: Record<string, OptionValue> | undefined;
 
+  /** The message, if someone typed the command. Null for all others. See the `typed` setting of commands. */
+  get message(): Message | null {
+    return null;
+  }
+
   /** The command's name, including subcommands: `"roll"` or `"tag add"`. */
   get commandName(): string {
     return commandPath(this.raw.data).name;

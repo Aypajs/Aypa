@@ -32,6 +32,8 @@ export interface DispatchContext {
   handlers: Handlers;
   members: MemberRequests;
   emit: Emit;
+  /** Runs the command in a message, if there is one. */
+  typed(message: Message): void;
   getUser(): User | undefined;
   setUser(user: User): void;
 }
@@ -178,7 +180,10 @@ export function applyPacket(packet: GatewayPacket, shard: Shard, context: Dispat
       if (member) cache.meetMember(guildId, { ...member, user: author });
       const message = new Message(client, packet.d);
       cache.addMessage(message);
-      return () => emit("messageCreate", message);
+      return () => {
+        emit("messageCreate", message);
+        context.typed(message);
+      };
     }
     case "MESSAGE_UPDATE": {
       const message = new Message(client, packet.d);

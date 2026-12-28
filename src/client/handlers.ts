@@ -1,12 +1,15 @@
 import type { Client } from "../client.js";
 import { Commands } from "../commands/registry.js";
+import { checkAccess, findTyped, readOptions, typedInteraction } from "../commands/typed.js";
 import { AypaError, DiscordAPIError, toError, UserError } from "../errors.js";
 import { AutocompleteInteraction } from "../interactions/autocomplete.js";
-import type { ReplyOptions } from "../interactions/base.js";
+import type { InteractionContext, ReplyOptions } from "../interactions/base.js";
 import { CommandInteraction } from "../interactions/command.js";
+import { TypedInteraction } from "../interactions/typed.js";
 import { ComponentInteraction } from "../interactions/component.js";
 import { FormInteraction } from "../interactions/form.js";
 import { ownText } from "../languages.js";
+import type { Message } from "../structures/message.js";
 import type { RawInteraction } from "../types/index.js";
 import type { Emit } from "./events.js";
 
@@ -16,11 +19,40 @@ export type ErrorReply = (
   interaction: CommandInteraction | ComponentInteraction | FormInteraction,
 ) => string | ReplyOptions | null | undefined | void;
 
-/** Discord's error codes for an interaction that is unknown, answered already or too old. */
-const CANNOT_REPLY: ReadonlySet<unknown> = new Set([10015, 10062, 40060, 50027]);
+/** Discord's error codes for an interaction that is unknown, answered already or too old, and for channels where the bot cannot write. */
+const CANNOT_REPLY: ReadonlySet<unknown> = new Set([10015, 10062, 40060, 50027, 50001, 50013]);
 
 const defaultErrorReply: ErrorReply = (error, interaction) =>
   error instanceof UserError ? error.message : ownText(interaction.client.texts, interaction, "aypa.failed");
+
+/**
+ * What typed commands start with, such as `"!"`, or a function that decides it for each message, for example
+ * by server. Return nothing to only accept mentions of the bot.
+ */
+export type Prefix = string | ((message: Message) => string | null | undefined | Promise<string | null | undefined>);
+
+/** How a command went, for statistics and logs. */
+export interface CommandRun {
+  /** The name of the command, such as `"tag add"`. */
+  name: string;
+  /** Whether it was a slash command or in a right-click menu. */
+  type: "slash" | "user" | "message";
+  /** Whether someone typed it as a normal message. */
+  typed: boolean;
+  /**
+   * `"done"` if all went well, `"refused"` if the person got a `UserError`, for example because of a
+   * cooldown, and `"failed"` for all other errors.
+   */
+  result: "done" | "refused" | "failed";
+  /** What was thrown. Undefined if all went well. */
+  error: Error | undefined;
+  /** Milliseconds until the person got the first answer or saw "thinking…". Null if they did not. */
+  answeredAfter: number | null;
+  /** Milliseconds until the command was done. Includes the time it waited, for example for a click. */
+  duration: number;
+  /** Who used it, and where. */
+  interaction: CommandInteraction;
+}
 
 /** Receives an interaction and, for IDs registered with a "*", the part the "*" stands for. */
 export type InteractionHandler<T> = (interaction: T, rest: string) => unknown;
@@ -34,12 +66,15 @@ export class Handlers {
   readonly #emit: Emit;
   readonly #report: (error: unknown) => void;
   readonly #errorReply: ErrorReply;
+  readonly #prefix: Prefix | undefined;
 
-  constructor(client: Client, emit: Emit, report: (error: unknown) => void, errorReply: ErrorReply = defaultErrorReply) {
+  constructor(client: Client, emit: Emit, report: (error: unknown) => void, errorReply: ErrorReply = defaultErrorReply, prefix?: Prefix) {
+    if (prefix === "") throw new AypaError('"prefix" cannot be empty, because every message would be a command');
     this.#client = client;
     this.#emit = emit;
     this.#report = report;
     this.#errorReply = errorReply;
+    this.#prefix = prefix;
   }
 
   /** Everything by name, for reloading. */
@@ -65,13 +100,80 @@ export class Handlers {
     }
   }
 
+  /** Runs the command in a message, if there is one. */
+  async handleMessage(message: Message): Promise<void> {
+    try {
+      await this.#type(message);
+    } catch (error) {
+      this.#report(error);
+    }
+  }
+
+  async #type(message: Message): Promise<void> {
+    const { raw, content, author } = message;
+    // Bots that answer each other would never stop. The types are normal messages and replies.
+    if (author.bot || raw.webhook_id || !content || (raw.type !== 0 && raw.type !== 19)) return;
+    const commands = this.commands.typed();
+    if (!commands.length) return;
+    const start = await this.#startOf(message);
+    if (!start) return;
+    const match = findTyped(content.slice(start.length).trimStart(), commands);
+    if (!match) return;
+    const { user, texts, guilds } = this.#client;
+    const locale = guilds.get(message.guildId ?? "")?.locale ?? texts?.main ?? "en-US";
+    const context = this.#context();
+    const interaction = new TypedInteraction(context, typedInteraction(message, match.command.name, user.id, locale), message);
+    await this.#command(interaction, context, async () => {
+      const channel = await checkAccess(match.command, interaction);
+      await readOptions(match, interaction, start.shown, channel);
+    });
+  }
+
+  /** What the message has before the command. Undefined if it is not for the bot. */
+  async #startOf(message: Message): Promise<{ length: number; shown: string } | undefined> {
+    const { content } = message;
+    const { user } = this.#client;
+    const mention = /^<@!?(\d+)>/.exec(content);
+    if (mention?.[1] === user.id) return { length: mention[0].length, shown: `@${user.username} ` };
+    const prefix = typeof this.#prefix === "function" ? await this.#prefix(message) : this.#prefix;
+    if (!prefix || content.slice(0, prefix.length).toLowerCase() !== prefix.toLowerCase()) return undefined;
+    return { length: prefix.length, shown: prefix };
+  }
+
+  #context(onResponse?: () => void): InteractionContext {
+    return { client: this.#client, allowedMentions: this.#client.allowedMentions, onResponse };
+  }
+
+  /** Runs a command and tells how it went. */
+  async #command(interaction: CommandInteraction, context: InteractionContext, prepare?: () => Promise<void>): Promise<void> {
+    const command = this.commands.find(interaction);
+    if (!command) return;
+    const start = performance.now();
+    let answeredAfter: number | null = null;
+    const { onResponse } = context;
+    context.onResponse = () => {
+      answeredAfter ??= performance.now() - start;
+      onResponse?.();
+    };
+    const run = async () => {
+      await prepare?.();
+      await this.commands.run(interaction);
+    };
+    return this.#run(run, interaction, (error) => {
+      const { type = "slash", name } = command;
+      const result = error === undefined ? "done" : error instanceof UserError ? "refused" : "failed";
+      const typed = interaction instanceof TypedInteraction;
+      this.#emit("commandRun", { name, type, typed, result, error, answeredAfter, duration: performance.now() - start, interaction });
+    });
+  }
+
   async #route(raw: RawInteraction, onResponse?: () => void): Promise<void> {
-    const context = { client: this.#client, allowedMentions: this.#client.allowedMentions, onResponse };
+    const context = this.#context(onResponse);
     switch (raw.type) {
       case 2: {
         const interaction = new CommandInteraction(context, raw);
         this.#emit("interactionCreate", interaction);
-        return this.#run(() => this.commands.run(interaction), interaction);
+        return this.#command(interaction, context);
       }
       case 3: {
         const interaction = new ComponentInteraction(context, raw);
@@ -95,10 +197,16 @@ export class Handlers {
   }
 
   /** Runs a handler. If it throws, that goes to "error", unless it is a message for the user, and the user gets a reply. */
-  async #run(handler: () => unknown, interaction?: CommandInteraction | ComponentInteraction | FormInteraction): Promise<void> {
+  async #run(
+    handler: () => unknown,
+    interaction?: CommandInteraction | ComponentInteraction | FormInteraction,
+    done?: (error?: Error) => void,
+  ): Promise<void> {
     try {
       await handler();
+      done?.();
     } catch (error) {
+      done?.(toError(error));
       const forUser = error instanceof UserError;
       if (!forUser || !interaction) this.#report(error);
       // Someone who already got an answer does not need to know that something failed after it.

@@ -24,7 +24,7 @@ export type {
   VoiceStartChange,
   WaitableEvent,
 } from "./client/events.js";
-export type { ErrorReply, InteractionHandler } from "./client/handlers.js";
+export type { CommandRun, ErrorReply, InteractionHandler, Prefix } from "./client/handlers.js";
 export { command, component, event, type EventOptions, form, type Setup } from "./commands/folder.js";
 export { languages, type LanguageSource, type LanguageTexts, type OwnTextName, type PluralText, type Texts, type Translated } from "./languages.js";
 export type { ReloadResult } from "./commands/loader.js";
@@ -82,6 +82,7 @@ export type { StatusOptions } from "./gateway/status.js";
 export {
   AutocompleteInteraction,
   CommandInteraction,
+  TypedInteraction,
   ComponentInteraction,
   FormInteraction,
   type AskOptions,

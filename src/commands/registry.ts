@@ -68,6 +68,11 @@ export interface SlashCommand<O extends Record<string, CommandOption>> extends C
   description: string;
   /** The description in other languages, such as `{ de: "…" }`. */
   descriptionTranslations?: Translations;
+  /**
+   * Also run it when someone types it as a normal message: `!roll 6` with the client's `prefix`, and always
+   * `@YourBot roll 6`. Everyone sees the answers, and forms do not work. Default: false.
+   */
+  typed?: boolean;
   /** Options by name. Discord shows required ones first. */
   options?: O & Record<string, CommandOption>;
   /** What happens when someone uses it. */
@@ -112,6 +117,8 @@ export interface CommandInfo {
   category: string | null;
   /** Whether only the bot's owners can use it. */
   ownerOnly: boolean;
+  /** Whether people can also type it as a normal message. */
+  typed: boolean;
 }
 
 const TYPE_NUMBERS = { slash: 1, user: 2, message: 3 } as const;
@@ -137,7 +144,17 @@ export class Commands {
       description: "description" in command ? command.description : null,
       category: command.category ?? null,
       ownerOnly: command.ownerOnly ?? false,
+      typed: "typed" in command && command.typed === true,
     }));
+  }
+
+  /** The commands that people can type. */
+  typed(): SlashCommand<{}>[] {
+    return [...this.registered.values()].filter((command) => "typed" in command && command.typed === true) as SlashCommand<{}>[];
+  }
+
+  find(interaction: CommandInteraction): StoredCommand | undefined {
+    return this.registered.get(keyOf(interaction));
   }
 
   add(command: StoredCommand): void {
@@ -179,8 +196,7 @@ export class Commands {
 
   /** Runs the handler for an interaction, if there is one. */
   async run(interaction: CommandInteraction): Promise<void> {
-    const type = (["slash", "user", "message"] as const)[interaction.raw.data.type - 1];
-    const name = `${type}:${interaction.commandName}`;
+    const name = keyOf(interaction);
     const command = this.registered.get(name);
     if (!command) return;
     const input = command.type === "user" || command.type === "message" ? interaction.target : slashInput(command.options, interaction);
@@ -287,11 +303,19 @@ function checkBot(needed: readonly PermissionName[], interaction: CommandInterac
   const { guildId, raw } = interaction;
   const allowed = BigInt(raw.app_permissions);
   if (!guildId || allowed & Permissions.Administrator) return;
-  const missing = needed.filter((name) => !(allowed & permissionBit(name)));
-  if (!missing.length) return;
-  // "BanMembers" is "Ban Members" in Discord's settings.
-  const names = missing.map((name) => name.replace(/([a-z])([A-Z])/g, "$1 $2"));
-  throw new UserError(ownText(interaction.client.texts, interaction, "aypa.permissions", { permissions: names.join(", ") }));
+  const missing = needed.reduce((bits, name) => bits | permissionBit(name), 0n) & ~allowed;
+  if (missing) throw new UserError(ownText(interaction.client.texts, interaction, "aypa.permissions", { permissions: permissionNames(missing) }));
+}
+
+/** Permissions as a text. "BanMembers" is "Ban Members" in Discord's settings. */
+export function permissionNames(bits: bigint): string {
+  const names = Object.entries(Permissions).filter(([, bit]) => bits & bit);
+  return names.map(([name]) => name.replace(/([a-z])([A-Z])/g, "$1 $2")).join(", ");
+}
+
+/** The key of a command in the list: its type and name. */
+function keyOf({ raw, commandName }: CommandInteraction): string {
+  return `${(["slash", "user", "message"] as const)[raw.data.type - 1]}:${commandName}`;
 }
 
 /** Discord has no option type for members, so the users picked in those options are swapped here. */

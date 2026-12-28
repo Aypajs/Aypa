@@ -3,7 +3,7 @@ import type { Server } from "node:http";
 import { Cache, type CacheOptions } from "./cache.js";
 import { ANY_CHANNEL, applyPacket, type DispatchContext } from "./client/dispatch.js";
 import { type ClientEvents, type Emit, NEEDED_INTENTS, type WaitableEvent } from "./client/events.js";
-import { type ErrorReply, Handlers, type InteractionHandler } from "./client/handlers.js";
+import { type ErrorReply, Handlers, type InteractionHandler, type Prefix } from "./client/handlers.js";
 import { Startup } from "./client/startup.js";
 import { findCommandId, type RawCommand, sameCommands } from "./commands/compare.js";
 import { loadFolder, reloadFiles, type ReloadResult } from "./commands/loader.js";
@@ -112,6 +112,12 @@ export interface ClientOptions {
    * Receive events compressed. Needs much less traffic, but more processor time and memory. Default: false.
    */
   compress?: boolean;
+  /**
+   * What typed commands start with, such as `"!"`. For commands with `typed: true`. Needs the
+   * `messageContent` intent. Without a prefix, people mention the bot: `@YourBot roll 6`, which needs no
+   * such intent. Can be a function, for example for a different one in each server.
+   */
+  prefix?: Prefix;
   /** How requests to Discord are made. */
   rest?: RestOptions;
 }
@@ -160,6 +166,8 @@ export class Client extends EventEmitter<ClientEvents> {
   readonly #intents: number;
   readonly #startup: Startup;
   readonly #handlers: Handlers;
+  readonly #hasPrefix: boolean;
+  readonly #hasCache: boolean;
   readonly #members: MemberRequests;
   readonly #context: DispatchContext;
   /** Stands in for Discord. Only set in tests. */
@@ -217,7 +225,9 @@ export class Client extends EventEmitter<ClientEvents> {
       emit("ready");
       this.#link?.ready();
     });
-    this.#handlers = new Handlers(this, emit, (error) => this.#report(error), options.errorReply);
+    this.#handlers = new Handlers(this, emit, (error) => this.#report(error), options.errorReply, options.prefix);
+    this.#hasPrefix = options.prefix !== undefined;
+    this.#hasCache = options.cache !== false;
     this.#members = new MemberRequests(async (guildId, body) => {
       if (!this.#simulation) return this.#shards.request(guildId, REQUEST_MEMBERS, body);
       this.#simulation.sendMembers(guildId, body);
@@ -230,6 +240,10 @@ export class Client extends EventEmitter<ClientEvents> {
       handlers: this.#handlers,
       members: this.#members,
       emit,
+      typed: (message) => {
+        const run = () => this.#handlers.handleMessage(message);
+        void (this.#simulation ? this.#simulation.track("The typed command", run) : run());
+      },
       getUser: () => this.#user,
       setUser: (user) => (this.#user = user),
     };
@@ -279,6 +293,7 @@ export class Client extends EventEmitter<ClientEvents> {
   async connect(): Promise<void> {
     if (this.#shards.running) throw new AypaError("The client is already connected or connecting");
     if (!this.#link && !this.#simulation && isLinked()) throw new AypaError("startProcesses() runs one bot, but this file connects a second client");
+    this.#checkTyped();
     try {
       await this.#startup.run(async () => (this.#simulation ? this.#simulation.connect() : this.#shards.connect()));
     } catch (error) {
@@ -700,6 +715,19 @@ export class Client extends EventEmitter<ClientEvents> {
   /** @internal */
   isMe(userId: string): boolean {
     return this.#user?.id === userId;
+  }
+
+  /** Finds settings with which typed commands would silently do nothing. */
+  #checkTyped(): void {
+    if (!this.commands.some(({ typed }) => typed)) return;
+    if (!this.hasIntent("guilds") || !this.#hasCache) {
+      throw new AypaError('Typed commands need the "guilds" intent and the cache, to know who may use them');
+    }
+    const inGuilds = this.hasIntent("guildMessages");
+    if (!inGuilds && !this.hasIntent("directMessages")) throw new AypaError('Typed commands need the "guildMessages" or "directMessages" intent');
+    if (this.#hasPrefix && inGuilds && !this.hasIntent("messageContent")) {
+      throw new AypaError('The "prefix" needs the "messageContent" intent, because Discord hides what people write from the bot. Without a prefix, people can mention the bot instead');
+    }
   }
 
   #needKey(name: string): SignatureCheck {

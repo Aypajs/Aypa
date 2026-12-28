@@ -6,7 +6,7 @@ import { Member } from "../structures/member.js";
 import { type AllowedMentions, filesOf, Message, messageBody, type MessageOptions } from "../structures/message.js";
 import { owns, Purchase } from "../structures/shop.js";
 import { User } from "../structures/user.js";
-import type { RawChannel, RawInteraction, RawMessage } from "../types/index.js";
+import type { RawChannel, RawInteraction, RawMessage, RawMessageBody } from "../types/index.js";
 import type { WaitOptions } from "../waiters.js";
 import type { ComponentInteraction } from "./component.js";
 import { confirm, type ConfirmOptions, type PagesOptions, showPages } from "./prompts.js";
@@ -135,19 +135,24 @@ export abstract class BaseInteraction<Raw extends RawInteraction = RawInteractio
     // Claimed before the request, so two calls at the same time cannot both be sent.
     this.#response = deferred ? "deferred" : "sent";
     try {
-      const path = `/interactions/${this.raw.id}/${this.raw.token}/callback`;
-      const result = await this.context.client.rest.post<CallbackResult | undefined>(path, {
-        body: { type, data },
-        files,
-        // The ID is only needed to wait for clicks.
-        query: type === 4 && data && "components" in data && data.components ? { with_response: true } : undefined,
-      });
-      this.replyId = result?.interaction?.response_message_id;
+      this.replyId = await this.deliver(type, data, files);
       this.context.onResponse?.();
     } catch (error) {
       this.#response = undefined;
       throw error;
     }
+  }
+
+  /** Sends the first response. Resolves with the ID of the reply, if it is needed. @internal */
+  protected async deliver(type: number, data?: object, files?: MessageOptions["files"]): Promise<string | undefined> {
+    const path = `/interactions/${this.raw.id}/${this.raw.token}/callback`;
+    const result = await this.context.client.rest.post<CallbackResult | undefined>(path, {
+      body: { type, data },
+      files,
+      // The ID is only needed to wait for clicks.
+      query: type === 4 && data && "components" in data && data.components ? { with_response: true } : undefined,
+    });
+    return result?.interaction?.response_message_id;
   }
 
   /** Whether the user got an answer, and not only a `defer()`. @internal */
@@ -254,7 +259,7 @@ export abstract class ReplyableInteraction<Raw extends RawInteraction = RawInter
   }
 
   /** @internal */
-  protected body(message: string | ReplyOptions, editing = false): object {
+  protected body(message: string | ReplyOptions, editing = false): RawMessageBody {
     const body = messageBody(message, this.context.allowedMentions, editing);
     if (typeof message !== "string" && message.ephemeral) body.flags = (body.flags ?? 0) | EPHEMERAL;
     return body;

@@ -110,7 +110,8 @@ export interface RawMessage {
   edited_timestamp: string | null;
   tts: boolean;
   mention_everyone: boolean;
-  mentions: RawUser[];
+  /** With their server profiles in events. */
+  mentions: (RawUser & { member?: RawPartialMember })[];
   mention_roles: string[];
   attachments: RawAttachment[];
   embeds: RawEmbed[];
@@ -140,7 +141,7 @@ export interface RawMessageBody {
   components?: RawMessageComponent[];
   flags?: number;
   allowed_mentions?: RawAllowedMentions;
-  message_reference?: { message_id: string };
+  message_reference?: { message_id: string; fail_if_not_exists?: boolean };
   sticker_ids?: readonly string[];
   poll?: RawPollBody;
   attachments?: { id: number; filename: string }[];
