@@ -2,7 +2,7 @@
 
 <br />
 
-<a href="https://www.npmjs.com/package/aypa"><img src="docs/logo.svg" width="546" alt="Aypa" /></a>
+<a href="https://www.npmjs.com/package/aypa"><img src="docs/logo.svg" width="440" alt="Aypa" /></a>
 
 <br />
 <br />

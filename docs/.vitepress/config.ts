@@ -110,7 +110,12 @@ export default defineConfig({
   base: "/Aypa/",
   cleanUrls: true,
   buildEnd: ({ srcDir, outDir }) => writeForAssistants(guide, srcDir, outDir),
-  head: [["link", { rel: "icon", type: "image/svg+xml", href: "/Aypa/mark.svg" }]],
+  head: [
+    ["link", { rel: "icon", type: "image/svg+xml", href: "/Aypa/mark.svg" }],
+    // What Discord and others show for a link to the site.
+    ["meta", { property: "og:image", content: "https://aypajs.github.io/Aypa/social.png" }],
+    ["meta", { name: "twitter:card", content: "summary_large_image" }],
+  ],
   themeConfig: {
     logo: "/mark.svg",
     search: {
