@@ -127,11 +127,12 @@ export default defineConfig({
       { text: "Changelog", link: "https://github.com/Aypajs/Aypa/releases" },
     ],
     sidebar: {
-      "/": guide,
       "/reference": api,
       "/api/": api,
       // These pages are many, and the whole list would make each of them large.
       "/api/aypa/interfaces/Raw": [{ text: "Overview", link: "/reference" }],
+      // The last one, because the first that fits is used.
+      "/": guide,
     },
     socialLinks: [
       { icon: "github", link: "https://github.com/Aypajs/Aypa" },
