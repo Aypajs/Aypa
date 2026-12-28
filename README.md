@@ -383,8 +383,24 @@ stops the process.
 ## Large bots
 
 Bots in more than 2,500 servers need several connections to Discord, called shards. Aypa opens as
-many as Discord recommends, and your code stays the same. See the
-[guide](https://aypajs.github.io/Aypa/guide/sharding).
+many as Discord recommends, and your code stays the same.
+
+To use more than one processor core, start your bot in several processes. They share Discord's limits,
+start again when they crash, and can ask each other:
+
+```js
+import { startProcesses } from "aypa/processes";
+
+await startProcesses(new URL("./bot.js", import.meta.url));
+```
+
+```ts
+client.processes.answer("servers", () => client.guilds.size);
+
+const counts = await client.processes.ask("servers");
+```
+
+See the [guide](https://aypajs.github.io/Aypa/guide/sharding).
 
 ## Web mode
 

@@ -17,11 +17,14 @@ test("all processes log in through one queue", { timeout: 40_000 }, async (t) =>
 
 test("all processes share 50 requests per second", { timeout: 40_000 }, async (t) => {
   const { server } = await start(t, { processes: 3 });
+  // The first request of a process takes longer, which would blur the times.
+  await server.call(0, "ask", "send", 1);
+  await new Promise((resolve) => setTimeout(resolve, 1100));
   const before = server.requests.length;
   await server.call(0, "ask", "send", 50);
   const times = server.requests.slice(before).filter(({ url }) => url.startsWith("/users/")).map(({ at }) => at);
   assert.equal(times.length, 150);
-  // 50 at once, 50 a second later and 50 after two. The very first ones take a little longer to arrive.
+  // 50 at once, 50 a second later and 50 after two.
   assert.ok(times.at(-1) - times[0] > 1700, `${times.at(-1) - times[0]} ms`);
   for (let i = 50; i < times.length; i++) assert.ok(times[i] - times[i - 50] > 500, `${times[i] - times[i - 50]} ms for 51 requests`);
 });
@@ -59,6 +62,25 @@ test("restarts one process after another, and lets each clean up", { timeout: 40
   const infos = await server.call(1, "ask", "info");
   assert.ok(infos.every(({ pid }) => !old.includes(pid)));
   assert.deepEqual(cleanedUp(), ["/cleaned-up/0", "/cleaned-up/1"]);
+});
+
+test("a broken update only stops one process, which comes back once it is repaired", { timeout: 40_000 }, async (t) => {
+  const { server, manager } = await start(t, { processes: 2 });
+  const [, { pid }] = await server.call(0, "ask", "info");
+  let crashes = 0;
+  manager.on("crash", () => crashes++);
+  process.env.BROKEN = "1";
+  try {
+    await assert.rejects(manager.restart(), /Process 0 stopped: it ended with code 1/);
+    await until(() => crashes === 2);
+    assert.deepEqual(server.shards(), [[1, 2]]);
+  } finally {
+    delete process.env.BROKEN;
+  }
+  // The question waits for the new process.
+  const infos = await server.call(1, "ask", "info");
+  assert.equal(infos[1].pid, pid);
+  assert.deepEqual(server.shards(), [[0, 2], [1, 2]]);
 });
 
 test("stops everything when Discord rejects the bot for good", { timeout: 40_000 }, async (t) => {

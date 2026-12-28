@@ -27,6 +27,7 @@ processes
     if (processes.id === id) setTimeout(() => client.close(), 50);
   });
 
+if (process.env.BROKEN) throw new Error("This version is broken");
 if (process.env.EARLY) await client.rest.get("/early");
 if (process.env.CLEAN_UP) {
   for (const signal of ["SIGINT", "SIGTERM"]) {

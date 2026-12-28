@@ -25,6 +25,7 @@ yarn test
 | `yarn test` | Runs all tests. They use an imitation of Discord, so they need no token |
 | `yarn test:types` | Checks the types, and every example in the documentation |
 | `yarn test:bots` | Tries the example bots and the bots from `create-aypa` |
+| `yarn bench` | Measures speed and memory. Compare the numbers before and after a change |
 
 For the documentation, build the package first, then:
 
@@ -43,9 +44,10 @@ yarn dev
 | `src/interactions`, `src/components`, `src/commands` | Commands, buttons, menus and forms |
 | `src/structures` | Servers, channels, members, messages and so on |
 | `src/types` | Data as Discord sends it |
-| `src/voice`, `src/testing` | The parts `aypa/voice` and `aypa/testing` |
+| `src/voice`, `src/processes`, `src/testing` | The parts `aypa/voice`, `aypa/processes` and `aypa/testing` |
 | `create-aypa` | The starter for new bots |
 | `test` | The tests |
+| `bench` | The measurements |
 | `docs` | The documentation. The reference is made from the comments in `src` |
 
 ## What a change needs

@@ -3,9 +3,10 @@
  *
  * @module aypa/processes
  */
+// First, because the description above would be lost with an import that has no types.
+import { ProcessManager, type ProcessesOptions } from "./manager.js";
 import { AypaError } from "../errors.js";
 import { isLinked } from "./link.js";
-import { ProcessManager, type ProcessesOptions } from "./manager.js";
 
 export type { ProcessCrash, ProcessesOptions, ProcessManager, ProcessManagerEvents } from "./manager.js";
 

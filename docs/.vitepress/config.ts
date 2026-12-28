@@ -28,7 +28,7 @@ function reference(module: string): DefaultTheme.SidebarItem {
   };
 }
 
-const api = [{ text: "Overview", link: "/reference" }, ...["aypa", "aypa/voice", "aypa/testing"].map(reference)];
+const api = [{ text: "Overview", link: "/reference" }, ...["aypa", "aypa/voice", "aypa/processes", "aypa/testing"].map(reference)];
 
 const guide: DefaultTheme.SidebarItem[] = [
   {
@@ -90,7 +90,7 @@ const guide: DefaultTheme.SidebarItem[] = [
       { text: "Errors and rate limits", link: "/guide/errors" },
       { text: "Any Discord endpoint", link: "/guide/rest" },
       { text: "Common mistakes", link: "/guide/common-mistakes" },
-        { text: "Versions", link: "/guide/versions" },
+      { text: "Versions", link: "/guide/versions" },
       { text: "Reference", link: "/reference" },
     ],
   },

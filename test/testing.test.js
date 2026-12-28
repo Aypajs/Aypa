@@ -337,3 +337,12 @@ test("nothing leaves the computer", async () => {
   const hook = new Webhook("https://discord.com/api/webhooks/123456789012345678/abc");
   await assert.rejects(hook.send("hi"), (e) => e instanceof AypaError && /was not sent, because this is a test/.test(e.message));
 });
+
+test("a bot that asks its processes and shows its latency works in tests", async () => {
+  const client = new Client(undefined, { intents: ["guilds"] });
+  client.processes.answer("servers", () => client.guilds.size);
+  await testBot(client);
+  assert.deepEqual(await client.processes.ask("servers"), [1]);
+  assert.equal(client.latency, 0);
+  assert.deepEqual(client.connections, [{ id: 0, state: "ready", latency: 0, guildCount: 1 }]);
+});

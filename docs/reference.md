@@ -5,6 +5,7 @@ option has its own page:
 
 - [`aypa`](./api/aypa/README)
 - [`aypa/voice`](./api/aypa/voice/README)
+- [`aypa/processes`](./api/aypa/processes/README)
 - [`aypa/testing`](./api/aypa/testing/README)
 
 ## Client
@@ -16,8 +17,9 @@ option has its own page:
 | `intents` | Which events to receive. Required, unless there is a `publicKey`. |
 | `publicKey` | For [web mode](./guide/web) |
 | `allowedMentions` | Default mention rules for every message |
-| `cache` | What to [remember](./guide/remembering): `true` for servers, channels and roles, `{ members, messages, presences }` for more, `false` for nothing. Default: `true`. |
+| `cache` | What to [remember](./guide/remembering): `true` for servers, channels and roles, `{ members, messages, presences, leaveOut }` to choose, `false` for nothing. Default: `true`. |
 | `shards` | How many [connections](./guide/sharding) to use. Default: `"auto"`. |
+| `compress` | Whether to receive events [compressed](./guide/sharding#less-traffic). Default: `false`. |
 | `errorReply` | What people see when a [handler fails](./guide/errors#errors-in-your-handlers) |
 | `rest` | `baseURL`, `timeout` (15 s), `retries` (3) and `maxWait` (60 s), in milliseconds |
 
@@ -27,6 +29,8 @@ option has its own page:
 | `listen(port)`, `handleRequest(request, { waitUntil })` | [Web mode](./guide/web), instead of `connect()` |
 | `close()` | Disconnects, and stops the web server |
 | `user` | The bot's own user, once connected |
+| `latency`, `connections` | [How the connections are doing](./guide/sharding#how-the-connections-are-doing) |
+| `processes` | The [processes](./guide/sharding#several-processes) of the bot: `id`, `count`, `first`, `answer()`, `ask()`, `askGuild()`, `restart()` |
 | `guilds`, `channels` | The bot's [servers and channels](./guide/servers), by ID |
 | `command(command)` | Registers a [command](./guide/commands) |
 | `load(...folders)` | Loads [commands and events from folders](./guide/folders) |
@@ -225,6 +229,11 @@ The first three also have `reply()`, `defer()`, `editReply()`, `followUp()`, `de
 | `select(options)` | A select menu |
 | `overflow(...actions)` | A [list of actions](./guide/components#lists-of-actions) |
 | `text()`, `section()`, `thumbnail()`, `gallery()`, `file()`, `separator()`, `container()`, `collapsible()` | The parts of a [layout](./guide/layouts) |
+
+## Several processes
+
+`startProcesses(file, { processes })` from `aypa/processes` starts a bot in [several processes](./guide/sharding#several-processes).
+What it returns has `count`, `restart()`, `close()`, and the events `crash` and `error`.
 
 ## Raw types
 

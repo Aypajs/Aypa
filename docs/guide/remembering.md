@@ -88,6 +88,29 @@ These events come very often in large servers, and once for every server someone
 [developer portal](https://discord.com/developers/applications) first.
 :::
 
+## Less memory
+
+These options are for [large bots](./sharding), and for hosts with little memory:
+
+```ts
+const client = new Client(process.env.BOT_TOKEN, {
+  intents: ["guilds", "guildMembers"],
+  cache: {
+    members: { limit: 200, filter: (member) => !member.user.bot },
+    leaveOut: ["emojis", "stickers", "threads"],
+  },
+});
+```
+
+- **`members.limit`** is how many members to remember in each server. Those that did nothing for the longest time are
+  forgotten first.
+- **`members.filter`** decides who is worth remembering. The bot itself always is.
+- **`leaveOut`** is for what your bot does not use. `guild.emojis` and `guild.stickers` are then empty, and threads are not in
+  `client.channels` and `guild.channels`, so `message.channel` is `null` in them.
+
+Everything still arrives in events, and you can still ask Discord with `guild.fetchMember()`, `guild.fetchEmojis()` or
+`client.fetchChannel()`. `guild.loadMembers()` returns everyone, however many are remembered.
+
 ## Remembering nothing
 
 ```ts

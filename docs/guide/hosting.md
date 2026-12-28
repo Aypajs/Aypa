@@ -108,4 +108,5 @@ client.on("error", (error) => console.error(error));
 client.on("disconnect", ({ reason }) => console.warn("Disconnected:", reason));
 ```
 
-When your bot gets large, see [Large bots](./sharding).
+`client.latency` tells how long Discord takes to answer, in milliseconds. When your bot gets large, see
+[Large bots](./sharding).

@@ -11,6 +11,7 @@ for (const f of ["../README.md", "index.md", ...readdirSync("docs/guide").map((x
       .replace(/\r/g, "")
       .replaceAll('"aypa"', lib)
       .replaceAll('"aypa/testing"', '"../../../dist/testing/index.js"')
+      .replaceAll('"aypa/processes"', '"../../../dist/processes/index.js"')
       // The reader's own files. The client is declared below.
       .replace(/^import client from .*$/m, "")
       .replace('"../../utils/database.js"', '"./guide_databases_md_0.js"')
@@ -48,5 +49,5 @@ export async function example() {\n${c}\n}\n`,
     n++;
   }
 }
-writeFileSync("test/types/docs-tmp/packages.d.ts", 'declare module "postgres";\n');
+writeFileSync("test/types/docs-tmp/packages.d.ts", 'declare module "postgres";\ndeclare module "redis";\n');
 console.log(n, "examples");

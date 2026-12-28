@@ -13,7 +13,7 @@ import { noAnswer } from "./processes.js";
 const CONNECTIONS_PER_PROCESS = 4;
 /** A process that ran this long is fine, in milliseconds. */
 const STABLE = 60_000;
-/** How often a process may crash in a row. Each time costs some of the bot's logins for the day. */
+/** How often a process may crash in a row after it logged in. Discord only allows a number of logins per day. */
 const MAX_CRASHES = 5;
 
 export interface ProcessesOptions {
@@ -54,8 +54,10 @@ interface Slot {
   readySince: number;
   /** Times in a row that it ended before it was stable. */
   attempts: number;
-  /** The same without those where Discord was not reached. */
+  /** The same, but only counts those that cost a login. */
   crashes: number;
+  /** Whether this process has used up one of the bot's logins. */
+  loggedIn: boolean;
   restart: NodeJS.Timeout | undefined;
   /** Wait until the process is ready. */
   waiting: { resolve(): void; reject(error: Error): void }[];
@@ -174,6 +176,7 @@ export class ProcessManager extends EventEmitter<ProcessManagerEvents> {
         readySince: 0,
         attempts: 0,
         crashes: 0,
+        loggedIn: false,
         restart: undefined,
         waiting: [],
         logins: new Map(),
@@ -190,6 +193,7 @@ export class ProcessManager extends EventEmitter<ProcessManagerEvents> {
   #spawn(slot: Slot): void {
     slot.state = "starting";
     slot.failure = undefined;
+    slot.loggedIn = false;
     const child = fork(this.#file, { env: { ...process.env, [PROCESS_ID]: String(slot.id) }, serialization: "advanced" });
     slot.child = child;
     child.on("message", (message) => {
@@ -250,7 +254,7 @@ export class ProcessManager extends EventEmitter<ProcessManagerEvents> {
 
     if (state === "ready" && performance.now() - slot.readySince > STABLE) slot.attempts = slot.crashes = 0;
     slot.attempts++;
-    if (!slot.failure) slot.crashes++;
+    if (slot.loggedIn) slot.crashes++;
     if (slot.crashes > MAX_CRASHES) {
       this.#fail(new AypaError(`Process ${slot.id} crashed ${slot.crashes} times in a row. The last time, ${why}`));
       return;
@@ -296,6 +300,7 @@ export class ProcessManager extends EventEmitter<ProcessManagerEvents> {
           message.shard,
           this.#logins.add(message.shard, () => {
             slot.logins.delete(message.shard);
+            slot.loggedIn = true;
             send(child, { type: "login", shard: message.shard });
           }),
         );

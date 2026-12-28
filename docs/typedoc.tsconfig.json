@@ -1,1 +1,1 @@
-{ "compilerOptions": { "target": "es2024", "module": "nodenext", "types": ["node"], "typeRoots": ["../node_modules/@types"], "strict": true, "skipLibCheck": true }, "files": ["../dist/index.d.ts", "../dist/voice/index.d.ts", "../dist/testing/index.d.ts"] }
+{ "compilerOptions": { "target": "es2024", "module": "nodenext", "types": ["node"], "typeRoots": ["../node_modules/@types"], "strict": true, "skipLibCheck": true }, "files": ["../dist/index.d.ts", "../dist/voice/index.d.ts", "../dist/processes/index.d.ts", "../dist/testing/index.d.ts"] }

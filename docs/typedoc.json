@@ -4,6 +4,7 @@
   "entryPoints": [
     "../dist/index.d.ts",
     "../dist/voice/index.d.ts",
+    "../dist/processes/index.d.ts",
     "../dist/testing/index.d.ts"
   ],
   "tsconfig": "typedoc.tsconfig.json",
