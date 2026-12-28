@@ -213,7 +213,7 @@ async function dev(t, files) {
     assert.ok(output.includes(text, from), `"${text}" is missing in:\n${output.slice(from)}`);
     from = output.indexOf(text, from) + text.length;
   };
-  return { ...rest, see, output: () => output };
+  return { ...rest, child, see, output: () => output };
 }
 const DEV_FILES = {
   "package.json": '{ "type": "module" }',
@@ -250,6 +250,14 @@ test("aypa dev swaps files, and restarts if it has to", { skip }, async (t) => {
   await bot.see("The bot stopped with code 1");
   bot.write("bot.js", DEV_FILES["bot.js"]);
   await bot.see("started second");
+});
+
+test("aypa dev ends together with the bot", { skip: skip || (process.platform === "win32" && "Windows has no signals") }, async (t) => {
+  const bot = await dev(t, DEV_FILES);
+  await bot.see("started first");
+  bot.child.kill("SIGINT");
+  await bot.see("cleaned up");
+  await until(() => bot.child.exitCode !== null);
 });
 
 test("aypa dev starts one bot if something changes while the old one ends", { skip }, async (t) => {
