@@ -3,6 +3,7 @@ import { AypaError, DiscordAPIError, RateLimitError } from "../errors.js";
 import { RequestLimit } from "../limits.js";
 import type { ProcessLink } from "../processes/link.js";
 import { type Simulation, testMode } from "../test-mode.js";
+import { openConnections } from "./connection.js";
 import { parseRoute } from "./route.js";
 
 /** Keep in sync with package.json. */
@@ -259,7 +260,7 @@ export class Rest {
     let data: unknown;
     let failure: unknown;
     try {
-      response = await fetch(job.url, { ...job.init, signal: AbortSignal.timeout(this.#timeout) });
+      response = await fetch(job.url, { ...job.init, dispatcher: openConnections(), signal: AbortSignal.timeout(this.#timeout) });
       data = await parseBody(response);
     } catch (error) {
       failure = error;

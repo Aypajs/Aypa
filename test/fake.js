@@ -75,6 +75,7 @@ export async function fake(handler = () => {}, opts = {}) {
   const base = `http://127.0.0.1:${server.address().port}`;
   return {
     base,
+    server,
     conns,
     requests,
     ready,

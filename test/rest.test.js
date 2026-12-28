@@ -207,3 +207,35 @@ run(
     assert.match(q.body, /name="payload_json"\r\n\r\n{"a":1}/);
   },
 );
+
+// Runs in its own process, because fetch() has one setting for all of them.
+const connections = async (before) => {
+  const s = await fake((_, send) => send(200, { ok: 1 }));
+  // Without this, the server itself would ask to close the connection after 5 seconds.
+  s.server.keepAliveTimeout = 0;
+  let opened = 0;
+  s.server.on("connection", () => opened++);
+  const { execFile } = await import("node:child_process");
+  const { promisify } = await import("node:util");
+  const code = `${before}
+    import { Client } from "./dist/index.js";
+    const { rest } = new Client("tok", { intents: [], rest: { baseURL: ${JSON.stringify(s.base)} } });
+    await rest.get("/users/@me");
+    await new Promise((done) => setTimeout(done, 5500));
+    await rest.get("/users/@me");`;
+  try {
+    await promisify(execFile)(process.execPath, ["--input-type=module", "-e", code], { timeout: 15000 });
+  } finally {
+    s.close();
+  }
+  return opened;
+};
+test("keeps the connection open between requests, and still ends the process", { concurrency: true, timeout: 20000 }, async () => {
+  assert.equal(await connections(""), 1);
+});
+test("leaves someone's own settings for fetch() alone", { concurrency: true, timeout: 20000 }, async () => {
+  const own = `void globalThis.Response; const key = Symbol.for("undici.globalDispatcher.1");
+    const { constructor: Agent } = globalThis[key];
+    globalThis[key] = new Agent({ keepAliveTimeout: 1000 });`;
+  assert.equal(await connections(own), 2);
+});
