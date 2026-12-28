@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { askText, askYesNo, canAsk, choose, chooseMany, paint } from "./prompts.js";
 
-const AYPA = "^1.5.0";
+const AYPA = "^1.6.0";
 const DEFAULT_FOLDER = "my-bot";
 const MANAGERS = ["yarn", "npm", "pnpm", "bun"];
 const EXTRAS = {
@@ -15,7 +15,6 @@ const EXTRAS = {
   welcome: {
     description: "Greets new members",
     intents: ["guildMembers"],
-    note: "Turn on the Server Members Intent on the Bot page of https://discord.com/developers/applications",
   },
   music: {
     description: "Plays audio files in voice channels",
@@ -23,10 +22,24 @@ const EXTRAS = {
     dependencies: { "@snazzah/davey": "^0.2.1" },
     note: "Install FFmpeg for the music: https://ffmpeg.org/download.html",
   },
-  tickets: { description: "Private threads between members and your team" },
+  tickets: {
+    description: "Private threads between members and your team",
+    // Only for reading closed tickets, so the client does not need it.
+    portal: ["messageContent"],
+  },
   reminders: { description: "/remind, also after a restart", saves: true },
   levels: { description: "Points for writing messages, /rank and /leaderboard", intents: ["guildMessages"], saves: true },
+  roles: { description: "Members pick their own roles with buttons or a menu", saves: true },
+  giveaways: { description: "/giveaway, with winners drawn on time", saves: true },
+  logs: {
+    description: "Deleted and edited messages, joins, leaves and bans in a channel",
+    intents: ["guildMembers", "guildModeration", "guildMessages", "messageContent"],
+    cache: { messages: 100 },
+    saves: true,
+  },
 };
+/** Intents that Discord only gives to bots with a switch in the developer portal. */
+const SWITCHES = { guildMembers: "Server Members Intent", messageContent: "Message Content Intent" };
 /** The first Node.js that can save things in a file. */
 const SAVING = [22, 13];
 const HELP = `Start a new Discord bot with Aypa.
@@ -176,14 +189,17 @@ async function addExtras(extras) {
       if (added) console.log(`${paint.good("✔")} Added ${paint.command(path)}`);
       else console.log(paint.note(`  ${path} already exists and stays as it is`));
     }
-    const { dependencies = {}, intents = [], note } = EXTRAS[extra];
+    const { dependencies = {} } = EXTRAS[extra];
     for (const [name, version] of Object.entries(dependencies)) {
       steps.push(paint.command(`${project.packageManager === "npm" ? "npm install" : `${project.packageManager} add`} ${name}@${version}`));
     }
-    if (intents.length) steps.push(`Add ${intents.map((name) => `"${name}"`).join(", ")} to the intents in src/client/client.${ending}, unless it is there`);
     if (extra === "music") steps.push(`Give the client a name in src/client/client.${ending}, and add the voice:\n\n     import { voice } from "aypa/voice";\n\n     const client = new Client(…); // This was "export default new Client(…);"\n     export const audio = client.use(voice());\n     export default client;\n`);
-    if (note) steps.push(note);
   }
+  const intents = settingOf(extras, "intents");
+  if (intents.length) steps.push(`Add ${intents.map((name) => `"${name}"`).join(", ")} to the intents in src/client/client.${ending}, unless they are there`);
+  const cache = cacheOf(extras);
+  if (cache) steps.push(`Add this below the intents in src/client/client.${ending}:\n\n     ${cache}\n`);
+  steps.push(...notesOf(extras));
   if (extras.some((extra) => EXTRAS[extra].saves)) steps.unshift(...(await savingSteps(project.packageManager)));
   if (steps.length) console.log(`\n${paint.title("Next steps")}\n${steps.map((step, i) => `  ${i + 1}. ${step}`).join("\n")}`);
 }
@@ -226,9 +242,29 @@ async function copy(part, target, ending, replace = true) {
   return files;
 }
 
+/** What the extras need of something, each only once. */
+function settingOf(extras, setting) {
+  return [...new Set(extras.flatMap((name) => EXTRAS[name][setting] ?? []))];
+}
+
+/** What to do outside of the bot. */
+function notesOf(extras) {
+  const switches = Object.keys(SWITCHES).filter((name) => [...settingOf(extras, "intents"), ...settingOf(extras, "portal")].includes(name));
+  const names = switches.map((name) => `the ${SWITCHES[name]}`).join(" and ");
+  return [...(names ? [`Turn on ${names} on the Bot page of https://discord.com/developers/applications`] : []), ...settingOf(extras, "note")];
+}
+
+/** The line for what the bot has to remember, if there is something. */
+function cacheOf(extras) {
+  const cache = Object.assign({}, ...extras.map((name) => EXTRAS[name].cache));
+  const parts = Object.entries(cache).map(([name, value]) => `${name}: ${value}`);
+  return parts.length ? `cache: { ${parts.join(", ")} },` : "";
+}
+
 function clientFile(extras) {
-  const intents = ["guilds", ...extras.flatMap((name) => EXTRAS[name].intents ?? [])];
-  const client = `new Client(process.env.BOT_TOKEN, {\n  intents: [${intents.map((name) => `"${name}"`).join(", ")}],\n})`;
+  const intents = ["guilds", ...settingOf(extras, "intents")];
+  const cache = cacheOf(extras);
+  const client = `new Client(process.env.BOT_TOKEN, {\n  intents: [${intents.map((name) => `"${name}"`).join(", ")}],\n${cache && `  // For showing what deleted messages said.\n  ${cache}\n`}})`;
   if (!extras.includes("music")) return `import { Client } from "aypa";\n\nexport default ${client};\n`;
   return `import { Client } from "aypa";
 import { voice } from "aypa/voice";
@@ -277,7 +313,7 @@ function readme(name, { extras, manager, ending }) {
   const steps = [
     `Install the packages with \`${manager} install\`.`,
     "Put your bot's token in the `.env` file. Never share that file.",
-    ...extras.flatMap((extra) => EXTRAS[extra].note ?? []),
+    ...notesOf(extras),
     `Start the bot with \`${runWith(manager, "start")}\`.`,
   ];
   return `# ${name}
@@ -341,7 +377,7 @@ function printNextSteps(target, { extras, manager, installed }) {
     ...(folder ? [paint.command(`cd ${folder.includes(" ") ? `"${folder}"` : folder}`)] : []),
     ...(installed ? [] : [paint.command(`${manager} install`)]),
     "Put your bot's token in the .env file",
-    ...extras.flatMap((name) => EXTRAS[name].note ?? []),
+    ...notesOf(extras),
     paint.command(runWith(manager, "start")),
   ];
   console.log(`\n${paint.good("✔")} Your bot is in ${target}\n\n${paint.title("Next steps")}\n${steps.map((step, i) => `  ${i + 1}. ${step}`).join("\n")}`);

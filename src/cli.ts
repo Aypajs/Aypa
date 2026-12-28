@@ -99,6 +99,9 @@ const EXTRAS = [
   { name: "tickets", hint: "Private threads between members and your team" },
   { name: "reminders", hint: "/remind, also after a restart" },
   { name: "levels", hint: "Points for writing messages, /rank and /leaderboard" },
+  { name: "roles", hint: "Members pick their own roles with buttons or a menu" },
+  { name: "giveaways", hint: "/giveaway, with winners drawn on time" },
+  { name: "logs", hint: "Deleted and edited messages, joins, leaves and bans in a channel" },
 ];
 
 const KINDS = [
@@ -109,7 +112,7 @@ const KINDS = [
   { name: "form", hint: "A command that opens a form" },
   { name: "menu", hint: "A command for a right-click" },
   { name: "language", hint: "The texts of the bot in another language" },
-  { name: "extra", hint: "Moderation, tickets, reminders, levels and more" },
+  { name: "extra", hint: "Moderation, tickets, giveaways, logs and more" },
 ] as const;
 
 const HELP = `Add something to a bot that was made with create-aypa.

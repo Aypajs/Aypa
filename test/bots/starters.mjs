@@ -43,6 +43,7 @@ async function check(name, language, extras) {
   await checkAdded(folder, language);
   if (extras !== "none") await checkTickets(folder, language);
   if (extras !== "none") await checkSaving(folder, language);
+  if (extras !== "none") await checkCommunity(folder, language);
   if (extras === "none") await checkExtras(folder, language);
   await run(folder, cli, "add", "event", ...events.filter((event) => !["ready", "error", "memberAdd"].includes(event)));
   if (language === "ts") await run(folder, tsc);
@@ -85,13 +86,13 @@ async function checkExtras(folder, ending) {
   const command = join(folder, `src/commands/moderation/BanCommand.${ending}`);
   mkdirSync(join(folder, "src/commands/moderation"));
   writeFileSync(command, "export default () => {};\n");
-  const output = await run(folder, creator, "--add", "moderation,tickets,welcome,music,reminders,levels");
+  const output = await run(folder, creator, "--add", "moderation,tickets,welcome,music,reminders,levels,roles,giveaways,logs");
   // Follows the steps that it shows.
   const client = join(folder, `src/client/client.${ending}`);
-  const text = readFileSync(client, "utf8").replace('"guilds"', '"guilds", "guildMembers", "guildVoiceStates", "guildMessages"').replace("export default new Client", 'import { voice } from "aypa/voice";\nconst client = new Client');
+  const text = readFileSync(client, "utf8").replace('"guilds"', '"guilds", "guildMembers", "guildVoiceStates", "guildMessages", "guildModeration", "messageContent"').replace("],\n", "],\n  cache: { messages: 100 },\n").replace("export default new Client", 'import { voice } from "aypa/voice";\nconst client = new Client');
   writeFileSync(client, `${text}export const audio = client.use(voice());\nexport default client;\n`);
   if (!output.includes("export const audio = client.use(voice());\n     export default client;")) throw new Error(output);
-  if (!/BanCommand\.\w+ already exists/.test(output) || !output.includes('"guildMembers"')) throw new Error(output);
+  if (!/BanCommand\.\w+ already exists/.test(output) || !output.includes('"guildMembers"') || !output.includes("cache: { messages: 100 }")) throw new Error(output);
   if (readFileSync(command, "utf8") !== "export default () => {};\n") throw new Error("BanCommand was replaced");
   // New bots have all that is needed for saving, and older ones hear what to do.
   if (/\.gitignore|aypa@/.test(output)) throw new Error(output);
@@ -151,6 +152,12 @@ test("levels", async () => {
   await run(folder, "--test", `test/saving.test.${ending}`);
 }
 
+/** Uses the roles, giveaways and logs. */
+async function checkCommunity(folder, ending) {
+  copyFileSync(join(import.meta.dirname, "community.mjs"), join(folder, "test/community.test.mjs"));
+  await run(folder, "--test", "test/community.test.mjs");
+}
+
 /** Opens, closes and reopens a ticket. */
 async function checkTickets(folder, ending) {
   writeFileSync(
@@ -176,6 +183,9 @@ test("tickets", async () => {
   assert.match((await bot.click("Open a ticket", { by: anna, on: panel })).content, /already have a ticket/);
   await bot.click("Close", { by: bot.owner });
   assert.deepEqual(threads(), []);
+  const copy = bot.messages.find(({ content }) => content.includes("closed")&& content.startsWith("<@") && content.includes("<#"))?.files[0];
+  assert.equal(copy?.name, "anna-Help.txt");
+  assert.match(String(copy?.data), /^anna: Help \\(times are in UTC\\)\\n\\n\\[.*\\] test-bot: .* needs help.*\\n>>> It broke/s);
   await bot.click("Open again", { by: anna });
   assert.deepEqual(threads().map(({ archived, locked }) => archived || locked), [false]);
   const lines = bot.messages.filter(({ channelId }) => channelId === log.id).map(({ content }) => content.replace(/<.*?>/g, "x"));
@@ -186,7 +196,7 @@ test("tickets", async () => {
   await run(folder, "--test", `test/tickets.test.${ending}`);
 }
 
-const ALL = "moderation,welcome,music,tickets,reminders,levels";
+const ALL = "moderation,welcome,music,tickets,reminders,levels,roles,giveaways,logs";
 // "node test/bots/starters.mjs none" or "all" only makes these bots.
 const [only] = process.argv.slice(2);
 if (only !== "all") await Promise.all([check("ts-basic", "ts", "none"), check("js-basic", "js", "none")]);
