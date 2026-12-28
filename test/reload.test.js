@@ -14,6 +14,8 @@ const dist = pathToFileURL(resolve("dist")).href;
 const skip = module.registerHooks ? false : "needs Node.js 22.15";
 const command = (name, reply, imports = "") =>
   `import { command } from "${dist}/index.js";\n${imports}\nexport default command({ name: "${name}", description: "d", run: (i) => i.reply(${reply}) });\n`;
+const task = (name, every, text) =>
+  `import { task } from "${dist}/index.js"; export default task({ name: "${name}", every: ${every}, run: () => log.push(${text}) });`;
 const FILES = {
   "package.json": '{ "type": "module" }',
   "bot.js": readFileSync("test/fixtures/reload/bot.js", "utf8").replace("AYPA", dist),
@@ -119,6 +121,55 @@ test("a mistake changes nothing until it is repaired", { skip }, async (t) => {
   bot.remove("utils/new.js");
   await assert.rejects(bot.reload(), /Could not load/);
   assert.equal(await bot.call("use", "c"), "new text");
+});
+
+test("tasks are swapped while they run, and the others keep their time", { skip }, async (t) => {
+  const bot = await start(t, {
+    ...FILES,
+    // Tasks only start by themselves outside of tests, so this bot uses the web.
+    "bot.js": `import { Client } from "${dist}/index.js";
+      const log = [];
+      globalThis.log = log;
+      const client = new Client("x", { publicKey: "a".repeat(64) });
+      client.on("error", (error) => log.push("error " + error.message));
+      await client.load(new URL("./tasks", import.meta.url));
+      await client.listen(0);
+      const calls = {
+        reload: () => client.reload(),
+        log: () => log.splice(0),
+        next: () => client.tasks.map(({ name, next }) => [name, next.getTime()]),
+      };
+      process.on("message", async ({ id, name }) => {
+        try { process.send({ id, value: await calls[name]() }); } catch (error) { process.send({ id, error: error.message }); }
+      });
+      process.send({ id: 0 });`,
+    "tasks/fast.js": task("fast", "{ seconds: 1 }", '"one"'),
+    "tasks/far.js": task("far", "{ hours: 5 }", '"far"'),
+    "tasks/late.js": task("late", "{ hours: 7 }", '"late"'),
+  });
+  const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+  const times = Object.fromEntries(await bot.call("next"));
+  await wait(1300);
+  assert.deepEqual(await bot.call("log"), ["one"]);
+
+  // Setting up the second file takes longer than a run is away, and the task is off the list in the meantime.
+  bot.write("tasks/fast.js", task("fast", "{ seconds: 1 }", '"two"'));
+  bot.write("tasks/far.js", `import { task } from "${dist}/index.js";
+    export default [async () => void (await new Promise((done) => setTimeout(done, 1500))), task({ name: "far", every: { hours: 5 }, run: () => log.push("far 2") })];`);
+  bot.write("tasks/late.js", task("late", "{ hours: 7 }", '"late 2"'));
+  await bot.reload();
+  await bot.call("log");
+  await wait(1200);
+  assert.ok((await bot.call("log")).every((line) => line === "two"));
+  const now = Object.fromEntries(await bot.call("next"));
+  assert.equal(now.far, times.far);
+  assert.equal(now.late, times.late);
+
+  bot.write("tasks/fast.js", `import { task } from "${dist}/index.js"; export default [task({ name: "fast", every: "never", run() {} })];`);
+  await assert.rejects(bot.reload(), /cannot run every "never"/);
+  await wait(1200);
+  const after = await bot.call("log");
+  assert.ok(after.length && after.every((line) => line === "two"), String(after));
 });
 
 test("the helpers of a removed command can still be reloaded", { skip }, async (t) => {

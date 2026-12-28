@@ -126,6 +126,37 @@ when("something that happens once, later", async () => {
   assert.throws(() => reminder.in({ minutes: 1 }, { user: new Map() }), /"data.user" cannot be saved/);
 });
 
+when("a reload does not start something again, and nothing is lost if saving fails", async () => {
+  const client = new Client("x", { intents: [] });
+  client.on("error", assert.fail);
+  let finish, runs = 0;
+  const make = () => later({ name: "slow", run: () => new Promise((resolve) => ((finish = resolve), runs++)) });
+  const old = make();
+  old(client);
+  old.in({ seconds: 0 }, 1);
+  const first = client.runTask("slow");
+  const other = new Client("x", { intents: [] });
+  const reloaded = make();
+  reloaded(other);
+  await other.runTask("slow");
+  assert.equal(runs, 1);
+  finish();
+  await first;
+  assert.equal(reloaded.list().length, 0);
+
+  // Another program holds the file for longer than Aypa waits.
+  const { DatabaseSync } = process.getBuiltinModule("node:sqlite");
+  reloaded.in({ seconds: 0 }, 2);
+  const blocker = new DatabaseSync(join(folder, "new", "bot.sqlite"));
+  blocker.exec("BEGIN IMMEDIATE");
+  await assert.rejects(client.runTask("slow"), /locked/);
+  blocker.exec("COMMIT");
+  blocker.close();
+  assert.equal(runs, 1);
+  assert.equal(reloaded.list().length, 1);
+  reloaded.cancel(reloaded.list()[0].id);
+});
+
 when("reminders survive a restart, run when they are due, and do not end the bot again and again", async () => {
   const file = join(folder, "later.sqlite");
   const bot = join(folder, "bot.mjs");

@@ -39,6 +39,14 @@ export function repeatRule(repeats: EventRepeat, startsAt: Date): RawRecurrenceR
   }
 }
 
+/** The rule of an event that starts at another time. Undefined if it does not repeat. */
+export function movedRule(rule: RawRecurrenceRule | null | undefined, startsAt: Date): RawRecurrenceRule | undefined {
+  if (!rule) return undefined;
+  // Discord also has other days than those of "weekdays" and "weekends", and moving an event keeps them.
+  if (rule.frequency === DAILY && rule.by_weekday) return { start: startsAt.toISOString(), frequency: DAILY, interval: 1, by_weekday: rule.by_weekday };
+  return repeatRule(readRepeat(rule), startsAt);
+}
+
 /** People can also choose other pairs of days in Discord, which count as the closest name. */
 export function readRepeat({ frequency, interval, by_weekday: days }: RawRecurrenceRule): EventRepeat {
   if (frequency === YEARLY) return "yearly";

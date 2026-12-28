@@ -123,7 +123,8 @@ await guild.createScheduledEvent({
 `startsAt`: this one is every Friday. A monthly event keeps its day of the week, such as every first Friday. Stop it with
 `event.edit({ repeats: null })`.
 
-Discord counts the days in UTC. If an event starts late in the evening in America, that is already the next day.
+Discord counts the days in UTC, also for `"weekdays"` (Monday to Friday) and `"weekends"`. If an event starts late in the evening in
+America, that is already the next day.
 
 ### Look at events and change them
 
@@ -169,7 +170,7 @@ for (const app of await guild.fetchIntegrations()) console.log(app.name, app.typ
 await guild.removeIntegration("INTEGRATION_ID", "Not used anymore");
 ```
 
-Removing a bot also kicks it.
+Removing a bot also kicks it, so be careful with the ID.
 
 ## Audit log
 

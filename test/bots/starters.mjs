@@ -96,7 +96,7 @@ async function checkExtras(folder, ending) {
   // New bots have all that is needed for saving, and older ones hear what to do.
   if (/\.gitignore|aypa@/.test(output)) throw new Error(output);
   writeFileSync(join(folder, ".gitignore"), ".env\n");
-  if (!(await run(folder, creator, "--add", "levels")).includes('Add "data" to the .gitignore file')) throw new Error("no note about .gitignore");
+  if (!(await run(folder, creator, "--add", "levels")).includes('Add "/data" to the .gitignore file')) throw new Error("no note about .gitignore");
   await run(folder, "--test", `test/*.test.${ending}`);
 }
 

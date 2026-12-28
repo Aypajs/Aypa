@@ -85,7 +85,7 @@ import { storageFile } from "aypa/storage";
 storageFile("/var/lib/my-bot/storage.sqlite");
 ```
 
-- **Keep `data` out of Git.** Bots from `yarn create aypa` do that. In others, add `data` to `.gitignore`.
+- **Keep `data` out of Git.** Bots from `yarn create aypa` do that. In others, add `/data` to `.gitignore`.
 - **Hosts that reset the files** with every new version, such as most containers, need a volume for this folder.
 - **Copy it regularly** to another computer. Stop the bot first, or use the way that is shown for [databases](./databases#backups).
 - **Delete what you no longer need.** People may ask you to forget them, and when a bot leaves a server, it has no use for its settings:

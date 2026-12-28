@@ -344,7 +344,7 @@ export class Client extends EventEmitter<ClientEvents> {
         const work = this.#emitAndWait(event);
         options.waitUntil?.(work);
       }
-      return new Response(null, { status: 204 });
+      return new Response(null, { status: 204, headers: { "content-type": "application/json" } });
     }
     if (raw.type === 1) return Response.json({ type: 1 });
     // Handlers answer the same way as with a connection. Discord then expects an empty 202 here.

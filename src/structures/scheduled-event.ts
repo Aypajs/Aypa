@@ -1,8 +1,8 @@
 import type { Client } from "../client.js";
 import { AypaError } from "../errors.js";
-import type { RawScheduledEvent, RawUser } from "../types/index.js";
+import type { RawRecurrenceRule, RawScheduledEvent, RawUser } from "../types/index.js";
 import { imageData } from "./image.js";
-import { type EventRepeat, readRepeat, repeatRule } from "./repeat.js";
+import { type EventRepeat, movedRule, readRepeat, repeatRule } from "./repeat.js";
 import { User } from "./user.js";
 
 const STATUSES = ["scheduled", "active", "completed", "canceled"] as const;
@@ -161,14 +161,18 @@ export async function scheduledEventBody(client: Client, options: EditScheduledE
     throw new AypaError("An event has either a channelId or a location, not both");
   }
   // Another start can be on another day, which the old rule would not fit.
-  const { startsAt = current?.startsAt, repeats = options.startsAt && current?.repeats } = options;
+  const { repeats, startsAt = current?.startsAt } = options;
+  let rule: RawRecurrenceRule | null | undefined;
+  if (repeats === null) rule = null;
+  else if (repeats && startsAt) rule = repeatRule(repeats, startsAt);
+  else if (options.startsAt) rule = movedRule(current?.raw.recurrence_rule, options.startsAt);
   return {
     name: options.name,
     description: options.description,
     scheduled_start_time: options.startsAt?.toISOString(),
     scheduled_end_time: options.endsAt?.toISOString(),
     image: options.image && imageData(options.image),
-    recurrence_rule: repeats && startsAt ? repeatRule(repeats, startsAt) : options.repeats,
+    recurrence_rule: rule,
     ...(location !== undefined && { entity_type: ELSEWHERE, channel_id: cleared, entity_metadata: { location } }),
     ...(channelId !== undefined && {
       entity_type: await isStage(client, channelId) ? IN_STAGE : IN_VOICE,

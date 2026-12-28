@@ -51,7 +51,10 @@ export class Scheduler {
     if (this.registered.has(task.name)) throw new AypaError(`The task "${task.name}" already exists`);
     checkSchedule(task.name, task);
     this.registered.set(task.name, task);
-    this.refresh();
+    if (!this.#active) return;
+    // Only this one, because a reload takes tasks off the list for a moment, and the others keep their time.
+    this.#plan(task);
+    this.#wait();
   }
 
   list(): TaskInfo[] {
@@ -77,11 +80,13 @@ export class Scheduler {
   refresh(): void {
     if (!this.#active) return;
     for (const name of this.#due.keys()) if (!this.registered.has(name)) this.#due.delete(name);
-    for (const [name, task] of this.registered) {
-      const settings = JSON.stringify([task.every, task.at, task.on, task.timeZone]);
-      if (this.#due.get(name)?.settings !== settings) this.#due.set(name, { time: nextRun(task, Date.now()), settings });
-    }
+    for (const task of this.registered.values()) this.#plan(task);
     this.#wait();
+  }
+
+  #plan(task: StoredTask): void {
+    const settings = JSON.stringify([task.every, task.at, task.on, task.timeZone]);
+    if (this.#due.get(task.name)?.settings !== settings) this.#due.set(task.name, { time: nextRun(task, Date.now()), settings });
   }
 
   async run(name: string, asked = true): Promise<void> {
@@ -99,7 +104,7 @@ export class Scheduler {
 
   #wait(): void {
     clearTimeout(this.#timer);
-    const next = Math.min(...[...this.#due.values()].map(({ time }) => time));
+    const next = Math.min(...[...this.#due].filter(([name]) => this.registered.has(name)).map(([, { time }]) => time));
     if (next === Infinity) return;
     // The connection keeps the bot running, not this.
     this.#timer = setTimeout(() => this.#tick(), Math.min(Math.max(next - Date.now(), 0), LONGEST_WAIT)).unref();
@@ -108,8 +113,9 @@ export class Scheduler {
   #tick(): void {
     const now = Date.now();
     for (const [name, due] of this.#due) {
-      if (due.time > now) continue;
-      const task = this.registered.get(name)!;
+      const task = this.registered.get(name);
+      // While its file is loaded again, it is not there. It runs right after that.
+      if (!task || due.time > now) continue;
       due.time = nextRun(task, now);
       if (task.overlaps || !this.#running.has(name)) this.#start(name, () => this.run(name, false));
     }

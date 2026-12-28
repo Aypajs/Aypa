@@ -150,7 +150,7 @@ async function create(target, { language, extras, manager }) {
     "README.md": readme(basename(target), { extras, manager, ending }),
     ".env": "# From the Bot page of https://discord.com/developers/applications\nBOT_TOKEN=\n",
     // Keeps the token out of Git.
-    ".gitignore": "node_modules\n.env\ndata\n",
+    ".gitignore": "node_modules\n.env\n/data\n",
   };
   await mkdir(join(target, "src", "client"), { recursive: true });
   for (const [name, content] of Object.entries(files)) await writeFile(join(target, name), content);
@@ -195,7 +195,7 @@ async function savingSteps(manager) {
   if (!isFrom(installed, [1, 5])) steps.push(paint.command(`${manager === "npm" ? "npm install" : `${manager} add`} aypa@${AYPA}`));
   if (!isFrom(process.versions.node, SAVING)) steps.push(`Install Node.js ${SAVING.join(".")} or newer: https://nodejs.org`);
   const ignored = await readFile(".gitignore", "utf8").catch(() => "");
-  if (!/^\/?data\/?\r?$/m.test(ignored)) steps.push('Add "data" to the .gitignore file. The bot saves things about people in that folder');
+  if (!/^\/?data\/?\r?$/m.test(ignored)) steps.push('Add "/data" to the .gitignore file. The bot saves things about people in that folder');
   return steps;
 }
 

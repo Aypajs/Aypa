@@ -8,6 +8,9 @@ import { checkValue, database } from "./database.js";
 /** How often to start something that ended the whole bot. */
 const MAX_TRIES = 3;
 
+/** The IDs of those that are running in this process. Not in `later()`, because a reload calls that again. */
+const running = new Set<number>();
+
 /** Something that waits for its time. */
 export interface LaterEntry<T> {
   /** To cancel it. */
@@ -54,9 +57,6 @@ export interface Later<T> extends Setup {
  */
 export function later<T>({ name, run }: LaterOptions<T>): Later<T> {
   if (!name) throw new AypaError("A task needs a name");
-  /** Those that are running in this process. */
-  const running = new Set<number>();
-
   const add = (due: number, data: T): LaterEntry<T> => {
     if (!Number.isFinite(due)) throw new AypaError(`"${name}" needs a valid date`);
     checkValue(data, "data");
@@ -72,11 +72,11 @@ export function later<T>({ name, run }: LaterOptions<T>): Later<T> {
   const remove = (id: number) => database().prepare("DELETE FROM later WHERE id = ? AND name = ?").run(id, name).changes > 0;
 
   const runOne = async (client: Client, { tries, ...entry }: LaterEntry<T> & { tries: number }): Promise<void> => {
+    // If the bot ends in the middle, it runs again after the start. If this cannot be saved, it stays for the next time.
+    database().prepare("UPDATE later SET tries = tries + 1 WHERE id = ?").run(entry.id);
     running.add(entry.id);
     try {
       if (tries >= MAX_TRIES) throw new AypaError(`"${name}" was started ${tries} times without coming to an end, so Aypa leaves it out`);
-      // If the bot ends in the middle, it runs again after the start.
-      database().prepare("UPDATE later SET tries = tries + 1 WHERE id = ?").run(entry.id);
       await run(client, entry.data, entry);
     } catch (error) {
       client.emit("error", toError(error));

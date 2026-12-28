@@ -127,6 +127,12 @@ test("repeating events: made, moved, changed and stopped", async (t) => {
   assert.equal(event.repeats, null);
   await event.edit({ startsAt });
   assert.equal("recurrence_rule" in last(), false);
+  // Pairs of days that only Discord's own window offers stay the same when the event moves.
+  for (const days of [[4, 5], [1, 2, 3, 4, 5]]) {
+    const own = new ScheduledEvent(bot.client, { id: "31", guild_id: bot.guildId, recurrence_rule: { frequency: 3, interval: 1, by_weekday: days, start: "x", end: null, count: null } });
+    await own.edit({ startsAt });
+    assert.deepEqual(last().recurrence_rule, { start: startsAt.toISOString(), frequency: 3, interval: 1, by_weekday: days });
+  }
   for (const [frequency, by_weekday, name] of [[3, null, "daily"], [3, [6, 0], "weekends"], [3, [1, 2, 3, 4, 5], "weekdays"], [0, null, "yearly"]]) {
     assert.equal(new ScheduledEvent(bot.client, { recurrence_rule: { frequency, interval: 1, by_weekday } }).repeats, name);
   }
