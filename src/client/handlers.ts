@@ -210,10 +210,10 @@ export class Handlers {
       const forUser = error instanceof UserError;
       if (!forUser || !interaction) this.#report(error);
       // Someone who already got an answer does not need to know that something failed after it.
-      if (!interaction || (interaction.answered && !forUser)) return;
+      if (!interaction || (interaction.unanswered.answered && !forUser)) return;
       try {
         const message = this.#errorReply(toError(error), interaction);
-        if (message) await interaction.notify(message);
+        if (message) await interaction.unanswered.notify(message);
       } catch (failure) {
         // The interaction may have run out or been answered elsewhere, which is often why the handler failed.
         const expected = failure instanceof DiscordAPIError && CANNOT_REPLY.has(failure.code);

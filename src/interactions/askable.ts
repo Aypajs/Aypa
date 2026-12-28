@@ -15,6 +15,8 @@ export interface AskOptions<F extends FormFields> extends Omit<FormOptions<F>, "
 export abstract class AskableInteraction<
   Raw extends RawCommandInteraction | RawComponentInteraction = RawCommandInteraction | RawComponentInteraction,
 > extends ReplyableInteraction<Raw> {
+  #form: FormInteraction | undefined;
+
   /**
    * Opens the Activity of your app, a game or website inside Discord. This has to be the first response.
    * Turn on Activities for the app in the Discord developer portal first.
@@ -37,6 +39,12 @@ export abstract class AskableInteraction<
     const id = `aypa:form:${this.id}`;
     await this.showForm({ ...form, id });
     const submitted = await this.context.client.waiters.wait<[FormInteraction]>(`form:${id}`, { seconds });
+    this.#form = submitted as FormInteraction | undefined;
     return submitted as SubmittedForm<F> | undefined;
+  }
+
+  /** After someone sent a form, they wait for an answer to that. @internal */
+  override get unanswered(): ReplyableInteraction {
+    return this.#form ?? this;
   }
 }

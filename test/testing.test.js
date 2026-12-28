@@ -155,6 +155,26 @@ test("clicks, menus and forms", async (t) => {
   assert.equal(reply.buttons.length, 0);
 });
 
+test("errors after a form answer the form", async (t) => {
+  const bot = await start(t, (client) => {
+    client.command({
+      name: "ask",
+      description: "d",
+      async run(i) {
+        const form = await i.askForm({ title: "t", fields: { how: { label: "How" } } });
+        if (form.fields.how === "answered") await form.reply("Thanks");
+        if (form.fields.how !== "broken") throw new UserError("No.");
+        throw new Error("broken");
+      },
+    });
+  });
+  const ask = async (how) => bot.submit(await bot.command("ask"), { how });
+  assert.equal((await ask("x")).content, "No.");
+  assert.deepEqual((await ask("answered")).followUps.map(({ content }) => content), ["No."]);
+  await assert.rejects(ask("broken"), /broken/);
+  assert.match(JSON.stringify(bot.requests.at(-1).body), /Something went wrong/);
+});
+
 test("questions and pages, and people who do not answer", async (t) => {
   const bot = await start(t, (client) => {
     client.command({

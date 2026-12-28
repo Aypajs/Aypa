@@ -240,6 +240,11 @@ export abstract class ReplyableInteraction<Raw extends RawInteraction = RawInter
     return this.wrap(raw);
   }
 
+  /** What the person waits for if the handler fails now. @internal */
+  get unanswered(): ReplyableInteraction {
+    return this;
+  }
+
   /** Shows a message in whichever way is still possible, and privately unless `defer()` was public. @internal */
   async notify(message: string | ReplyOptions): Promise<void> {
     const { ephemeral = true, ...options }: ReplyOptions = typeof message === "string" ? { content: message } : message;
