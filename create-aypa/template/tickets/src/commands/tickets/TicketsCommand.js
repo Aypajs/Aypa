@@ -1,5 +1,5 @@
 import { button, command, component, form, row, UserError } from "aypa";
-import { findTicket, ticketName, writeLog } from "../../utils/tickets.js";
+import { copyOf, findTicket, ticketName, writeLog } from "../../utils/tickets.js";
 
 // The IDs of the buttons carry the settings, so the bot needs no database: ticket:open:<team>:<log>
 export default [
@@ -10,10 +10,10 @@ export default [
     guildOnly: true,
     defaultMemberPermissions: ["ManageGuild"],
     // ManageThreads closes tickets. MentionEveryone lets the bot mention the team, which adds them to the thread.
-    botPermissions: ["SendMessages", "CreatePrivateThreads", "SendMessagesInThreads", "ManageThreads", "MentionEveryone"],
+    botPermissions: ["SendMessages", "ReadMessageHistory", "CreatePrivateThreads", "SendMessagesInThreads", "ManageThreads", "MentionEveryone"],
     options: {
       team: { type: "role", description: "Who answers the tickets", required: true },
-      log: { type: "channel", description: "Where to write who opens and closes tickets", channelTypes: ["text"] },
+      log: { type: "channel", description: "Where to write who opens and closes tickets, with a copy of closed ones", channelTypes: ["text"] },
     },
     async run(interaction, { team, log }) {
       await interaction.reply({
@@ -63,7 +63,14 @@ export default [
       components: [row(button({ id: `ticket:reopen:${logId}`, label: "Open again" }))],
     });
     await thread.edit({ archived: true, locked: true });
-    await writeLog(interaction, logId, `${interaction.user} closed ${thread}.`);
+    if (!logId) return;
+    const text = `${interaction.user} closed ${thread}.`;
+    try {
+      await writeLog(interaction, logId, text, [await copyOf(thread)]);
+    } catch (error) {
+      await writeLog(interaction, logId, `${text} I could not save a copy, and may need to attach files here.`);
+      throw error;
+    }
   }),
 
   component("ticket:reopen:*", async (interaction, logId) => {

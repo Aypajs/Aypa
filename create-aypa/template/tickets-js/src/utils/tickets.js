@@ -15,7 +15,24 @@ export function findTicket({ client, channelId, user }) {
 }
 
 /** Writes to the log channel, if the team wants one. */
-export async function writeLog({ client }, logId, text) {
+export async function writeLog({ client }, logId, text, files = []) {
   // Without any notifications.
-  if (logId) await client.sendMessage(logId, { content: text, allowedMentions: { users: [], roles: [] } });
+  if (logId) await client.sendMessage(logId, { content: text, files, allowedMentions: { users: [], roles: [] } });
+}
+
+/** Everything that was written in a ticket, as a text file. */
+export async function copyOf(thread) {
+  const messages = [];
+  for (let page; !page || page.length === 100; ) {
+    const last = messages.at(-1);
+    page = await thread.fetchMessages({ limit: 100, ...(last && { before: last.id }) });
+    messages.push(...page);
+  }
+  const lines = messages.reverse().map(({ createdAt, author, content, attachments }) => {
+    const files = attachments.map(({ filename, url }) => `\n  File: ${filename} ${url}`).join("");
+    return `[${createdAt.toISOString().slice(0, 16).replace("T", " ")}] ${author.tag}: ${content || (files ? "" : "(no text)")}${files}`;
+  });
+  const isHidden = messages.some(({ author, content, attachments, raw }) => !author.bot && !content && !attachments.length && !raw.sticker_items?.length);
+  if (isHidden) lines.unshift("The texts of members are missing. Turn on the Message Content Intent on the Bot page of https://discord.com/developers/applications\n");
+  return { name: `${thread.name.replace(/[^\p{L}\p{N}]+/gu, "-")}.txt`, data: `${thread.name} (times are in UTC)\n\n${lines.join("\n")}\n` };
 }
