@@ -12,10 +12,24 @@ import type { Sticker } from "./structures/sticker.js";
 import { VoiceState } from "./structures/voice.js";
 import type { GatewayEvents, RawChannel, RawEmoji, RawGuild, RawMember, RawPresence, RawRole, RawSticker, RawVoiceState } from "./types/index.js";
 
+/** Which members to remember. */
+export interface MemberCacheOptions {
+  /** How many to remember in each server. Those that did nothing for the longest time are forgotten first. */
+  limit?: number;
+  /** Return false for members that should not be remembered. */
+  filter?: (member: Member) => boolean;
+}
+
+/** Something that Aypa remembers unless a bot leaves it out. */
+export type CachePart = "emojis" | "stickers" | "threads";
+
 /** What to remember besides servers, channels and roles. These need much more memory, so they are off by default. */
 export interface CacheOptions {
-  /** Remember members, for `guild.members` and the `old` ones in events. Needs the `guilds` and `guildMembers` intents. */
-  members?: boolean;
+  /**
+   * Remember members, for `guild.members` and the `old` ones in events. Large bots can choose which:
+   * `{ limit: 1000 }`. The bot itself is always remembered. Needs the `guilds` and `guildMembers` intents.
+   */
+  members?: boolean | MemberCacheOptions;
   /**
    * How many of the last messages to remember in each channel, for `channel.messages` and for what a
    * message said before it was edited or deleted. Needs the `guildMessages` or `directMessages` intent,
@@ -24,10 +38,14 @@ export interface CacheOptions {
   messages?: number;
   /** Remember who is online and what they do, for `member.presence`. Needs the `guilds` and `guildPresences` intents. */
   presences?: boolean;
+  /** What not to remember, to save memory: `["emojis", "stickers", "threads"]`. `guild.emojis` is then empty, for example. */
+  leaveOut?: readonly CachePart[];
 }
 
 /** How many channels to remember messages of when Discord does not tell us that a channel is gone. */
 const UNKNOWN_CHANNELS = 1000;
+
+const PARTS: readonly CachePart[] = ["emojis", "stickers", "threads"];
 
 /** For servers and channels that nothing is remembered of. */
 const NOTHING: ReadonlyMap<string, never> = new Map<string, never>();
@@ -49,10 +67,17 @@ export class Cache {
   /** Channels with messages that are not in `channels`, such as direct messages. The one used last is at the end. */
   readonly #unknownChannels = new Set<string>();
   readonly #messageLimit: number;
+  readonly #memberLimit: number;
+  readonly #memberFilter: ((member: Member) => boolean) | undefined;
+  readonly #leftOut: ReadonlySet<CachePart>;
 
   constructor(client: Client, options: boolean | CacheOptions) {
-    const { members = false, messages = 0, presences = false } = typeof options === "object" ? options : {};
+    const { members = false, messages = 0, presences = false, leaveOut = [] } = typeof options === "object" ? options : {};
     if (!Number.isInteger(messages) || messages < 0) throw new AypaError(`"cache.messages" has to be a whole number, got ${messages}`);
+    const { limit = Infinity, filter } = typeof members === "object" ? members : {};
+    if (limit !== Infinity && !(Number.isInteger(limit) && limit > 0)) throw new AypaError(`"cache.members.limit" has to be a whole number above 0, got ${limit}`);
+    const unknown = leaveOut.find((part) => !PARTS.includes(part));
+    if (unknown !== undefined) throw new AypaError(`"cache.leaveOut" can only have ${PARTS.join(", ")}, got "${unknown}"`);
     const need = (what: string, ...intents: IntentName[]) => {
       const missing = intents.filter((name) => !client.hasIntent(name));
       if (missing.length) throw new AypaError(`Remembering ${what} needs the ${missing.join(" and ")} intent${missing.length > 1 ? "s" : ""}`);
@@ -67,6 +92,9 @@ export class Cache {
     this.#members = members ? new Map() : undefined;
     this.#presences = presences ? new Map() : undefined;
     this.#messageLimit = messages;
+    this.#memberLimit = limit;
+    this.#memberFilter = filter;
+    this.#leftOut = new Set(leaveOut);
   }
 
   /** Whether it is worth asking Discord for presences. */
@@ -90,13 +118,29 @@ export class Cache {
   setMember(guildId: string, raw: Partial<RawMember> & Pick<RawMember, "user">): { member: Member; old: Member | undefined } {
     const old = this.membersOf(guildId).get(raw.user.id);
     const member = new Member(this.#client, guildId, { ...old?.raw, ...raw } as RawMember);
-    if (this.#members && this.guilds.has(guildId)) inner(this.#members, guildId).set(member.id, member);
+    if (this.#members && this.guilds.has(guildId)) this.#keepMember(inner(this.#members, guildId), member);
     return { member, old };
+  }
+
+  #keepMember(members: Map<string, Member>, member: Member): void {
+    const isMe = this.#client.isMe(member.id);
+    // Taken out first, so that the ones that did something last are at the end.
+    members.delete(member.id);
+    if (isMe || !this.#memberFilter || this.#memberFilter(member)) members.set(member.id, member);
+    if (members.size <= this.#memberLimit) return;
+    for (const id of members.keys()) {
+      if (this.#client.isMe(id)) continue;
+      members.delete(id);
+      break;
+    }
   }
 
   /** For members that come along with something else. */
   meetMember(guildId: string | undefined, raw: RawMember): void {
-    if (this.#members && guildId && !this.membersOf(guildId).has(raw.user.id)) this.setMember(guildId, raw);
+    const members = guildId && this.#members?.get(guildId);
+    const known = members && members.get(raw.user.id);
+    if (known) this.#keepMember(members, known);
+    else if (this.#members && guildId) this.setMember(guildId, raw);
   }
 
   /** Forgets a member who left. */
@@ -150,6 +194,7 @@ export class Cache {
   addGuild(data: GatewayEvents["GUILD_CREATE"]): Guild {
     // Taken out, so that large servers do not stay in memory with all their members.
     const { channels, threads, members, presences, voice_states, stage_instances, guild_scheduled_events, ...raw } = data;
+    this.#strip(raw);
     // Discord sends this again after an outage or a lost session. The messages are still good then.
     const before = this.#dropGuild(raw.id);
     const own = new Map<string, Channel>();
@@ -158,7 +203,7 @@ export class Cache {
       voice.set(state.user_id, new VoiceState(this.#client, raw.id, state));
     }
     const guild = new Guild(this.#client, raw, own, raw.member_count, voice);
-    for (const channel of [...channels, ...threads]) {
+    for (const channel of [...channels, ...(this.#leftOut.has("threads") ? [] : threads)]) {
       own.set(channel.id, new Channel(this.#client, { ...channel, guild_id: raw.id }));
     }
     if (this.#enabled) {
@@ -171,11 +216,18 @@ export class Cache {
     return guild;
   }
 
-  updateGuild(raw: RawGuild): Guild {
+  updateGuild(data: RawGuild): Guild {
+    const raw = this.#strip({ ...data });
     const old = this.guilds.get(raw.id);
     const guild = new Guild(this.#client, raw, old?.channels, old?.memberCount, old?.voiceStates);
     if (old) this.guilds.set(raw.id, guild);
     return guild;
+  }
+
+  #strip<T extends RawGuild>(raw: T): T {
+    if (this.#leftOut.has("emojis")) raw.emojis = [];
+    if (this.#leftOut.has("stickers")) raw.stickers = [];
+    return raw;
   }
 
   removeGuild(id: string): Guild | undefined {
@@ -200,7 +252,7 @@ export class Cache {
 
   setChannel(raw: RawChannel): Channel {
     const channel = new Channel(this.#client, raw);
-    const siblings = this.#channelsOf(raw.guild_id);
+    const siblings = channel.isThread && this.#leftOut.has("threads") ? undefined : this.#channelsOf(raw.guild_id);
     if (siblings) {
       siblings.set(raw.id, channel);
       this.channels.set(raw.id, channel);
@@ -243,7 +295,7 @@ export class Cache {
 
   /** Returns the emojis from before, if the server is cached. */
   setEmojis(guildId: string, emojis: RawEmoji[]): Emoji[] | undefined {
-    const guild = this.guilds.get(guildId);
+    const guild = this.#leftOut.has("emojis") ? undefined : this.guilds.get(guildId);
     const old = guild?.emojis;
     if (guild) guild.raw.emojis = emojis;
     return old;
@@ -251,7 +303,7 @@ export class Cache {
 
   /** Returns the stickers from before, if the server is cached. */
   setStickers(guildId: string, stickers: RawSticker[]): Sticker[] | undefined {
-    const guild = this.guilds.get(guildId);
+    const guild = this.#leftOut.has("stickers") ? undefined : this.guilds.get(guildId);
     const old = guild?.stickers;
     if (guild) guild.raw.stickers = stickers;
     return old;

@@ -1,12 +1,13 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { AypaError, DiscordAPIError, RateLimitError } from "../errors.js";
+import { RequestLimit } from "../limits.js";
+import type { ProcessLink } from "../processes/link.js";
 import { type Simulation, testMode } from "../test-mode.js";
 import { parseRoute } from "./route.js";
 
 /** Keep in sync with package.json. */
-const VERSION = "1.2.0";
+const VERSION = "1.3.0";
 const USER_AGENT = `DiscordBot (https://github.com/Aypajs/Aypa, ${VERSION})`;
-const GLOBAL_LIMIT = 50;
 const MAX_TIMER = 2 ** 31 - 1;
 
 /** A file to send. */
@@ -69,6 +70,8 @@ interface Lane {
   /** True until the first response of the current window arrives. */
   fresh: boolean;
   timer?: NodeJS.Timeout;
+  /** Whether it waits for the bot's other processes. */
+  asking?: boolean;
 }
 
 /** Sends requests to Discord's HTTP API, staying within its rate limits. */
@@ -82,9 +85,9 @@ export class Rest {
   /** Route -> the bucket ID Discord reported for it. */
   readonly #buckets = new Map<string, string>();
   #sweepAt = 1000;
-  #globalRemaining = GLOBAL_LIMIT;
-  #globalResetAt = 0;
-  #globalBlockedUntil = 0;
+  readonly #limit = new RequestLimit();
+  /** Asks for every request if the bot runs in several processes, because they share the limit. */
+  #link: ProcessLink | undefined;
   #simulation: Pick<Simulation, "request"> | undefined;
 
   constructor(token: string | undefined, options: RestOptions = {}) {
@@ -99,6 +102,12 @@ export class Rest {
   /** Answers all requests in tests. @internal */
   simulate(simulation: Pick<Simulation, "request">): void {
     this.#simulation = simulation;
+  }
+
+  /** Shares the limit with the bot's other processes. @internal */
+  share(link: ProcessLink): void {
+    this.#link = link;
+    link.onBlocked = (ms) => this.#limit.block(ms);
   }
 
   /** Reads something. */
@@ -196,8 +205,8 @@ export class Rest {
   }
 
   /** Sends as many queued requests as the limits allow, then schedules itself for the rest. */
-  #drain(lane: Lane): void {
-    if (lane.timer) return;
+  #drain(lane: Lane, allowed = false): void {
+    if (lane.timer || lane.asking) return;
     while (lane.queue.length) {
       const job = lane.queue[0]!;
       const now = performance.now();
@@ -207,7 +216,7 @@ export class Rest {
         lane.fresh = true;
       }
 
-      let wait = job.global ? this.#globalWait(now) : 0;
+      let wait = job.global ? this.#limit.wait(now) : 0;
       if (lane.remaining <= 0) {
         if (lane.resetAt !== Infinity) wait = Math.max(wait, lane.resetAt - now);
         else if (lane.inflight > 0) return; // The pending response drains the lane again.
@@ -224,21 +233,25 @@ export class Rest {
         return;
       }
 
+      if (job.global && this.#link && !allowed) {
+        void this.#askToSend(lane, this.#link);
+        return;
+      }
+      allowed = false;
       lane.queue.shift();
       lane.remaining--;
       lane.inflight++;
-      if (job.global) this.#globalRemaining--;
+      if (job.global) this.#limit.take();
       void this.#send(lane, job);
     }
   }
 
-  #globalWait(now: number): number {
-    if (now < this.#globalBlockedUntil) return this.#globalBlockedUntil - now;
-    if (now >= this.#globalResetAt) {
-      this.#globalRemaining = GLOBAL_LIMIT;
-      this.#globalResetAt = now + 1000;
-    }
-    return this.#globalRemaining > 0 ? 0 : this.#globalResetAt - now;
+  async #askToSend(lane: Lane, link: ProcessLink): Promise<void> {
+    lane.asking = true;
+    await link.request();
+    lane.asking = false;
+    // The limits may have changed in the meantime, so everything is checked again.
+    this.#drain(lane, true);
   }
 
   async #send(lane: Lane, job: Job): Promise<void> {
@@ -259,13 +272,14 @@ export class Rest {
       const body = data as { retry_after?: number; global?: boolean } | string | undefined;
       const json = typeof body === "object" ? body : undefined;
       const seconds = json?.retry_after ?? Number(response.headers.get("retry-after") ?? 1);
-      const until = performance.now() + (Number.isFinite(seconds) ? seconds : 1) * 1000;
+      const wait = (Number.isFinite(seconds) ? seconds : 1) * 1000;
       // A 429 without Discord's JSON body comes from Cloudflare and covers everything.
       if (json?.global || !json) {
-        this.#globalBlockedUntil = Math.max(this.#globalBlockedUntil, until);
+        this.#limit.block(wait);
+        this.#link?.blocked(wait);
       } else {
         lane.remaining = 0;
-        lane.resetAt = until;
+        lane.resetAt = performance.now() + wait;
         lane.fresh = false;
       }
       lane.queue.unshift(job);

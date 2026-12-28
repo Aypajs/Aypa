@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { once } from "node:events";
 import { inspect } from "node:util";
 import { Client, GatewayError, Message } from "../dist/index.js";
 import { fake, until } from "./fake.js";
@@ -98,6 +99,7 @@ test("all", { concurrency: true }, async (t) => {
     run("resumes after drop", {}, async (s, c) => {
       await c.connect();
       s.conns[0].send(0, msg(), 7, "MESSAGE_CREATE");
+      await once(c, "messageCreate");
       s.conns[0].ws.terminate();
       await until(() => s.conns[1]?.got.length);
       assert.deepEqual(s.conns[1].got[0], { op: 6, d: { token: "tok", session_id: "sess1", seq: 7 } });

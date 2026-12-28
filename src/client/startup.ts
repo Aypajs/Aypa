@@ -50,6 +50,16 @@ export class Startup {
     return isGone;
   }
 
+  /** How many of the bot's servers each connection has. */
+  countByShard(total: number): Map<number, number> {
+    const counts = new Map<number, number>();
+    for (const id of this.#guildIds) {
+      const shard = shardOf(id, total);
+      counts.set(shard, (counts.get(shard) ?? 0) + 1);
+    }
+    return counts;
+  }
+
   /** Returns whether the server is new. */
   add(guildId: string): boolean {
     const added = !this.#guildIds.has(guildId);

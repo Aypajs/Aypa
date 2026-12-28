@@ -3,7 +3,7 @@
  *
  * @module aypa
  */
-export type { CacheOptions } from "./cache.js";
+export type { CacheOptions, CachePart, MemberCacheOptions } from "./cache.js";
 export { Client, type ClientOptions, type EditProfileOptions } from "./client.js";
 export type {
   AddedReaction,
@@ -27,6 +27,7 @@ export type {
 export type { ErrorReply, InteractionHandler } from "./client/handlers.js";
 export { command, component, event, type EventOptions, form, type Setup } from "./commands/folder.js";
 export type { Plugin } from "./plugin.js";
+export type { AskProcessesOptions, Processes } from "./processes/processes.js";
 export type {
   AttachmentOption,
   Autocomplete,
@@ -74,7 +75,7 @@ export { AypaError, CooldownError, DiscordAPIError, GatewayError, RateLimitError
 export type { DisconnectInfo } from "./gateway/gateway.js";
 export { type ImageOptions, imageURL, time, type TimeStyle } from "./format.js";
 export { Intents, type IntentName } from "./gateway/intents.js";
-export type { ShardOptions } from "./gateway/shards.js";
+export type { Connection, ShardOptions } from "./gateway/shards.js";
 export type { StatusOptions } from "./gateway/status.js";
 export {
   AutocompleteInteraction,

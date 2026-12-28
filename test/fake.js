@@ -1,5 +1,21 @@
 import http from "node:http";
+import { constants, createDeflate } from "node:zlib";
 import { WebSocketServer } from "ws";
+
+/** Sends packets the way Discord compresses them: as one long stream, with every packet flushed. */
+function compressed(ws) {
+  const stream = createDeflate({ level: 6 });
+  let chunks = [];
+  stream.on("data", (chunk) => chunks.push(chunk));
+  return (op, d, s = null, t = null) => {
+    stream.write(JSON.stringify({ op, d, s, t }));
+    stream.flush(constants.Z_SYNC_FLUSH, () => {
+      ws.send(Buffer.concat(chunks));
+      chunks = [];
+    });
+  };
+}
+
 export async function fake(handler = () => {}, opts = {}) {
   const conns = [],
     requests = [];
@@ -29,6 +45,7 @@ export async function fake(handler = () => {}, opts = {}) {
       got: [],
       send: (op, d, s = null, t = null) => ws.send(JSON.stringify({ op, d, s, t })),
     };
+    if (req.url.includes("compress=zlib-stream")) c.send = compressed(ws);
     conns.push(c);
     c.send(10, { heartbeat_interval: opts.interval ?? 45000 });
     ws.on("message", (m) => {

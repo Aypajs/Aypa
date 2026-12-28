@@ -1,4 +1,6 @@
 import { AypaError, DiscordAPIError, GatewayError } from "../errors.js";
+import { LoginQueue } from "../limits.js";
+import type { ProcessLink } from "../processes/link.js";
 import type { Rest } from "../rest/rest.js";
 
 /** What `GET /gateway/bot` returns. */
@@ -9,27 +11,19 @@ export interface GatewayInfo {
   session_start_limit: { remaining: number; reset_after: number; max_concurrency: number };
 }
 
-/** Discord allows one identify per 5 seconds in each of `max_concurrency` groups. */
-const IDENTIFY_INTERVAL = 5_000;
 const INFO_LIFETIME = 5_000;
-
-/** Connections that have to log in one after another. */
-interface Group {
-  waiting: Set<() => void>;
-  /** When the next one may log in. */
-  next: number;
-  timer: NodeJS.Timeout | undefined;
-}
 
 /** Keeps the logins of all connections within Discord's limits. */
 export class Logins {
   readonly #rest: Rest;
+  /** The queue of all processes, if there are several. */
+  readonly #link: ProcessLink | undefined;
+  readonly #queue = new LoginQueue();
   #info: { value: Promise<GatewayInfo>; at: number } | undefined;
-  #concurrency = 1;
-  readonly #groups = new Map<number, Group>();
 
-  constructor(rest: Rest) {
+  constructor(rest: Rest, link: ProcessLink | undefined) {
     this.#rest = rest;
+    this.#link = link;
   }
 
   /** Shared by connections that open together, until one of them logs in. */
@@ -45,47 +39,19 @@ export class Logins {
     return this.#info.value;
   }
 
-  /**
-   * Calls `identify` as soon as Discord allows this connection to log in, in the order they asked.
-   * Returns a function that gives up the place in the queue.
-   */
+  /** Calls `identify` when it is this connection's turn. Returns a function that gives up its place. */
   queue(shard: number, identify: () => void): () => void {
-    const id = shard % this.#concurrency;
-    const group = this.#groups.get(id) ?? { waiting: new Set(), next: 0, timer: undefined };
-    this.#groups.set(id, group);
-    group.waiting.add(identify);
-    this.#advance(group);
-    return () => {
-      group.waiting.delete(identify);
-      if (group.waiting.size) return;
-      clearTimeout(group.timer);
-      group.timer = undefined;
-    };
-  }
-
-  #advance(group: Group): void {
-    const [first] = group.waiting;
-    if (!first || group.timer) return;
-    const wait = group.next - performance.now();
-    if (wait > 0) {
-      group.timer = setTimeout(() => {
-        group.timer = undefined;
-        this.#advance(group);
-      }, wait);
-      return;
-    }
-    group.waiting.delete(first);
-    group.next = performance.now() + IDENTIFY_INTERVAL;
-    // The number of logins that are left has changed.
-    this.#info = undefined;
-    first();
-    this.#advance(group);
+    return (this.#link ?? this.#queue).add(shard, () => {
+      // The number of logins that are left has changed.
+      this.#info = undefined;
+      identify();
+    });
   }
 
   async #fetch(): Promise<GatewayInfo> {
     try {
       const info = await this.#rest.get<GatewayInfo>("/gateway/bot");
-      this.#concurrency = Math.max(1, info.session_start_limit.max_concurrency);
+      this.#queue.concurrency = Math.max(1, info.session_start_limit.max_concurrency);
       return info;
     } catch (error) {
       if (error instanceof DiscordAPIError && error.status === 401) {

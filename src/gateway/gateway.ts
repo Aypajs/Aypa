@@ -1,5 +1,6 @@
 import { AypaError, GatewayError } from "../errors.js";
 import type { GatewayPacket } from "../types/index.js";
+import { Inflater } from "./inflater.js";
 import { type IntentName, Intents } from "./intents.js";
 import { REQUEST_MEMBERS } from "./members.js";
 import { loginLimitError, type Logins } from "./logins.js";
@@ -75,13 +76,18 @@ export class Gateway {
   readonly #shard: Shard;
   readonly #logins: Logins;
   readonly #handlers: GatewayHandlers;
+  readonly #compress: boolean;
   #running = false;
   /** Changes on every connection attempt, so that stale async work can be ignored. */
   #attemptId = 0;
   #ws: WebSocket | undefined;
+  /** Unpacks what the socket receives. Only with compression. */
+  #inflater: Inflater | undefined;
   #session: { id: string; url: string } | undefined;
   #seq: number | null = null;
   #acked = true;
+  #beatAt = 0;
+  #latency: number | undefined;
   #failures = 0;
   /** Whether Discord accepts commands: after READY or RESUMED, until the connection drops. */
   #online = false;
@@ -96,6 +102,8 @@ export class Gateway {
   #requestTimes: number[] = [];
   #requestTimer: NodeJS.Timeout | undefined;
   #heartbeat: NodeJS.Timeout | undefined;
+  /** Sends a heartbeat now, and the next one an interval later. */
+  #beat: (() => void) | undefined;
   #handshake: NodeJS.Timeout | undefined;
   /** Leaves the login queue. */
   #leaveQueue: (() => void) | undefined;
@@ -103,11 +111,12 @@ export class Gateway {
   /** Settles the promise returned by connect(); undefined once settled. */
   #pending: { resolve(): void; reject(error: Error): void } | undefined;
 
-  constructor(token: string, intents: number, shard: Shard, logins: Logins, handlers: GatewayHandlers) {
+  constructor(token: string, intents: number, shard: Shard, logins: Logins, compress: boolean, handlers: GatewayHandlers) {
     this.#token = token;
     this.#intents = intents;
     this.#shard = shard;
     this.#logins = logins;
+    this.#compress = compress;
     this.#handlers = handlers;
   }
 
@@ -171,6 +180,16 @@ export class Gateway {
     return this.#shard;
   }
 
+  get state(): "connecting" | "ready" | "reconnecting" {
+    if (this.#online) return "ready";
+    return this.#pending ? "connecting" : "reconnecting";
+  }
+
+  /** Milliseconds until Discord answered the last heartbeat. */
+  get latency(): number | undefined {
+    return this.#latency;
+  }
+
   /** Sends the latest presence if Discord does not have it yet, as soon as the rate limit allows. */
   #syncPresence(): void {
     if (!this.#online || this.#presenceTimer || this.#presence === this.#sentPresence) return;
@@ -209,8 +228,11 @@ export class Gateway {
     this.#requestTimes = [];
     for (const { resolve } of this.#requests.splice(0)) resolve(false);
     this.#online = false;
+    this.#latency = undefined;
     const ws = this.#ws;
     this.#ws = undefined;
+    this.#inflater?.close();
+    this.#inflater = undefined;
     // Any code except 1000 and 1001 keeps the session resumable.
     ws?.close(code);
   }
@@ -287,13 +309,27 @@ export class Gateway {
     const target = new URL(url);
     target.searchParams.set("v", "10");
     target.searchParams.set("encoding", "json");
+    if (this.#compress) target.searchParams.set("compress", "zlib-stream");
     const ws = new WebSocket(target);
     this.#ws = ws;
     this.#acked = true;
     this.#expectAnswer();
-    ws.onmessage = (event) => {
-      if (ws === this.#ws) this.#receive(JSON.parse(event.data as string) as ReceivedPacket);
+    // Packets of an old connection are left out. Discord sends them again when the session is resumed.
+    const read = (text: string) => {
+      if (ws === this.#ws) this.#receive(JSON.parse(text) as ReceivedPacket);
     };
+    if (this.#compress) {
+      const inflater = new Inflater(read, () => {
+        if (ws === this.#ws) this.#reconnect(null, "Discord sent data that could not be unpacked");
+      });
+      this.#inflater = inflater;
+      ws.binaryType = "arraybuffer";
+      ws.onmessage = (event) => {
+        if (ws === this.#ws) inflater.write(event.data as ArrayBuffer);
+      };
+    } else {
+      ws.onmessage = (event) => read(event.data as string);
+    }
     ws.onclose = (event) => {
       if (ws === this.#ws) this.#closed(event.code, event.reason);
     };
@@ -351,6 +387,8 @@ export class Gateway {
         this.#login();
         break;
       case 11:
+        // Discord may also ask for heartbeats, whose answers say nothing about the last one.
+        if (!this.#acked) this.#latency = Math.round(performance.now() - this.#beatAt);
         this.#acked = true;
         break;
     }
@@ -364,9 +402,12 @@ export class Gateway {
         return;
       }
       this.#acked = false;
+      this.#beatAt = performance.now();
       this.#send(1, this.#seq);
+      clearTimeout(this.#heartbeat);
       this.#heartbeat = setTimeout(beat, interval);
     };
+    this.#beat = beat;
     this.#heartbeat = setTimeout(beat, interval * Math.random());
   }
 
@@ -397,6 +438,8 @@ export class Gateway {
       this.#failures = 0;
       this.#online = true;
       this.#syncPresence();
+      // Measures the latency right away, instead of up to 41 seconds later.
+      if (this.#acked) this.#beat?.();
       if (packet.t === "READY") {
         this.#session = { id: packet.d.session_id, url: packet.d.resume_gateway_url };
       }

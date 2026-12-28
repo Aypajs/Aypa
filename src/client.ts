@@ -13,12 +13,14 @@ import { emojiSegment } from "./components/emoji.js";
 import { AypaError, toError } from "./errors.js";
 import { type IntentName, Intents, resolveIntents } from "./gateway/intents.js";
 import { MemberRequests, REQUEST_MEMBERS } from "./gateway/members.js";
-import { type Shard, type ShardOptions, Shards } from "./gateway/shards.js";
+import { type Connection, type Shard, type ShardOptions, Shards } from "./gateway/shards.js";
 import { presenceBody, type StatusOptions } from "./gateway/status.js";
 import type { ComponentInteraction } from "./interactions/component.js";
 import type { FormInteraction } from "./interactions/form.js";
 import { serve, type SignatureCheck, signatureCheck } from "./interactions/web.js";
 import type { Plugin } from "./plugin.js";
+import { isLinked, linkProcess, type ProcessLink } from "./processes/link.js";
+import { Processes } from "./processes/processes.js";
 import { Rest, type RestOptions } from "./rest/rest.js";
 import { segment } from "./rest/route.js";
 import { Channel } from "./structures/channel.js";
@@ -100,6 +102,10 @@ export interface ClientOptions {
   cache?: boolean | CacheOptions;
   /** How many connections to use. Only bots in many servers need more than one. Default: "auto". */
   shards?: ShardOptions;
+  /**
+   * Receive events compressed. Needs much less traffic, but more processor time and memory. Default: false.
+   */
+  compress?: boolean;
   /** How requests to Discord are made. */
   rest?: RestOptions;
 }
@@ -132,6 +138,10 @@ export interface EditProfileOptions {
 export class Client extends EventEmitter<ClientEvents> {
   /** Direct access to every Discord API endpoint. */
   readonly rest: Rest;
+  /** The processes this bot runs in, to ask them something. See `startProcesses()`. */
+  readonly processes: Processes;
+  /** Only set if `startProcesses()` started this process. */
+  readonly #link: ProcessLink | undefined;
   readonly #shards: Shards;
   /** @internal */
   declare readonly allowedMentions: AllowedMentions | undefined;
@@ -170,23 +180,32 @@ export class Client extends EventEmitter<ClientEvents> {
     const cache = new Cache(this, options.cache ?? true);
     Object.defineProperty(this, "cache", { value: cache });
     this.rest = new Rest(clean, options.rest);
+    this.#link = testMode.simulate ? undefined : linkProcess(this);
+    if (this.#link) this.rest.share(this.#link);
+    this.processes = new Processes(this.#link);
     const dispatch = (packet: GatewayPacket, shard: Shard) => {
       // The cache is brought up to date first, so that every listener sees the new state.
       const emit = applyPacket(packet, shard, this.#context);
       this.#emit("raw", packet);
       emit?.();
     };
-    this.#shards = new Shards(clean, intents, options.shards ?? "auto", this.rest, {
+    this.#shards = new Shards(clean, intents, options.shards ?? "auto", options.compress ?? false, this.rest, this.#link, {
       dispatch,
       disconnect: (info) => {
         if (!info.reconnecting) this.#startup.cancel(new AypaError(`Disconnected before the bot was ready: ${info.reason}`));
         this.#emit("disconnect", info);
         if (!info.reconnecting) this.#cancelWaiting();
       },
-      error: (error) => this.emit("error", error),
+      error: (error) => {
+        if (this.#link) void this.#link.failed(error).then(() => this.emit("error", error));
+        else this.emit("error", error);
+      },
     });
     const emit: Emit = (event, ...args) => this.#emit(event, ...args);
-    this.#startup = new Startup(options.cache !== false && this.hasIntent("guilds"), () => emit("ready"));
+    this.#startup = new Startup(options.cache !== false && this.hasIntent("guilds"), () => {
+      emit("ready");
+      this.#link?.ready();
+    });
     this.#handlers = new Handlers(this, emit, (error) => this.#report(error), options.errorReply);
     this.#members = new MemberRequests(async (guildId, body) => {
       if (!this.#simulation) return this.#shards.request(guildId, REQUEST_MEMBERS, body);
@@ -229,10 +248,32 @@ export class Client extends EventEmitter<ClientEvents> {
     return this.cache.channels;
   }
 
+  /**
+   * How long Discord takes to answer over the connection, in milliseconds. Bots with several
+   * connections get the average. Undefined while the bot is not connected.
+   */
+  get latency(): number | undefined {
+    const known = this.connections.map(({ latency }) => latency).filter((latency) => latency !== undefined);
+    return known.length ? Math.round(known.reduce((sum, latency) => sum + latency, 0) / known.length) : undefined;
+  }
+
+  /** The state of each of the bot's connections in this process. */
+  get connections(): Connection[] {
+    if (this.#simulation) return [{ id: 0, state: "ready", latency: 0, guildCount: this.guilds.size }];
+    const guilds = this.#startup.countByShard(this.#shards.total);
+    return this.#shards.list().map((connection) => ({ ...connection, guildCount: guilds.get(connection.id) ?? 0 }));
+  }
+
   /** Connects to Discord. Resolves when the bot is ready, rejects if it cannot log in. */
   async connect(): Promise<void> {
     if (this.#shards.running) throw new AypaError("The client is already connected or connecting");
-    await this.#startup.run(async () => (this.#simulation ? this.#simulation.connect() : this.#shards.connect()));
+    if (!this.#link && !this.#simulation && isLinked()) throw new AypaError("startProcesses() runs one bot, but this file connects a second client");
+    try {
+      await this.#startup.run(async () => (this.#simulation ? this.#simulation.connect() : this.#shards.connect()));
+    } catch (error) {
+      await this.#link?.failed(error);
+      throw error;
+    }
   }
 
   /**

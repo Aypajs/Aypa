@@ -243,3 +243,66 @@ test("messages go when their channel, thread or server goes", async (t) => {
   await until(() => seen === 7);
   assert.deepEqual(kept(), []);
 });
+
+test("large bots choose which members to remember", async (t) => {
+  const me = "80351110224678912";
+  const { server, send, client, guild } = await start(
+    t,
+    { intents: everything.intents, cache: { members: { limit: 3, filter: ({ user }) => user.username !== "nobody" } } },
+    { members: [member(me), member("1"), member("2"), member("3")] },
+  );
+  assert.deepEqual([...guild.members.keys()], [me, "2", "3"]);
+
+  // Whoever does something moves to the end of the line, and the first one in it has to go.
+  send("MESSAGE_CREATE", message("1", "hi", { author: user("2"), member: member("2") }));
+  await client.waitFor("messageCreate");
+  send("GUILD_MEMBER_ADD", { ...member("4"), guild_id: G });
+  await client.waitFor("memberAdd");
+  assert.deepEqual([...guild.members.keys()].sort(), ["2", "4", me].sort());
+
+  // Someone who no longer passes the filter is forgotten, but was known before.
+  send("GUILD_MEMBER_UPDATE", { guild_id: G, user: user("4", "nobody"), roles: [], joined_at: null });
+  const [, old] = await new Promise((resolve) => client.once("memberUpdate", (...args) => resolve(args)));
+  assert.equal(old.user.username, "user4");
+  assert.equal(guild.members.has("4"), false);
+
+  // Everyone that is asked for comes back, however many are remembered.
+  const loading = guild.loadMembers(["5", "6", "7", "8"]);
+  const request = () => server.conns[0].got.find(({ op }) => op === 8);
+  await until(request);
+  send("GUILD_MEMBERS_CHUNK", { guild_id: G, members: ["5", "6", "7", "8"].map((id) => member(id)), chunk_index: 0, chunk_count: 1, nonce: request().d.nonce });
+  assert.equal((await loading).length, 4);
+  assert.equal(guild.members.size, 3);
+});
+
+test("emojis, stickers and threads can be left out", async (t) => {
+  const emoji = { id: "70", name: "a" };
+  const thread = { id: "81", type: 11, name: "thread", guild_id: G, parent_id: "8", thread_metadata: { archived: false } };
+  const { send, client, guild } = await start(
+    t,
+    { intents: ["guilds", "guildExpressions"], cache: { leaveOut: ["emojis", "stickers", "threads"] } },
+    { emojis: [emoji], stickers: [{ id: "71", name: "s" }], threads: [thread] },
+  );
+  const empty = (one) => assert.deepEqual([one.emojis, one.stickers, [...one.channels.keys()]], [[], [], ["8"]]);
+  empty(guild);
+
+  // Events still have everything.
+  const raw = [];
+  client.on("raw", ({ t: name, d }) => name === "GUILD_UPDATE" && raw.push(d.emojis.length));
+  send("GUILD_UPDATE", { id: G, name: "New", owner_id: "1", roles: [], emojis: [emoji], stickers: [] });
+  await client.waitFor("guildUpdate");
+  assert.deepEqual(raw, [1]);
+  send("GUILD_EMOJIS_UPDATE", { guild_id: G, emojis: [emoji] });
+  const { emojis, old } = await client.waitFor("emojisUpdate");
+  assert.equal(emojis.length, 1);
+  assert.equal(old, undefined);
+  send("THREAD_CREATE", { ...thread, id: "82", newly_created: true });
+  assert.equal((await client.waitFor("threadCreate")).name, "thread");
+  empty(client.guilds.get(G));
+});
+
+test("wrong limits are refused", () => {
+  const make = (cache) => () => new Client("t", { intents: ["guilds", "guildMembers"], cache });
+  assert.throws(make({ members: { limit: 0 } }), /whole number above 0/);
+  assert.throws(make({ leaveOut: ["roles"] }), /can only have emojis, stickers, threads, got "roles"/);
+});

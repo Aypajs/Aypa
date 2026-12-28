@@ -1,4 +1,5 @@
 import { AypaError } from "../errors.js";
+import type { ProcessLink } from "../processes/link.js";
 import type { Rest } from "../rest/rest.js";
 import type { GatewayPacket } from "../types/index.js";
 import { type DisconnectInfo, Gateway } from "./gateway.js";
@@ -18,6 +19,18 @@ export interface Shard {
   total: number;
 }
 
+/** One of the bot's connections to Discord. */
+export interface Connection {
+  /** Which connection it is, counting from 0. */
+  id: number;
+  /** "connecting" until the first login, and "reconnecting" after it was lost. */
+  state: "connecting" | "ready" | "reconnecting";
+  /** Milliseconds until Discord answered last. Undefined while there is no connection. */
+  latency: number | undefined;
+  /** How many of the bot's servers it covers. */
+  guildCount: number;
+}
+
 export interface ShardHandlers {
   dispatch(packet: GatewayPacket, shard: Shard): void;
   disconnect(info: DisconnectInfo): void;
@@ -34,19 +47,24 @@ export class Shards {
   readonly #token: string;
   readonly #intents: number;
   readonly #options: ShardOptions;
+  readonly #compress: boolean;
   readonly #logins: Logins;
+  readonly #link: ProcessLink | undefined;
   readonly #handlers: ShardHandlers;
   #gateways: Gateway[] = [];
   #presence: Presence | undefined;
   /** Set while the connections are open or opening. */
   #run: { connecting: boolean; error?: Error } | undefined;
 
-  constructor(token: string, intents: number, options: ShardOptions, rest: Rest, handlers: ShardHandlers) {
+  constructor(token: string, intents: number, options: ShardOptions, compress: boolean, rest: Rest, link: ProcessLink | undefined, handlers: ShardHandlers) {
     validate(options);
+    if (link && typeof options === "object") throw new AypaError('startProcesses() divides the connections, so "shards" can only be "auto" or a number');
     this.#token = token;
     this.#intents = intents;
     this.#options = options;
-    this.#logins = new Logins(rest);
+    this.#compress = compress;
+    this.#logins = new Logins(rest, link);
+    this.#link = link;
     this.#handlers = handlers;
   }
 
@@ -59,9 +77,11 @@ export class Shards {
     const run: { connecting: boolean; error?: Error } = { connecting: true };
     this.#run = run;
     try {
-      const { shards, session_start_limit: limit } = await this.#logins.info();
+      const info = await this.#logins.info();
+      const { shards, session_start_limit: limit } = info;
       if (this.#run !== run) throw new AypaError("The client was closed before it was ready");
-      const { total, ids } = split(this.#options, shards);
+      const { total, ids } = this.#link && typeof this.#options !== "object" ? await this.#link.plan(this.#options, info) : split(this.#options, shards);
+      if (this.#run !== run) throw new AypaError("The client was closed before it was ready");
       if (limit.remaining < ids.length) throw loginLimitError(limit.reset_after);
 
       // Discord lets one connection of each group log in at a time.
@@ -89,6 +109,15 @@ export class Shards {
     for (const gateway of this.#gateways.splice(0)) gateway.close();
   }
 
+  list(): Omit<Connection, "guildCount">[] {
+    return this.#gateways.map(({ shard, state, latency }) => ({ id: shard.id, state, latency }));
+  }
+
+  /** How many connections the bot has, over all processes. */
+  get total(): number {
+    return this.#gateways[0]?.shard.total ?? 1;
+  }
+
   setPresence(presence: Presence): void {
     this.#presence = presence;
     for (const gateway of this.#gateways) gateway.setPresence(presence);
@@ -103,7 +132,7 @@ export class Shards {
 
   #create(shard: Shard, run: { connecting: boolean; error?: Error }): Gateway {
     let final: DisconnectInfo | undefined;
-    const gateway = new Gateway(this.#token, this.#intents, shard, this.#logins, {
+    const gateway = new Gateway(this.#token, this.#intents, shard, this.#logins, this.#compress, {
       dispatch: (packet) => this.#handlers.dispatch(packet, shard),
       disconnect: (info) => {
         if (info.reconnecting) this.#handlers.disconnect(info);
