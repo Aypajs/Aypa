@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { askText, askYesNo, canAsk, choose, chooseMany, paint } from "./prompts.js";
 
-const AYPA = "^1.4.0";
+const AYPA = "^1.5.0";
 const DEFAULT_FOLDER = "my-bot";
 const MANAGERS = ["yarn", "npm", "pnpm", "bun"];
 const EXTRAS = {
@@ -24,7 +24,11 @@ const EXTRAS = {
     note: "Install FFmpeg for the music: https://ffmpeg.org/download.html",
   },
   tickets: { description: "Private threads between members and your team" },
+  reminders: { description: "/remind, also after a restart", saves: true },
+  levels: { description: "Points for writing messages, /rank and /leaderboard", intents: ["guildMessages"], saves: true },
 };
+/** The first Node.js that can save things in a file. */
+const SAVING = [22, 13];
 const HELP = `Start a new Discord bot with Aypa.
 
   yarn create aypa [folder] [options]
@@ -146,7 +150,7 @@ async function create(target, { language, extras, manager }) {
     "README.md": readme(basename(target), { extras, manager, ending }),
     ".env": "# From the Bot page of https://discord.com/developers/applications\nBOT_TOKEN=\n",
     // Keeps the token out of Git.
-    ".gitignore": "node_modules\n.env\n",
+    ".gitignore": "node_modules\n.env\ndata\n",
   };
   await mkdir(join(target, "src", "client"), { recursive: true });
   for (const [name, content] of Object.entries(files)) await writeFile(join(target, name), content);
@@ -180,7 +184,24 @@ async function addExtras(extras) {
     if (extra === "music") steps.push(`Give the client a name in src/client/client.${ending}, and add the voice:\n\n     import { voice } from "aypa/voice";\n\n     const client = new Client(…); // This was "export default new Client(…);"\n     export const audio = client.use(voice());\n     export default client;\n`);
     if (note) steps.push(note);
   }
+  if (extras.some((extra) => EXTRAS[extra].saves)) steps.unshift(...(await savingSteps(project.packageManager)));
   if (steps.length) console.log(`\n${paint.title("Next steps")}\n${steps.map((step, i) => `  ${i + 1}. ${step}`).join("\n")}`);
+}
+
+/** What bots that were made earlier need for `aypa/storage`. */
+async function savingSteps(manager) {
+  const steps = [];
+  const installed = await readFile("node_modules/aypa/package.json", "utf8").then((text) => JSON.parse(text).version, () => "0.0");
+  if (!isFrom(installed, [1, 5])) steps.push(paint.command(`${manager === "npm" ? "npm install" : `${manager} add`} aypa@${AYPA}`));
+  if (!isFrom(process.versions.node, SAVING)) steps.push(`Install Node.js ${SAVING.join(".")} or newer: https://nodejs.org`);
+  const ignored = await readFile(".gitignore", "utf8").catch(() => "");
+  if (!/^\/?data\/?\r?$/m.test(ignored)) steps.push('Add "data" to the .gitignore file. The bot saves things about people in that folder');
+  return steps;
+}
+
+function isFrom(version, [major, minor]) {
+  const [ownMajor, ownMinor] = version.split(".").map(Number);
+  return ownMajor > major || (ownMajor === major && ownMinor >= minor);
 }
 
 /**
@@ -235,7 +256,7 @@ function packageFile(name, ending, extras) {
       ...(typescript && { check: "tsc" }),
     },
     // Older versions of Node.js cannot run TypeScript files.
-    engines: { node: typescript ? ">=22.18" : ">=22.12" },
+    engines: { node: typescript ? ">=22.18" : extras.some((extra) => EXTRAS[extra].saves) ? `>=${SAVING.join(".")}` : ">=22.12" },
     dependencies: Object.assign({}, ...extras.map((extra) => EXTRAS[extra].dependencies), { aypa: AYPA }),
     ...(typescript && { devDependencies: { "@types/node": "^22.0.0", typescript: "^7.0.0" } }),
   };
@@ -287,10 +308,15 @@ Everything in \`src/commands\` and \`src/events\` is loaded by itself, except na
 \`\`\`sh
 ${runWith(manager, "aypa add command")}
 ${runWith(manager, "aypa add event")}
+${runWith(manager, "aypa add task")}
 ${runWith(manager, "aypa add extra")}
 \`\`\`
 
 \`${runWith(manager, "aypa add")}\` shows everything there is: buttons, forms, right-click commands and languages too.
+Tasks are things that the bot does by itself at certain times.
+
+The bot can save settings and points with [\`aypa/storage\`](https://aypajs.github.io/Aypa/guide/saving). They are in the
+\`data\` folder, which Git leaves out. Copy it when you move the bot to another computer.
 
 ## Test the bot
 

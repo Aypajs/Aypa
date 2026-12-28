@@ -23,7 +23,7 @@ export interface TaskInfo {
   running: boolean;
 }
 
-/** `run()` also knows whether someone asked for it, and not the clock. @internal */
+/** What the scheduler runs. Unlike for tasks of bots, `run()` also learns whether someone asked for it, and not the clock. */
 export interface StoredTask extends Omit<TaskOptions, "run"> {
   run(client: Client, asked: boolean): unknown;
   /** Whether it can run several times at once. */

@@ -36,11 +36,13 @@ async function check(name, language, extras) {
   await run(folder, cli, "add", "command", "tag add", "--category", "fun");
   await run(folder, cli, "add", "button", "press me", "--category", "fun");
   await run(folder, cli, "add", "form", "feedback", "--category", "fun");
+  await run(folder, cli, "add", "task", "Daily Question");
   await run(folder, cli, "add", "menu", "Who is this", "--on", "user", "--category", "fun");
   await run(folder, cli, "add", "menu", "Report", "--on", "message", "--category", "fun");
   for (const language of ["de", "es-419"]) await run(folder, cli, "add", "language", language);
   await checkAdded(folder, language);
   if (extras !== "none") await checkTickets(folder, language);
+  if (extras !== "none") await checkSaving(folder, language);
   if (extras === "none") await checkExtras(folder, language);
   await run(folder, cli, "add", "event", ...events.filter((event) => !["ready", "error", "memberAdd"].includes(event)));
   if (language === "ts") await run(folder, tsc);
@@ -57,11 +59,12 @@ import { testBot } from "aypa/testing";
 import client from "../src/client/client.${ending}";
 import { texts } from "../src/languages/index.${ending}";
 
-await client.load(new URL("../src/commands/fun", import.meta.url));
+await client.load(new URL("../src/commands/fun", import.meta.url), new URL("../src/tasks", import.meta.url));
 const bot = await testBot(client);
 after(() => bot.close());
 
 test("everything that was added", async () => {
+  await bot.task("daily-question");
   await bot.command("press me");
   assert.equal((await bot.click("Press me")).content, "It works!");
   const form = await bot.command("feedback");
@@ -82,15 +85,70 @@ async function checkExtras(folder, ending) {
   const command = join(folder, `src/commands/moderation/BanCommand.${ending}`);
   mkdirSync(join(folder, "src/commands/moderation"));
   writeFileSync(command, "export default () => {};\n");
-  const output = await run(folder, creator, "--add", "moderation,tickets,welcome,music");
+  const output = await run(folder, creator, "--add", "moderation,tickets,welcome,music,reminders,levels");
   // Follows the steps that it shows.
   const client = join(folder, `src/client/client.${ending}`);
-  const text = readFileSync(client, "utf8").replace('"guilds"', '"guilds", "guildMembers", "guildVoiceStates"').replace("export default new Client", 'import { voice } from "aypa/voice";\nconst client = new Client');
+  const text = readFileSync(client, "utf8").replace('"guilds"', '"guilds", "guildMembers", "guildVoiceStates", "guildMessages"').replace("export default new Client", 'import { voice } from "aypa/voice";\nconst client = new Client');
   writeFileSync(client, `${text}export const audio = client.use(voice());\nexport default client;\n`);
   if (!output.includes("export const audio = client.use(voice());\n     export default client;")) throw new Error(output);
   if (!/BanCommand\.\w+ already exists/.test(output) || !output.includes('"guildMembers"')) throw new Error(output);
   if (readFileSync(command, "utf8") !== "export default () => {};\n") throw new Error("BanCommand was replaced");
+  // New bots have all that is needed for saving, and older ones hear what to do.
+  if (/\.gitignore|aypa@/.test(output)) throw new Error(output);
+  writeFileSync(join(folder, ".gitignore"), ".env\n");
+  if (!(await run(folder, creator, "--add", "levels")).includes('Add "data" to the .gitignore file')) throw new Error("no note about .gitignore");
   await run(folder, "--test", `test/*.test.${ending}`);
+}
+
+/** Uses the reminders and levels. */
+async function checkSaving(folder, ending) {
+  writeFileSync(
+    join(folder, `test/saving.test.${ending}`),
+    `import assert from "node:assert/strict";
+import { after, test } from "node:test";
+import { testBot } from "aypa/testing";
+import client from "../src/client/client.${ending}";
+import { levels } from "../src/utils/levels.${ending}";
+
+await client.load(new URL("../src/commands", import.meta.url), new URL("../src/events", import.meta.url));
+const bot = await testBot(client);
+after(() => bot.close());
+
+test("reminders", async () => {
+  const anna = bot.addMember({ name: "anna" });
+  assert.equal((await bot.command("reminders")).content, "You have no reminders.");
+  for (const text of ["tea", "@everyone cake"]) {
+    const reply = await bot.command("remind", { options: { in: 5, unit: "minutes", text } });
+    assert.match(reply.content ?? "", /^I will remind you <t:[0-9]+:R>/);
+    assert.ok(reply.ephemeral);
+  }
+  assert.equal((await bot.command("reminders", { by: anna })).content, "You have no reminders.");
+  const list = await bot.command("reminders");
+  assert.match(list.content ?? "", /: tea\\n.*: @everyone cake$/);
+  const [menu] = list.menus;
+  await bot.select("reminders:remove", [menu!.options[0]!], { on: list });
+  const before = bot.messages.length;
+  await bot.task("reminder");
+  assert.deepEqual(bot.messages.slice(before).map(({ content }) => content), [\`<@\${bot.tester.id}> Reminder: @everyone cake\`]);
+  assert.equal((await bot.command("reminders")).content, "You have no reminders.");
+});
+
+test("levels", async () => {
+  assert.equal((await bot.command("leaderboard")).content, "Nobody has any points yet.");
+  const id = [bot.guildId, bot.tester.id];
+  const before = bot.messages.length;
+  await bot.message("one");
+  await bot.message("too fast");
+  assert.equal(levels.get(id).points, 20);
+  levels.set(id, { points: 390, lastAt: 0 });
+  await bot.message("two");
+  assert.deepEqual(bot.messages.slice(before).map(({ content }) => content), [\`<@\${bot.tester.id}> is now level 2!\`]);
+  assert.match((await bot.command("rank")).content ?? "", /is level 2 with 410 points. The next level needs 900/);
+  assert.equal((await bot.command("leaderboard")).content, \`1. <@\${bot.tester.id}> level 2, 410 points\`);
+});
+`.replaceAll("!.", ending === "ts" ? "!." : ".").replaceAll("]!", ending === "ts" ? "]!" : "]"),
+  );
+  await run(folder, "--test", `test/saving.test.${ending}`);
 }
 
 /** Opens, closes and reopens a ticket. */
@@ -128,5 +186,8 @@ test("tickets", async () => {
   await run(folder, "--test", `test/tickets.test.${ending}`);
 }
 
-await Promise.all([check("ts-basic", "ts", "none"), check("js-basic", "js", "none")]);
-await Promise.all([check("ts-extras", "ts", "moderation,welcome,music,tickets"), check("js-extras", "js", "moderation,welcome,music,tickets")]);
+const ALL = "moderation,welcome,music,tickets,reminders,levels";
+// "node test/bots/starters.mjs none" or "all" only makes these bots.
+const [only] = process.argv.slice(2);
+if (only !== "all") await Promise.all([check("ts-basic", "ts", "none"), check("js-basic", "js", "none")]);
+if (only !== "none") await Promise.all([check("ts-extras", "ts", ALL), check("js-extras", "js", ALL)]);

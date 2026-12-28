@@ -1,6 +1,8 @@
 // The same for a bot with all extras: node test/bots/extras.mjs <folder> <file>
 import { spawn } from "node:child_process";
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { fake, until } from "../fake.js";
 const [folder, file] = process.argv.slice(2);
 const G = "900",
@@ -78,10 +80,14 @@ try {
     "clear",
     "help",
     "kick",
+    "leaderboard",
     "pause",
     "ping",
     "play",
     "queue",
+    "rank",
+    "remind",
+    "reminders",
     "roll",
     "skip",
     "stop",
@@ -152,6 +158,9 @@ try {
     /Join a voice channel/,
   );
   for (const c of ["skip", "stop", "pause", "queue"]) assert.match((await user(c)).text, /Nothing is playing/);
+  // The bot looks for reminders every second, and this one has just passed.
+  assert.ok(existsSync(join(folder, "data/storage.sqlite")));
+  assert.equal((await user("rank")).text, "<@1> is level 0 with 0 points. The next level needs 100.");
   s.conns.at(-1).send(0, { ...mem("9"), guild_id: G }, n++, "GUILD_MEMBER_ADD");
   await until(() =>
     s.requests.some((r) => r.url === "/channels/8/messages" && r.method === "POST" && r.body.includes("Welcome <@9>!")),

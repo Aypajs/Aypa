@@ -97,16 +97,19 @@ const EXTRAS = [
   { name: "welcome", hint: "Greets new members" },
   { name: "music", hint: "Plays audio files in voice channels" },
   { name: "tickets", hint: "Private threads between members and your team" },
+  { name: "reminders", hint: "/remind, also after a restart" },
+  { name: "levels", hint: "Points for writing messages, /rank and /leaderboard" },
 ];
 
 const KINDS = [
   { name: "command", hint: "Starts with a slash" },
   { name: "event", hint: "Something that happens in Discord" },
+  { name: "task", hint: "Something the bot does at certain times" },
   { name: "button", hint: "A command with a button" },
   { name: "form", hint: "A command that opens a form" },
   { name: "menu", hint: "A command for a right-click" },
   { name: "language", hint: "The texts of the bot in another language" },
-  { name: "extra", hint: "Moderation, a welcome, music or tickets" },
+  { name: "extra", hint: "Moderation, tickets, reminders, levels and more" },
 ] as const;
 
 const HELP = `Add something to a bot that was made with create-aypa.
@@ -116,6 +119,7 @@ const HELP = `Add something to a bot that was made with create-aypa.
   aypa dev [file]                           Run the bot, and swap files that you change
   aypa add command [name] [--category x]    Add a command
   aypa add event [names...]                 Add one or more events
+  aypa add task [name]                      Add something that happens at certain times
   aypa add button [name] [--category x]     Add a command with a button
   aypa add form [name] [--category x]       Add a command with a form
   aypa add menu [name] [--on user|message]  Add a right-click command
@@ -153,6 +157,7 @@ async function main(): Promise<void> {
   kind ??= await choose("What do you want to add?", KINDS);
   if (kind === "command") await makeCommand(project, names.join(" "), values.category);
   else if (kind === "event") await makeEvents(project, names);
+  else if (kind === "task") await makeTask(project, names.join(" "));
   else if (kind === "button" || kind === "form") await makeAnswered(project, kind, names.join(" "), values.category);
   else if (kind === "menu") await makeMenu(project, names.join(" "), values.on, values.category);
   else if (kind === "language") await makeLanguage(project, names[0]);
@@ -361,6 +366,46 @@ export default event({
     const intents = NEEDED_INTENTS[name];
     if (intents) console.log(paint.note(`  Needs the ${intents.join(" or ")} intent in src/client/client.${project.ending}`));
   }
+}
+
+async function makeTask(project: Project, name: string): Promise<void> {
+  name = name ? readTaskName(name) : await askText("Name of the task, such as daily-question:", { read: readTaskName });
+  await create(
+    project,
+    `tasks/${pascal(name)}Task`,
+    `import { task } from "aypa";
+
+export default task({
+  name: "${name}",
+  every: "day",
+  at: "09:00",
+  async run(client) {
+    console.log("${name}");
+  },
+});
+`,
+  );
+  // Bots have no such folder in the beginning.
+  await loadFolder(`src/bot.${project.ending}`, "./tasks", "./events");
+  await loadFolder(`test/bot.test.${project.ending}`, "../src/tasks", "../src/events");
+}
+
+/** Makes a file of the bot load another folder, after one that it already loads. */
+async function loadFolder(file: string, folder: string, after: string): Promise<void> {
+  const text = await readFile(file, "utf8").catch(() => "");
+  if (!text || text.includes(`"${folder}"`)) return;
+  const url = (path: string) => `new URL("${path}", import.meta.url)`;
+  const parts = text.split(url(after));
+  if (parts.length === 2) {
+    await writeFile(file, parts.join(`${url(after)}, ${url(folder)}`));
+    console.log(`${paint.good("✔")} Changed ${paint.command(file)}, so that it loads the folder`);
+  } else console.log(paint.note(`  Add ${url(folder)} to client.load() in ${file}`));
+}
+
+function readTaskName(answer: string): string {
+  const name = answer.toLowerCase().replaceAll(" ", "-");
+  if (!/^[-_\p{L}\p{N}]{1,50}$/u.test(name)) throw new AypaError(`"${answer}" cannot be the name of a task. Use up to 50 letters, numbers, - and _`);
+  return name;
 }
 
 /** Copies the main language, for someone to translate. The first time, it also makes that one. */
