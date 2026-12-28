@@ -50,6 +50,7 @@ const guide: DefaultTheme.SidebarItem[] = [
       { text: "Slash commands", link: "/guide/commands" },
       { text: "Commands in files", link: "/guide/folders" },
       { text: "Rules for commands", link: "/guide/command-rules" },
+      { text: "Languages", link: "/guide/languages" },
       { text: "Replying", link: "/guide/replying" },
       { text: "Buttons and menus", link: "/guide/components" },
       { text: "Forms", link: "/guide/forms" },
@@ -74,6 +75,7 @@ const guide: DefaultTheme.SidebarItem[] = [
   {
     text: "Run your bot",
     items: [
+      { text: "Reloading", link: "/guide/reloading" },
       { text: "Testing", link: "/guide/testing" },
       { text: "Saving data", link: "/guide/databases" },
       { text: "Hosting", link: "/guide/hosting" },

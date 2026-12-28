@@ -99,24 +99,34 @@ export default [
 
 ## Add files with one command
 
-In a bot from `yarn create aypa`, this asks for a name and a category, and puts the file in the right place:
+In a bot from `yarn create aypa`, this asks what you want to add, and puts the file in the right place:
 
 ::: code-group
 
 ```sh [yarn]
-yarn aypa add command
-yarn aypa add event
+yarn aypa add
 ```
 
 ```sh [npm]
-npx aypa add command
-npx aypa add event
+npx aypa add
 ```
 
 :::
 
 Choose with the arrow keys, and type to search in long lists. You can also answer in advance:
-`yarn aypa add command ban --category moderation`. `yarn aypa` opens a menu.
+`yarn aypa add command ban --category moderation`.
+
+| Command | What it adds |
+| --- | --- |
+| `aypa add command` | A slash command |
+| `aypa add event` | One or more [events](./events) |
+| `aypa add button` | A command that sends a [button](./components), and what the button does |
+| `aypa add form` | A command that opens a [form](./forms), and what happens with the answers |
+| `aypa add menu` | A [right-click command](./commands), with `--on user` or `--on message` |
+| `aypa add language` | A copy of your main language to [translate](./languages) |
+| `aypa add extra` | Moderation, a welcome, music or tickets |
+
+It never replaces a file. If you have to change something in one of yours, it says what.
 
 The language comes from `aypa.json`. In another project, add that file yourself:
 `{ "language": "typescript", "packageManager": "yarn" }`.
@@ -135,6 +145,10 @@ export default (client) => {
   });
 };
 ```
+
+## Change files while the bot runs
+
+`yarn dev` swaps a file as soon as you save it. See [Reloading](./reloading).
 
 ## Which files are loaded
 

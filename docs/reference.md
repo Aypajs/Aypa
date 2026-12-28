@@ -6,6 +6,7 @@ option has its own page:
 - [`aypa`](./api/aypa/README)
 - [`aypa/voice`](./api/aypa/voice/README)
 - [`aypa/processes`](./api/aypa/processes/README)
+- `aypa/reload`, which has nothing to import and is for [reloading](./guide/reloading#while-the-bot-runs)
 - [`aypa/testing`](./api/aypa/testing/README)
 
 ## Client
@@ -21,6 +22,7 @@ option has its own page:
 | `shards` | How many [connections](./guide/sharding) to use. Default: `"auto"`. |
 | `compress` | Whether to receive events [compressed](./guide/sharding#less-traffic). Default: `false`. |
 | `errorReply` | What people see when a [handler fails](./guide/errors#errors-in-your-handlers) |
+| `texts` | The bot's [languages](./guide/languages#what-aypa-itself-says), for the texts that Aypa itself shows |
 | `rest` | `baseURL`, `timeout` (15 s), `retries` (3) and `maxWait` (60 s), in milliseconds |
 
 | Member | Purpose |
@@ -34,6 +36,7 @@ option has its own page:
 | `guilds`, `channels` | The bot's [servers and channels](./guide/servers), by ID |
 | `command(command)` | Registers a [command](./guide/commands) |
 | `load(...folders)` | Loads [commands and events from folders](./guide/folders) |
+| `reload()` | Loads [changed files](./guide/reloading) again |
 | `commands` | The registered commands, with their [category](./guide/command-rules#categories) |
 | `use(plugin)` | Adds a [plugin](./guide/plugins) |
 | `hasIntent(name)`, `isOwner(userId)` | |
@@ -72,7 +75,7 @@ option has its own page:
 
 ## Guild
 
-`id`, `name`, `description`, `ownerId`, `iconURL`, `bannerURL`, `createdAt`, `memberCount`, `verificationLevel`,
+`id`, `name`, `description`, `locale`, `ownerId`, `iconURL`, `bannerURL`, `createdAt`, `memberCount`, `verificationLevel`,
 `invitesPausedUntil`, `directMessagesPausedUntil`, `roles`, `channels`,
 `members`, `presences`, `loadMembers()`, `fetchVoiceRegions()`, `fetchWidgetSettings()`, `editWidget()`,
 `emojis`, `stickers`, `voiceStates`, `raw`, `edit()`, `leave()`, `fetchMember()`, `fetchMembers()`,

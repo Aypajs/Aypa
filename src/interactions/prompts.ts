@@ -1,6 +1,7 @@
 import { button } from "../components/button.js";
 import { row } from "../components/row.js";
 import { AypaError, DiscordAPIError } from "../errors.js";
+import { type OwnTextName, ownText } from "../languages.js";
 import type { RawActionRow } from "../types/index.js";
 import type { EditOptions, ReplyableInteraction, ReplyOptions } from "./base.js";
 import type { ComponentInteraction } from "./component.js";
@@ -50,9 +51,9 @@ export async function showPages(
     withRow(
       contents[index]!,
       row(
-        button({ id: BACK, label: labels?.back ?? "Back", disabled: index === 0 }),
+        button({ id: BACK, label: labels?.back ?? own(interaction, "aypa.back"), disabled: index === 0 }),
         button({ id: "aypa:page", label: `${index + 1} / ${last + 1}`, disabled: true }),
-        button({ id: NEXT, label: labels?.next ?? "Next", disabled: index === last }),
+        button({ id: NEXT, label: labels?.next ?? own(interaction, "aypa.next"), disabled: index === last }),
       ),
     );
   if (!last) return start(interaction, { ...contents[0], ephemeral });
@@ -85,8 +86,8 @@ export async function confirm(
 ): Promise<boolean> {
   const { ephemeral, ...content } = complete(message);
   const buttons = row(
-    button({ id: YES, label: labels?.yes ?? "Yes", style: danger ? "danger" : "success" }),
-    button({ id: NO, label: labels?.no ?? "No" }),
+    button({ id: YES, label: labels?.yes ?? own(interaction, "aypa.yes"), style: danger ? "danger" : "success" }),
+    button({ id: NO, label: labels?.no ?? own(interaction, "aypa.no") }),
   );
   await start(interaction, { ...withRow(content, buttons), ephemeral });
   const click = await new Clicks(interaction, [YES, NO], seconds, prompt).next();
@@ -109,7 +110,7 @@ class Clicks {
 
   /** Resolves with undefined if nobody who is allowed to presses a button in time. */
   async next(): Promise<ComponentInteraction | undefined> {
-    const { anyone = false, denied = "These buttons are not for you." } = this.options;
+    const { anyone = false, denied } = this.options;
     const end = performance.now() + this.seconds * 1000;
     let left = this.seconds;
     do {
@@ -120,7 +121,7 @@ class Clicks {
       });
       if (!click || anyone || click.user.id === this.interaction.user.id) return click;
       // Not awaited, so that no click is missed. It does not matter to anyone else if this fails.
-      click.reply({ content: denied, ephemeral: true }).catch(() => {});
+      click.reply({ content: denied ?? own(click, "aypa.notForYou"), ephemeral: true }).catch(() => {});
       left = (end - performance.now()) / 1000;
     } while (left > 0);
     return undefined;
@@ -129,6 +130,10 @@ class Clicks {
   stop(): void {
     this.#stopped = true;
   }
+}
+
+function own(interaction: ReplyableInteraction, name: OwnTextName): string {
+  return ownText(interaction.client.texts, interaction, name);
 }
 
 /** Names every part of a normal message, because Discord keeps the old value of parts that are left out. */

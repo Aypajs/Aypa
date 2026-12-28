@@ -6,7 +6,7 @@ import { type ClientEvents, type Emit, NEEDED_INTENTS, type WaitableEvent } from
 import { type ErrorReply, Handlers, type InteractionHandler } from "./client/handlers.js";
 import { Startup } from "./client/startup.js";
 import { findCommandId, type RawCommand, sameCommands } from "./commands/compare.js";
-import { loadFolder } from "./commands/folder.js";
+import { loadFolder, reloadFiles, type ReloadResult } from "./commands/loader.js";
 import type { CommandOption } from "./commands/options.js";
 import type { CommandInfo, MessageCommand, SlashCommand, UserCommand } from "./commands/registry.js";
 import { emojiSegment } from "./components/emoji.js";
@@ -18,6 +18,7 @@ import { presenceBody, type StatusOptions } from "./gateway/status.js";
 import type { ComponentInteraction } from "./interactions/component.js";
 import type { FormInteraction } from "./interactions/form.js";
 import { serve, type SignatureCheck, signatureCheck } from "./interactions/web.js";
+import type { Texts } from "./languages.js";
 import type { Plugin } from "./plugin.js";
 import { isLinked, linkProcess, type ProcessLink } from "./processes/link.js";
 import { Processes } from "./processes/processes.js";
@@ -96,6 +97,11 @@ export interface ClientOptions {
    */
   errorReply?: ErrorReply;
   /**
+   * The bot's texts from `languages()`. Aypa then uses those that start with `aypa.` instead of its own
+   * English ones, for example for cooldowns.
+   */
+  texts?: Texts<any>;
+  /**
    * Remember servers, channels and roles, which needs the `guilds` intent. For members, messages or who
    * is online too, say which: `{ members: true, messages: 100 }`. Default: true.
    */
@@ -146,6 +152,8 @@ export class Client extends EventEmitter<ClientEvents> {
   /** @internal */
   declare readonly allowedMentions: AllowedMentions | undefined;
   /** @internal */
+  declare readonly texts: Texts | undefined;
+  /** @internal */
   declare readonly waiters: Waiters;
   /** @internal */
   declare readonly cache: Cache;
@@ -162,6 +170,8 @@ export class Client extends EventEmitter<ClientEvents> {
   #user: User | undefined;
   #owners: Promise<ReadonlySet<string>> | undefined;
   readonly #plugins = new Map<string, Plugin<unknown>>();
+  /** Where `syncCommands()` was used, by server ID, or undefined for everywhere. */
+  readonly #synced = new Set<string | undefined>();
   /** The commands on Discord by server ID, or undefined for those in every server. */
   readonly #published = new Map<string | undefined, RawCommand[]>();
 
@@ -175,6 +185,7 @@ export class Client extends EventEmitter<ClientEvents> {
     this.#signed = options.publicKey === undefined ? undefined : signatureCheck(options.publicKey);
     // Not enumerable, so logging a client stays readable.
     Object.defineProperty(this, "allowedMentions", { value: options.allowedMentions });
+    Object.defineProperty(this, "texts", { value: options.texts });
     Object.defineProperty(this, "waiters", { value: new Waiters() });
     this.#intents = intents;
     const cache = new Cache(this, options.cache ?? true);
@@ -358,6 +369,15 @@ export class Client extends EventEmitter<ClientEvents> {
     for (const folder of folders) await loadFolder(this, folder);
   }
 
+  /**
+   * Loads the files from `load()` again that have changed since, without a restart. If one has a mistake,
+   * this rejects and the bot goes on with what it had. If a command looks different now, it is synced
+   * again where `syncCommands()` did that before. Start the bot with `node --import aypa/reload`.
+   */
+  reload(): Promise<ReloadResult> {
+    return reloadFiles();
+  }
+
   /** Adds a plugin, and returns what it offers: `const audio = client.use(voice())`. */
   use<T>(plugin: Plugin<T>): T {
     if (this.#plugins.has(plugin.name)) throw new AypaError(`The plugin "${plugin.name}" is already in use`);
@@ -382,6 +402,17 @@ export class Client extends EventEmitter<ClientEvents> {
   /** The registered commands, for example for a help command. */
   get commands(): readonly CommandInfo[] {
     return this.#handlers.commands.list();
+  }
+
+  /** Commands, components and forms by name, for reloading. @internal */
+  get registrations(): readonly Map<string, unknown>[] {
+    return this.#handlers.registrations;
+  }
+
+  /** Syncs the commands everywhere they were synced before. @internal */
+  async syncAgain(): Promise<void> {
+    if (!this.commands.length) return;
+    for (const guildId of this.#synced) await this.syncCommands({ guildId });
   }
 
   /** The registered commands as Discord gets them. @internal */
@@ -425,9 +456,10 @@ export class Client extends EventEmitter<ClientEvents> {
    * Resolves with whether there was one. Commands that are not registered are removed. Works without
    * connecting. Commands with `userInstall` only work outside the server without a `guildId`.
    */
-  async syncCommands({ guildId }: { guildId?: string } = {}): Promise<boolean> {
+  async syncCommands({ guildId }: { guildId?: string | undefined } = {}): Promise<boolean> {
     const body = this.#handlers.commands.body(guildId === undefined);
     if (!body.length) throw new AypaError("There are no commands to sync. Register them with client.command() first");
+    this.#synced.add(guildId);
     const { path, commands } = await this.#fetchCommands(guildId);
     // Discord makes this one for bots that have an Activity, and refuses lists without it.
     const entryPoints = commands.filter(({ type }) => type === ENTRY_POINT);

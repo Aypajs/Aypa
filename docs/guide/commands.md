@@ -161,7 +161,7 @@ client.command({
 Your handler always gets the original names. Choices can have `nameTranslations` too. For
 subcommands, translate every part of the name: `"tag add"` becomes `"etikett neu"`.
 
-To answer in the user's language, check `interaction.locale`.
+To answer in the user's language too, keep all texts in [one place](./languages).
 
 ## Commands that work everywhere
 

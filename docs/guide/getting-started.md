@@ -45,12 +45,13 @@ It asks a few questions, and whether you want extras:
 | Moderation | `/ban`, `/kick`, `/timeout` and `/clear` |
 | Welcome | A greeting for new members. Needs the **Server Members Intent**. |
 | Music | `/play`, `/skip`, `/pause`, `/queue` and `/stop`. Needs [FFmpeg](https://ffmpeg.org/download.html). |
+| Tickets | `/tickets` sends a button. Members press it to write to your team in a private thread. |
 
 Then put your token in the `.env` file and start the bot with the command it shows. Type `/ping` in your server and the bot
 answers. `/help` lists the other commands.
 
-Add a command or an event with `yarn aypa add`, or `npx aypa add` with npm. [Commands in files](./folders) explains the
-folders.
+While you work on the bot, run `yarn dev`, or `npm run dev`. It [swaps the files](./reloading) that you change. Add commands,
+events and more with `yarn aypa add`, or `npx aypa add` with npm. [Commands in files](./folders) explains the folders.
 
 ## Or start from scratch
 

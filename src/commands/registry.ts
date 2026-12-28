@@ -1,6 +1,7 @@
 import { AypaError, CooldownError, UserError } from "../errors.js";
 import type { AutocompleteInteraction } from "../interactions/autocomplete.js";
 import type { CommandInteraction } from "../interactions/command.js";
+import { ownText } from "../languages.js";
 import type { Message } from "../structures/message.js";
 import { permissionBit, type PermissionInput, type PermissionName, Permissions, resolvePermissions } from "../structures/permissions.js";
 import { User } from "../structures/user.js";
@@ -124,12 +125,13 @@ interface CommandBody extends Partial<OptionBody> {
 
 /** The commands a client knows about. */
 export class Commands {
-  readonly #commands = new Map<string, StoredCommand>();
-  /** When each cooldown ends, by command and then by who has to wait. The first ones end first. */
-  readonly #cooldowns = new Map<StoredCommand, Map<string, { end: number; uses: number }>>();
+  /** By type and name. */
+  readonly registered = new Map<string, StoredCommand>();
+  /** When each cooldown ends, by type and name of the command and then by who has to wait. The first ones end first. */
+  readonly #cooldowns = new Map<string, Map<string, { end: number; uses: number }>>();
 
   list(): CommandInfo[] {
-    return [...this.#commands.values()].map((command) => ({
+    return [...this.registered.values()].map((command) => ({
       type: command.type ?? "slash",
       name: command.name,
       description: "description" in command ? command.description : null,
@@ -141,7 +143,7 @@ export class Commands {
   add(command: StoredCommand): void {
     const type = command.type ?? "slash";
     const key = `${type}:${command.name}`;
-    if (this.#commands.has(key)) throw new AypaError(`The command "${command.name}" is already registered`);
+    if (this.registered.has(key)) throw new AypaError(`The command "${command.name}" is already registered`);
     const { cooldown } = command;
     const seconds = typeof cooldown === "object" ? cooldown.seconds : cooldown;
     if (seconds !== undefined && !(seconds > 0)) throw new AypaError(`The cooldown of "${command.name}" has to be above 0, got ${seconds}`);
@@ -159,7 +161,7 @@ export class Commands {
           throw new AypaError(`"${name}" must have as many parts as "${command.name}", which it translates`);
         }
       }
-      for (const other of this.#commands.values()) {
+      for (const other of this.registered.values()) {
         if ((other.type ?? "slash") !== "slash" || other.name.split(" ")[0] !== root) continue;
         if (`${other.name} `.startsWith(`${command.name} `) || `${command.name} `.startsWith(`${other.name} `)) {
           throw new AypaError(`"${command.name}" and "${other.name}" cannot both be commands, because one contains the other`);
@@ -172,33 +174,35 @@ export class Commands {
         }
       }
     }
-    this.#commands.set(key, command);
+    this.registered.set(key, command);
   }
 
   /** Runs the handler for an interaction, if there is one. */
   async run(interaction: CommandInteraction): Promise<void> {
     const type = (["slash", "user", "message"] as const)[interaction.raw.data.type - 1];
-    const command = this.#commands.get(`${type}:${interaction.commandName}`);
+    const name = `${type}:${interaction.commandName}`;
+    const command = this.registered.get(name);
     if (!command) return;
     const input = command.type === "user" || command.type === "message" ? interaction.target : slashInput(command.options, interaction);
     if (command.ownerOnly && !(await interaction.client.isOwner(interaction.user.id))) {
-      throw new UserError("Only the owner of this bot can use this command.");
+      throw new UserError(ownText(interaction.client.texts, interaction, "aypa.ownerOnly"));
     }
     if (command.botPermissions) checkBot(command.botPermissions, interaction);
     for (const check of command.checks ?? []) {
       const result = await check(interaction);
-      if (result !== true) throw new UserError(result || "You cannot use this command.");
+      if (result !== true) throw new UserError(result || ownText(interaction.client.texts, interaction, "aypa.denied"));
     }
-    if (command.cooldown) this.#cool(command, command.cooldown, interaction);
+    const wait = command.cooldown ? this.#cool(name, command.cooldown, interaction) : 0;
+    if (wait) throw new CooldownError(wait, (time) => ownText(interaction.client.texts, interaction, "aypa.cooldown", { time }));
     await command.run(interaction, input as never);
   }
 
-  /** Starts a cooldown, or throws if there already is one. */
-  #cool(command: StoredCommand, cooldown: number | Cooldown, { user, channelId, guildId }: CommandInteraction): void {
+  /** Starts a cooldown. Returns how many milliseconds are left if there already is one. */
+  #cool(name: string, cooldown: number | Cooldown, { user, channelId, guildId }: CommandInteraction): number {
     const { seconds, uses = 1, per = "user" } = typeof cooldown === "number" ? { seconds: cooldown } : cooldown;
     const key = { user: user.id, channel: channelId, guild: guildId }[per] ?? user.id;
-    let ends = this.#cooldowns.get(command);
-    if (!ends) this.#cooldowns.set(command, (ends = new Map()));
+    let ends = this.#cooldowns.get(name);
+    if (!ends) this.#cooldowns.set(name, (ends = new Map()));
     const now = performance.now();
     for (const [other, { end }] of ends) {
       if (end > now) break;
@@ -207,11 +211,12 @@ export class Commands {
     const current = ends.get(key);
     if (!current) ends.set(key, { end: now + seconds * 1000, uses: 1 });
     else if (current.uses < uses) current.uses++;
-    else throw new CooldownError(current.end - now);
+    else return current.end - now;
+    return 0;
   }
 
   async autocomplete(interaction: AutocompleteInteraction): Promise<void> {
-    const command = this.#commands.get(`slash:${interaction.commandName}`);
+    const command = this.registered.get(`slash:${interaction.commandName}`);
     const { name, value } = interaction.focused;
     const option = command && "options" in command ? command.options?.[name] : undefined;
     if (option && "autocomplete" in option && option.autocomplete) {
@@ -222,7 +227,7 @@ export class Commands {
   /** The command list in the format Discord expects, with subcommands grouped together. */
   body(global = true): CommandBody[] {
     const roots = new Map<string, CommandBody>();
-    for (const command of this.#commands.values()) {
+    for (const command of this.registered.values()) {
       const settings = settingsBody(command);
       // Discord only has these for commands that are not limited to one server.
       if (!global) {
@@ -275,14 +280,15 @@ function translate(body: OptionBody | CommandBody, command: StoredCommand, part:
 }
 
 /** Direct messages have no permissions, so nothing can be missing there. */
-function checkBot(needed: readonly PermissionName[], { guildId, raw }: CommandInteraction): void {
+function checkBot(needed: readonly PermissionName[], interaction: CommandInteraction): void {
+  const { guildId, raw } = interaction;
   const allowed = BigInt(raw.app_permissions);
   if (!guildId || allowed & Permissions.Administrator) return;
   const missing = needed.filter((name) => !(allowed & permissionBit(name)));
   if (!missing.length) return;
   // "BanMembers" is "Ban Members" in Discord's settings.
   const names = missing.map((name) => name.replace(/([a-z])([A-Z])/g, "$1 $2"));
-  throw new UserError(`I need more permissions in this channel for that: ${names.join(", ")}.`);
+  throw new UserError(ownText(interaction.client.texts, interaction, "aypa.permissions", { permissions: names.join(", ") }));
 }
 
 /** Discord has no option type for members, so the users picked in those options are swapped here. */

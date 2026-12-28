@@ -42,6 +42,7 @@ for (const f of ["../README.md", "index.md", ...readdirSync("docs/guide").map((x
 ${/\bClient\b/.test(imports) || !/new Client/.test(c) ? "" : `import { Client } from ${lib};`}
 ${own ? "" : "declare const client: C;"}
 declare const ${/const message\b/.test(c) ? "_m" : "message"}: M; declare const ${/\{ guild, user \} = interaction/.test(c) ? "interaction" : "interaction"}: I;
+${/\btexts[.(]/.test(c) && !/const texts\b/.test(c) ? `declare const texts: import("../../../dist/index.js").Texts;` : ""}
 declare const accessToken: string, addCoins: (id: string, n: number) => Promise<void>;${/function commandStats/.test(c) ? "" : "declare const commandStats: () => import('../../../dist/index.js').Plugin<Map<string, number>>;"}
 declare const addTag: () => void, removeTag: () => void, cleanUp: () => void, buildReport: () => Promise<string>;
 export async function example() {\n${c}\n}\n`,

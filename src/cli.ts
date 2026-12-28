@@ -4,7 +4,9 @@ import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { type ClientEvents, NEEDED_INTENTS } from "./client/events.js";
+import { runDev } from "./dev.js";
 import { AypaError } from "./errors.js";
+import { LOCALES, OWN_TEXTS } from "./languages.js";
 import { askText, choose, chooseMany, paint } from "./prompts.js";
 
 /** The events, with the names for what they bring. The most used ones are first. */
@@ -83,12 +85,39 @@ const EVENTS: Record<keyof ClientEvents, string> = {
 };
 const EVENT_NAMES = Object.keys(EVENTS) as (keyof ClientEvents)[];
 
+/** The main language, unless the bot already has one. */
+const MAIN = "en-US";
+
+/** What create-aypa has. */
+const EXTRAS = [
+  { name: "moderation", hint: "/ban, /kick, /timeout and /clear" },
+  { name: "welcome", hint: "Greets new members" },
+  { name: "music", hint: "Plays audio files in voice channels" },
+  { name: "tickets", hint: "Private threads between members and your team" },
+];
+
+const KINDS = [
+  { name: "command", hint: "Starts with a slash" },
+  { name: "event", hint: "Something that happens in Discord" },
+  { name: "button", hint: "A command with a button" },
+  { name: "form", hint: "A command that opens a form" },
+  { name: "menu", hint: "A command for a right-click" },
+  { name: "language", hint: "The texts of the bot in another language" },
+  { name: "extra", hint: "Moderation, a welcome, music or tickets" },
+] as const;
+
 const HELP = `Add something to a bot that was made with create-aypa.
 
   aypa                                      Choose from a menu
   aypa new                                  Make a new bot
+  aypa dev [file]                           Run the bot, and swap files that you change
   aypa add command [name] [--category x]    Add a command
-  aypa add event [names...]                 Add one or more events`;
+  aypa add event [names...]                 Add one or more events
+  aypa add button [name] [--category x]     Add a command with a button
+  aypa add form [name] [--category x]       Add a command with a form
+  aypa add menu [name] [--on user|message]  Add a right-click command
+  aypa add language [code]                  Add a language, such as de
+  aypa add extra [names...]                 Add ${EXTRAS.map(({ name }) => name).join(", ")}`;
 
 interface Project {
   ending: "ts" | "js";
@@ -106,21 +135,26 @@ try {
 async function main(): Promise<void> {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
-    options: { category: { type: "string", short: "c" }, help: { type: "boolean", short: "h" } },
+    options: { category: { type: "string", short: "c" }, on: { type: "string" }, help: { type: "boolean", short: "h" } },
   });
   if (values.help) return console.log(HELP);
   let [action, kind, ...names] = positionals;
   action ??= await choose("What do you want to do?", [
-    { name: "add", hint: "A command or an event for this bot" },
+    { name: "add", hint: "A command, an event and more for this bot" },
     { name: "new", hint: "Another bot" },
   ]);
   if (action === "new") return makeBot();
+  if (action === "dev") return runDev(kind ?? `src/bot.${(await readProject()).ending}`);
   if (action !== "add") throw new AypaError(`There is no "${action}".\n\n${HELP}`);
   const project = await readProject();
-  kind ??= await choose("What do you want to add?", [{ name: "command" }, { name: "event" }]);
+  kind ??= await choose("What do you want to add?", KINDS);
   if (kind === "command") await makeCommand(project, names.join(" "), values.category);
   else if (kind === "event") await makeEvents(project, names);
-  else throw new AypaError(`Aypa can add a command or an event, not "${kind}"`);
+  else if (kind === "button" || kind === "form") await makeAnswered(project, kind, names.join(" "), values.category);
+  else if (kind === "menu") await makeMenu(project, names.join(" "), values.on, values.category);
+  else if (kind === "language") await makeLanguage(project, names[0]);
+  else if (kind === "extra") await addExtras(project, names);
+  else throw new AypaError(`Aypa cannot add "${kind}". It can add ${KINDS.map(({ name }) => name).join(", ")}`);
 }
 
 async function readProject(): Promise<Project> {
@@ -145,11 +179,23 @@ async function readProject(): Promise<Project> {
 
 async function makeBot(): Promise<void> {
   const project = await readProject().catch(() => undefined);
-  // Only our own command lines, because they run in a shell.
+  // Next to the bot that this was started in, not inside of it.
+  runCreator(project, "", project ? resolve("..") : ".");
+}
+
+async function addExtras(project: Project, names: string[]): Promise<void> {
+  if (!names.length) names = await chooseMany("Which extras?", EXTRAS, { required: true });
+  const unknown = names.find((name) => !EXTRAS.some((extra) => extra.name === name));
+  if (unknown !== undefined) throw new AypaError(`There is no extra "${unknown}". Choose from ${EXTRAS.map(({ name }) => name).join(", ")}`);
+  runCreator(project, `--add ${names.join(",")}`, ".");
+}
+
+/** Runs create-aypa. Only with our own words, because this goes through a shell. */
+function runCreator(project: Project | undefined, options: string, cwd: string): void {
   const lines: Record<string, string> = { yarn: "yarn create aypa", pnpm: "pnpm create aypa", bun: "bun create aypa" };
-  const line = lines[project?.manager ?? ""] ?? "npm create aypa@latest";
-  // Next to the bot that this was started in, not inside of it. On Windows, package managers only start through the shell.
-  const { status } = spawnSync(line, { cwd: project ? resolve("..") : ".", stdio: "inherit", shell: true });
+  const line = lines[project?.manager ?? ""] ?? `npm create aypa@latest${options && " --"}`;
+  // On Windows, package managers only start through the shell.
+  const { status } = spawnSync(`${line} ${options}`.trim(), { cwd, stdio: "inherit", shell: true });
   process.exitCode = status ?? 1;
 }
 
@@ -171,6 +217,94 @@ export default command({
 });
 `,
   );
+}
+
+/** A command with a button or a form, because someone has to get there first. */
+async function makeAnswered(project: Project, kind: "button" | "form", name: string, category: string | undefined): Promise<void> {
+  name = name ? readName(name) : await askText(`Name of the command that ${kind === "button" ? "sends the button" : "opens the form"}, such as feedback:`, { read: readName });
+  category = category === undefined ? await askCategory() : readCategory(category);
+  const id = name.replaceAll(" ", "-");
+  await create(
+    project,
+    `commands/${category.replaceAll(" ", "-")}/${pascal(name)}${pascal(kind)}`,
+    kind === "button"
+      ? `import { button, command, component, row } from "aypa";
+
+export default [
+  command({
+    name: "${name}",
+    category: "${category}",
+    description: "What it does",
+    async run(interaction) {
+      await interaction.reply({
+        content: "Press the button",
+        components: [row(button({ id: "${id}", label: "Press me", style: "primary" }))],
+      });
+    },
+  }),
+
+  component("${id}", async (interaction) => {
+    await interaction.reply({ content: "It works!", ephemeral: true });
+  }),
+];
+`
+      : `import { command, form } from "aypa";
+
+export default [
+  command({
+    name: "${name}",
+    category: "${category}",
+    description: "What it does",
+    async run(interaction) {
+      await interaction.showForm({
+        id: "${id}",
+        title: "What do you think?",
+        fields: {
+          answer: { label: "Your answer", style: "paragraph" },
+        },
+      });
+    },
+  }),
+
+  form("${id}", async (interaction) => {
+    await interaction.reply({ content: \`You wrote: ${"${interaction.fields.answer}"}\`, ephemeral: true });
+  }),
+];
+`,
+  );
+}
+
+async function makeMenu(project: Project, name: string, on: string | undefined, category: string | undefined): Promise<void> {
+  on ??= await choose("What do people right-click?", [
+    { name: "user", hint: "A person" },
+    { name: "message", hint: "A message" },
+  ]);
+  if (on !== "user" && on !== "message") throw new AypaError(`--on has to be user or message, not "${on}"`);
+  name = name ? readMenuName(name) : await askText("Name in the menu, such as Report message:", { read: readMenuName });
+  category = category === undefined ? await askCategory() : readCategory(category);
+  await create(
+    project,
+    `commands/${category.replaceAll(" ", "-")}/${pascal(name)}Menu`,
+    `import { command } from "aypa";
+
+export default command({
+  type: "${on}",
+  name: "${name}",
+  category: "${category}",
+  async run(interaction, ${on}) {
+    await interaction.reply({ content: \`${on === "user" ? "This is ${user}" : "This is from ${message.author}"}\`, ephemeral: true });
+  },
+});
+`,
+  );
+}
+
+/** Menus may have capital letters and spaces. The rest would not work as the name of a file. */
+function readMenuName(answer: string): string {
+  if (!/^(?=.{1,32}$)[\p{L}\p{N}][-_ \p{L}\p{N}]*$/u.test(answer)) {
+    throw new AypaError(`"${answer}" cannot be the name in a menu. Use up to 32 letters, numbers, spaces, - and _`);
+  }
+  return answer;
 }
 
 function readName(answer: string): string {
@@ -224,6 +358,58 @@ export default event({
     const intents = NEEDED_INTENTS[name];
     if (intents) console.log(paint.note(`  Needs the ${intents.join(" or ")} intent in src/client/client.${project.ending}`));
   }
+}
+
+/** Copies the main language, for someone to translate. The first time, it also makes that one. */
+async function makeLanguage(project: Project, code: string | undefined): Promise<void> {
+  const { ending } = project;
+  const typed = ending === "ts";
+  const names = new Intl.DisplayNames("en", { type: "language" });
+  code ??= await choose("Which language?", [...LOCALES].map((name) => ({ name, hint: names.of(name) ?? "" })));
+  const locale = [...LOCALES].find((locale) => locale.toLowerCase() === code.toLowerCase());
+  if (!locale) throw new AypaError(`Discord has no language "${code}". It has ${[...LOCALES].join(", ")}`);
+
+  const indexFile = `src/languages/index.${ending}`;
+  let index = await readFile(indexFile, "utf8").catch(() => undefined);
+  const isFirst = index === undefined;
+  if (index === undefined) {
+    await create(project, `languages/${MAIN}`, `export default {\n  hello: "Hello, {name}!",\n}${typed ? " as const" : ""};\n`);
+    index = `import { languages } from "aypa";
+import ${variable(MAIN)} from "./${MAIN}.${ending}";
+
+/** The bot's texts: texts(interaction, "hello", { name: "Anna" }) */
+export const texts = languages("${MAIN}", {
+  "${MAIN}": ${variable(MAIN)},
+});
+`;
+    await create(project, "languages/index", index);
+  }
+  const main = /languages\(\s*"([^"]+)"/.exec(index)?.[1] ?? MAIN;
+  if (!isFirst || locale !== main) {
+    const original = await readFile(`src/languages/${main}.${ending}`, "utf8").catch(() => "");
+    // Without the last bracket, to add more.
+    const texts = /export default \{([\s\S]*)\}/.exec(original)?.[1]?.trimEnd() ?? "";
+    const own = Object.entries(OWN_TEXTS).filter(([name]) => !texts.includes(`"${name}"`));
+    const body = `{${texts}${/(^|,)$/.test(texts) ? "" : ","}\n\n  // What Aypa itself says\n${own.map(([name, text]) => `  "${name}": "${text}",\n`).join("")}}`;
+    const types = `import type { Translated } from "aypa";\nimport type main from "./${main}.${ending}";\n\n`;
+    await create(project, `languages/${locale}`, `${typed ? types : ""}export default ${body}${typed ? " satisfies Translated<typeof main>" : ""};\n`);
+
+    const line = `import ${variable(locale)} from "./${locale}.${ending}";`;
+    const entry = `${locale.includes("-") ? `"${locale}"` : locale}${locale === variable(locale) ? "" : `: ${variable(locale)}`},`;
+    const parts = /^([\s\S]*\nimport [^\n]*\n)([\s\S]*languages\("[^"]+", \{\r?\n(?: {2}[^\n]*\n)*)(\}\);[\s\S]*)$/.exec(index);
+    if (parts) await writeFile(indexFile, `${parts[1]}${line}\n${parts[2]}  ${entry}\n${parts[3]}`);
+    else console.log(paint.note(`  Add it to ${indexFile}:\n    ${line}\n    ${entry}`));
+    console.log(`  Now translate the texts in ${paint.command(`src/languages/${locale}.${ending}`)}`);
+  }
+  if (isFirst) {
+    console.log(`  In a command: ${paint.command(`import { texts } from "../../languages/index.${ending}";`)}`);
+    console.log(`  Add ${paint.command("texts")} to the options in src/client/client.${ending} too, so that Aypa's own texts are translated`);
+  }
+}
+
+/** "en-US" to "enUS". */
+function variable(locale: string): string {
+  return locale.replaceAll("-", "");
 }
 
 /** Makes a new file in src, and never replaces an existing one. */

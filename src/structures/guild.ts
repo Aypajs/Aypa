@@ -231,6 +231,11 @@ export class Guild {
     return banner && `https://cdn.discordapp.com/banners/${id}/${banner}.${banner.startsWith("a_") ? "gif" : "png"}`;
   }
 
+  /** The main language of the server, such as "en-US". Only Community servers can change it. */
+  get locale(): string {
+    return this.raw.preferred_locale;
+  }
+
   /** When it was made. */
   get createdAt(): Date {
     return createdAt(this.id);

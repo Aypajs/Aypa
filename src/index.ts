@@ -26,6 +26,8 @@ export type {
 } from "./client/events.js";
 export type { ErrorReply, InteractionHandler } from "./client/handlers.js";
 export { command, component, event, type EventOptions, form, type Setup } from "./commands/folder.js";
+export { languages, type LanguageSource, type LanguageTexts, type OwnTextName, type PluralText, type Texts, type Translated } from "./languages.js";
+export type { ReloadResult } from "./commands/loader.js";
 export type { Plugin } from "./plugin.js";
 export type { AskProcessesOptions, Processes } from "./processes/processes.js";
 export type {

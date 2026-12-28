@@ -85,6 +85,8 @@ token stops working. Deleting it from Git is not enough, because the history kee
 
 ## Restarts and updates
 
+To bring in changed commands without a restart, see [Reloading](./reloading#while-the-bot-runs).
+
 Aypa reconnects by itself when the connection breaks. Let the program restart for everything else, as above. Close the
 bot when it is told to stop, so that it goes offline right away:
 

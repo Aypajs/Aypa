@@ -21,9 +21,10 @@ export class CooldownError extends UserError {
   constructor(
     /** Milliseconds until they can use it again. */
     readonly retryAfter: number,
+    message = (time: string) => `You can use this again ${time}.`,
   ) {
     // Discord shows this as "in 8 seconds", in the person's own language.
-    super(`You can use this again <t:${Math.ceil((Date.now() + retryAfter) / 1000)}:R>.`);
+    super(message(`<t:${Math.ceil((Date.now() + retryAfter) / 1000)}:R>`));
   }
 }
 

@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
 import { cp, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { askText, askYesNo, canAsk, choose, chooseMany, paint } from "./prompts.js";
 
-const AYPA = "^1.2.0";
+const AYPA = "^1.4.0";
 const DEFAULT_FOLDER = "my-bot";
 const MANAGERS = ["yarn", "npm", "pnpm", "bun"];
 const EXTRAS = {
@@ -22,6 +23,7 @@ const EXTRAS = {
     dependencies: { "@snazzah/davey": "^0.2.1" },
     note: "Install FFmpeg for the music: https://ffmpeg.org/download.html",
   },
+  tickets: { description: "Private threads between members and your team" },
 };
 const HELP = `Start a new Discord bot with Aypa.
 
@@ -31,6 +33,7 @@ const HELP = `Start a new Discord bot with Aypa.
   --ts, --js         TypeScript or JavaScript
   --extras <names>   ${Object.keys(EXTRAS).join(",")} or none
   --manager <name>   ${MANAGERS.join(", ")}
+  --add <names>      Add extras to the bot in this folder
   --install          Install the packages right away
   --no-install       Leave that to you`;
 
@@ -49,12 +52,14 @@ async function main() {
       ts: { type: "boolean" },
       js: { type: "boolean" },
       extras: { type: "string" },
+      add: { type: "string" },
       manager: { type: "string" },
       install: { type: "boolean" },
       help: { type: "boolean", short: "h" },
     },
   });
   if (values.help) return console.log(HELP);
+  if (values.add !== undefined) return addExtras(readExtras(values.add));
   if (values.ts && values.js) throw new Error("Choose either --ts or --js");
   if (positionals.length > 1) throw new Error("Give one folder name. Put it in quotes if it has spaces.");
 
@@ -151,18 +156,53 @@ async function create(target, { language, extras, manager }) {
   }
 }
 
-/** Copies a part of the template. Files that are the same in both languages exist once, as JavaScript. */
-async function copy(part, target, ending) {
+/** Adds extras to an existing bot. Its files stay as they are, so this only says what to change in them. */
+async function addExtras(extras) {
+  const project = JSON.parse(
+    await readFile("aypa.json", "utf8").catch(() => {
+      throw new Error("There is no aypa.json here. Run this in the folder of a bot that was made with create-aypa");
+    }),
+  );
+  if (!extras.length) throw new Error(`Choose from ${Object.keys(EXTRAS).join(", ")}.`);
+  const ending = project.language === "typescript" ? "ts" : "js";
+  const steps = [];
+  for (const extra of extras) {
+    const files = [...(await copy(extra, ".", ending, false)), ...(await copy(`${extra}-${ending}`, ".", ending, false))];
+    for (const { path, added } of files) {
+      if (added) console.log(`${paint.good("✔")} Added ${paint.command(path)}`);
+      else console.log(paint.note(`  ${path} already exists and stays as it is`));
+    }
+    const { dependencies = {}, intents = [], note } = EXTRAS[extra];
+    for (const [name, version] of Object.entries(dependencies)) {
+      steps.push(paint.command(`${project.packageManager === "npm" ? "npm install" : `${project.packageManager} add`} ${name}@${version}`));
+    }
+    if (intents.length) steps.push(`Add ${intents.map((name) => `"${name}"`).join(", ")} to the intents in src/client/client.${ending}, unless it is there`);
+    if (extra === "music") steps.push(`Add this to src/client/client.${ending}:\n\n     import { voice } from "aypa/voice";\n     export const audio = client.use(voice());\n`);
+    if (note) steps.push(note);
+  }
+  if (steps.length) console.log(`\n${paint.title("Next steps")}\n${steps.map((step, i) => `  ${i + 1}. ${step}`).join("\n")}`);
+}
+
+/**
+ * Copies a part of the template, and returns its files. Those that are the same in both languages exist once,
+ * as JavaScript.
+ */
+async function copy(part, target, ending, replace = true) {
   const source = fileURLToPath(new URL(`./template/${part}`, import.meta.url));
   const entries = await readdir(source, { recursive: true, withFileTypes: true }).catch(() => []);
+  const files = [];
   for (const entry of entries.filter((entry) => entry.isFile())) {
     const from = join(entry.parentPath, entry.name);
     const to = join(target, relative(source, from)).replace(/\.js$/, `.${ending}`);
+    const added = replace || !existsSync(to);
+    files.push({ path: relative(target, to).replaceAll("\\", "/"), added });
+    if (!added) continue;
     await mkdir(dirname(to), { recursive: true });
     if (from.endsWith(".js") && ending === "ts") {
       await writeFile(to, (await readFile(from, "utf8")).replace(/(from "\.[^"]*)\.js"/g, '$1.ts"'));
     } else await cp(from, to);
   }
+  return files;
 }
 
 function clientFile(extras) {
@@ -190,7 +230,7 @@ function packageFile(name, ending, extras) {
     type: "module",
     scripts: {
       start: `node --env-file=.env src/bot.${ending}`,
-      dev: `node --watch --env-file=.env src/bot.${ending}`,
+      dev: "aypa dev",
       test: `node --test "test/*.test.${ending}"`,
       ...(typescript && { check: "tsc" }),
     },
@@ -227,7 +267,7 @@ A Discord bot made with [Aypa](https://aypajs.github.io/Aypa/).
 
 ${steps.map((step, i) => `${i + 1}. ${step}`).join("\n")}
 
-While you work on the bot, \`${runWith(manager, "dev")}\` starts it again after every change.
+While you work on the bot, \`${runWith(manager, "dev")}\` swaps the files that you change, without a restart.
 
 ## Files
 
@@ -242,12 +282,15 @@ While you work on the bot, \`${runWith(manager, "dev")}\` starts it again after 
 
 Everything in \`src/commands\` and \`src/events\` is loaded by itself, except names that start with \`_\`.
 
-## Add commands and events
+## Add more
 
 \`\`\`sh
 ${runWith(manager, "aypa add command")}
 ${runWith(manager, "aypa add event")}
+${runWith(manager, "aypa add extra")}
 \`\`\`
+
+\`${runWith(manager, "aypa add")}\` shows everything there is: buttons, forms, right-click commands and languages too.
 
 ## Test the bot
 
@@ -276,6 +319,6 @@ function printNextSteps(target, { extras, manager, installed }) {
     paint.command(runWith(manager, "start")),
   ];
   console.log(`\n${paint.good("✔")} Your bot is in ${target}\n\n${paint.title("Next steps")}\n${steps.map((step, i) => `  ${i + 1}. ${step}`).join("\n")}`);
-  console.log(`\nAdd commands and events with ${paint.command(runWith(manager, "aypa add"))}`);
+  console.log(`\nAdd commands, events and more with ${paint.command(runWith(manager, "aypa add"))}`);
   console.log(paint.quiet("How to get a token: https://aypajs.github.io/Aypa/guide/getting-started"));
 }

@@ -24,8 +24,9 @@ my-bot/
   .env
 ```
 
-You can add moderation commands, a greeting for new members, and music. Later, `yarn aypa add command` and
-`yarn aypa add event` make more files in the right place, and `yarn test` tries your bot without Discord.
+You can add moderation commands, a greeting for new members, music, and support tickets. Later, `yarn aypa add`
+makes more files in the right place, `yarn dev` runs the bot and swaps the files that you change, and `yarn test`
+tries the bot without Discord.
 
 To answer in advance:
 
@@ -37,8 +38,9 @@ npm create aypa@latest my-bot -- --js --extras none
 | Option | Meaning |
 | --- | --- |
 | `--ts`, `--js` | The language |
-| `--extras` | `moderation`, `welcome` and `music` with commas between them, or `none` |
+| `--extras` | `moderation`, `welcome`, `music` and `tickets` with commas between them, or `none` |
 | `--manager` | `yarn`, `npm`, `pnpm` or `bun` |
+| `--add` | Adds extras to the bot in this folder, instead of making a new one |
 | `--install`, `--no-install` | Whether to install the packages right away |
 
 You need Node.js 22.12 or newer, or 22.18 for TypeScript. See the

@@ -8,6 +8,6 @@
     "allowJs": true,
     "checkJs": true
   },
-  "files": ["usage.ts", "discord.ts", "../../examples/daily.mjs", "../../examples/music.mjs", "../../examples/tickets.mjs"],
+  "files": ["usage.ts", "languages.ts", "discord.ts", "../../examples/daily.mjs", "../../examples/music.mjs", "../../examples/tickets.mjs"],
   "include": ["docs-tmp/*.ts"]
 }

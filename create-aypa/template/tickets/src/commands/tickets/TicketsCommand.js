@@ -1,0 +1,78 @@
+import { button, command, component, form, row, UserError } from "aypa";
+import { findTicket, ticketName, writeLog } from "../../utils/tickets.js";
+
+// The IDs of the buttons carry the settings, so the bot needs no database: ticket:open:<team>:<log>
+export default [
+  command({
+    name: "tickets",
+    category: "tickets",
+    description: "Put the ticket button in this channel",
+    guildOnly: true,
+    defaultMemberPermissions: ["ManageGuild"],
+    // ManageThreads closes tickets. MentionEveryone lets the bot mention the team, which adds them to the thread.
+    botPermissions: ["SendMessages", "CreatePrivateThreads", "SendMessagesInThreads", "ManageThreads", "MentionEveryone"],
+    options: {
+      team: { type: "role", description: "Who answers the tickets", required: true },
+      log: { type: "channel", description: "Where to write who opens and closes tickets", channelTypes: ["text"] },
+    },
+    async run(interaction, { team, log }) {
+      await interaction.reply({
+        content: "Do you need help? We answer in private.",
+        components: [row(button({ id: `ticket:open:${team.id}:${log?.id ?? ""}`, label: "Open a ticket", style: "primary" }))],
+      });
+    },
+  }),
+
+  component("ticket:open:*", async (interaction, settings) => {
+    const ticket = findTicket(interaction);
+    if (ticket) throw new UserError(`You already have a ticket: ${ticket}`);
+    await interaction.showForm({
+      id: `ticket:form:${settings}`,
+      title: "New ticket",
+      fields: {
+        topic: { label: "What is it about?", maxLength: 60 },
+        problem: { label: "What happened?", style: "paragraph", maxLength: 1500 },
+      },
+    });
+  }),
+
+  form("ticket:form:*", async (interaction, settings) => {
+    const [teamId = "", logId = ""] = settings.split(":");
+    const { user, fields } = interaction;
+    const channel = interaction.client.channels.get(interaction.channelId ?? "");
+    if (!channel) throw new UserError("I cannot open tickets in this channel.");
+    // Someone may have opened the form twice.
+    const ticket = findTicket(interaction);
+    if (ticket) throw new UserError(`You already have a ticket: ${ticket}`);
+
+    await interaction.defer({ ephemeral: true });
+    const thread = await channel.createThread({ name: ticketName(user, fields.topic), private: true });
+    await thread.send({
+      content: `${user} needs help, <@&${teamId}>.\n>>> ${fields.problem}`,
+      components: [row(button({ id: `ticket:close:${logId}`, label: "Close", style: "danger" }))],
+      allowedMentions: { users: [user.id], roles: [teamId] },
+    });
+    await interaction.editReply(`Your ticket is ${thread}.`);
+    await writeLog(interaction, logId, `${user} opened ${thread}.`);
+  }),
+
+  component("ticket:close:*", async (interaction, logId) => {
+    const thread = interaction.channel;
+    if (!thread) throw new UserError("I cannot see this ticket.");
+    await interaction.reply({
+      content: `${interaction.user} closed this ticket.`,
+      components: [row(button({ id: `ticket:reopen:${logId}`, label: "Open again" }))],
+    });
+    await thread.edit({ archived: true, locked: true });
+    await writeLog(interaction, logId, `${interaction.user} closed ${thread}.`);
+  }),
+
+  component("ticket:reopen:*", async (interaction, logId) => {
+    const thread = interaction.channel;
+    if (!thread) throw new UserError("I cannot see this ticket.");
+    // Has to come first, because nobody can write in a closed ticket.
+    await thread.edit({ archived: false, locked: false });
+    await interaction.update({ content: `${interaction.user} opened this ticket again.`, components: [] });
+    await writeLog(interaction, logId, `${interaction.user} opened ${thread} again.`);
+  }),
+];

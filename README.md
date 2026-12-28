@@ -30,7 +30,8 @@ bun create aypa
 ```
 
 This makes a bot with folders for commands and events, in JavaScript or TypeScript, and with moderation,
-welcome messages or music if you want. `yarn test` tries it without Discord. Add more with `yarn aypa add`. The
+welcome messages, music or tickets if you want. `yarn dev` runs it and swaps the files that you change, and
+`yarn test` tries it without Discord. Add more with `yarn aypa add`. The
 [guide](https://aypajs.github.io/Aypa/guide/getting-started) shows how to get a token. Coming from
 Discord.js? See [what is different](https://aypajs.github.io/Aypa/guide/from-discord-js).
 
@@ -346,6 +347,27 @@ client.command({
 You can also wait for a click with `interaction.waitForClick()`, a message with `channel.waitForMessage()`, a form with `interaction.askForm()`
 and any event with `client.waitFor()`. See the
 [guide](https://aypajs.github.io/Aypa/guide/waiting).
+
+## Languages
+
+Answer everyone in the language they use Discord in:
+
+```ts
+import { languages } from "aypa";
+
+const texts = languages("en-US", {
+  "en-US": { hello: "Hello, {name}!" },
+  de: { hello: "Hallo, {name}!" },
+});
+
+client.command({
+  name: "hello",
+  description: "Say hello",
+  run: (interaction) => interaction.reply(texts(interaction, "hello", { name: interaction.user })),
+});
+```
+
+See the [guide](https://aypajs.github.io/Aypa/guide/languages).
 
 ## Plugins
 

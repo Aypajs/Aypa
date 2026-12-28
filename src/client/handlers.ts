@@ -6,6 +6,7 @@ import type { ReplyOptions } from "../interactions/base.js";
 import { CommandInteraction } from "../interactions/command.js";
 import { ComponentInteraction } from "../interactions/component.js";
 import { FormInteraction } from "../interactions/form.js";
+import { ownText } from "../languages.js";
 import type { RawInteraction } from "../types/index.js";
 import type { Emit } from "./events.js";
 
@@ -18,8 +19,8 @@ export type ErrorReply = (
 /** Discord's error codes for an interaction that is unknown, answered already or too old. */
 const CANNOT_REPLY: ReadonlySet<unknown> = new Set([10015, 10062, 40060, 50027]);
 
-const defaultErrorReply: ErrorReply = (error) =>
-  error instanceof UserError ? error.message : "Something went wrong. Please try again later.";
+const defaultErrorReply: ErrorReply = (error, interaction) =>
+  error instanceof UserError ? error.message : ownText(interaction.client.texts, interaction, "aypa.failed");
 
 /** Receives an interaction and, for IDs registered with a "*", the part the "*" stands for. */
 export type InteractionHandler<T> = (interaction: T, rest: string) => unknown;
@@ -39,6 +40,11 @@ export class Handlers {
     this.#emit = emit;
     this.#report = report;
     this.#errorReply = errorReply;
+  }
+
+  /** Everything by name, for reloading. */
+  get registrations(): readonly Map<string, unknown>[] {
+    return [this.commands.registered, this.#components, this.#forms];
   }
 
   component(id: string, handler: InteractionHandler<ComponentInteraction>): void {

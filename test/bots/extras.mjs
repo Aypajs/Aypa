@@ -85,6 +85,7 @@ try {
     "roll",
     "skip",
     "stop",
+    "tickets",
     "timeout",
   ]);
   let n = 3;
