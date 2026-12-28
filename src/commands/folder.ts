@@ -3,12 +3,13 @@ import type { ClientEvents } from "../client/events.js";
 import type { InteractionHandler } from "../client/handlers.js";
 import type { ComponentInteraction } from "../interactions/component.js";
 import type { FormInteraction } from "../interactions/form.js";
+import type { TaskOptions } from "../tasks/scheduler.js";
 import type { CommandOption } from "./options.js";
 import type { MessageCommand, SlashCommand, UserCommand } from "./registry.js";
 
 /**
  * What a file for `client.load()` exports as default, alone or in a list. `command()`, `event()`,
- * `component()` and `form()` make one, and you can write your own for anything else.
+ * `component()`, `form()` and `task()` make one, and you can write your own for anything else.
  */
 export type Setup = (client: Client) => unknown;
 
@@ -35,6 +36,11 @@ export function event<K extends keyof ClientEvents>({ name, once = false, run }:
     const listener = (...args: unknown[]) => run(client, ...(args as ClientEvents[K]));
     client[once ? "once" : "on"](name as "ready", listener);
   };
+}
+
+/** Something the bot does by itself at certain times, in its own file. See `client.task()`. */
+export function task(task: TaskOptions): Setup {
+  return (client) => client.task(task);
 }
 
 /** Buttons and select menus in their own file, or next to the command they belong to. See `client.component()`. */

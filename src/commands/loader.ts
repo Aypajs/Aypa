@@ -21,7 +21,7 @@ export interface ReloadResult {
 interface LoadedFile {
   client: Client;
   path: string;
-  /** The names of its commands, buttons and forms, in the order of `client.registrations`. */
+  /** The names of its commands, buttons, forms and tasks, in the order of `client.registrations`. */
   names: string[][];
   listeners: [name: string, listener: (...args: any[]) => void][];
 }
@@ -86,12 +86,18 @@ async function reload(): Promise<ReloadResult> {
     const published = clients.map((client) => JSON.stringify(client.commandBodies()));
     undo = () => {
       for (const file of next) stopListening(file);
-      clients.forEach((client, i) => client.registrations.forEach((names, j) => refill(names, before[i]![j]!)));
+      clients.forEach((client, i) => {
+        client.registrations.forEach((names, j) => refill(names, before[i]![j]!));
+        client.refreshTasks();
+      });
     };
     for (const { client, names } of old) names.forEach((list, i) => list.forEach((name) => client.registrations[i]!.delete(name)));
     for (const [i, file] of next.entries()) await setUp(file, contents[i]!);
     for (const file of old) stopListening(file);
-    clients.forEach((client, i) => client.registrations.forEach((names, j) => refill(names, inOrder(names, before[i]![j]!))));
+    clients.forEach((client, i) => {
+      client.registrations.forEach((names, j) => refill(names, inOrder(names, before[i]![j]!)));
+      client.refreshTasks();
+    });
     loaded = [...loaded.filter((file) => !old.includes(file)), ...next];
     tracker.finish(true);
     clients.forEach((client, i) => {

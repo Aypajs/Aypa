@@ -69,6 +69,7 @@ import type {
   RawUser,
   RawVoiceRegion,
 } from "./types/index.js";
+import { Scheduler, type StoredTask, type TaskInfo, type TaskOptions } from "./tasks/scheduler.js";
 import { type Simulation, testMode } from "./test-mode.js";
 import { Waiters, type WaitOptions } from "./waiters.js";
 
@@ -166,6 +167,7 @@ export class Client extends EventEmitter<ClientEvents> {
   readonly #intents: number;
   readonly #startup: Startup;
   readonly #handlers: Handlers;
+  readonly #tasks: Scheduler;
   readonly #hasPrefix: boolean;
   readonly #hasCache: boolean;
   readonly #members: MemberRequests;
@@ -222,12 +224,14 @@ export class Client extends EventEmitter<ClientEvents> {
     });
     const emit: Emit = (event, ...args) => this.#emit(event, ...args);
     this.#startup = new Startup(options.cache !== false && this.hasIntent("guilds"), () => {
+      this.#startTasks();
       emit("ready");
       this.#link?.ready();
     });
     this.#handlers = new Handlers(this, emit, (error) => this.#report(error), options.errorReply, options.prefix);
     this.#hasPrefix = options.prefix !== undefined;
     this.#hasCache = options.cache !== false;
+    this.#tasks = new Scheduler(this, (_, run) => void run().catch((error: unknown) => this.#report(error)));
     this.#members = new MemberRequests(async (guildId, body) => {
       if (!this.#simulation) return this.#shards.request(guildId, REQUEST_MEMBERS, body);
       this.#simulation.sendMembers(guildId, body);
@@ -313,6 +317,7 @@ export class Client extends EventEmitter<ClientEvents> {
     // Tests need no real port.
     const server = this.#simulation ? new (await import("node:http")).Server() : await serve(port, (request) => this.handleRequest(request));
     this.#server = server;
+    this.#startTasks();
     return server;
   }
 
@@ -344,6 +349,7 @@ export class Client extends EventEmitter<ClientEvents> {
   /** Disconnects and stops reconnecting, and stops the web server. Anything that is still waiting gets undefined. */
   close(): void {
     for (const plugin of this.#plugins.values()) plugin.close?.();
+    this.#tasks.stop();
     this.#server?.close();
     this.#server = undefined;
     this.#shards.close();
@@ -419,9 +425,33 @@ export class Client extends EventEmitter<ClientEvents> {
     return this.#handlers.commands.list();
   }
 
-  /** Commands, components and forms by name, for reloading. @internal */
+  /**
+   * Does something at certain times: `every: "day", at: "09:00"`. Starts once the bot is ready or listening.
+   * In a bot with several processes, tasks only run in the first one.
+   */
+  task(task: TaskOptions): this {
+    this.#tasks.add(task as StoredTask);
+    return this;
+  }
+
+  /** The bot's tasks, and when they run next. */
+  get tasks(): TaskInfo[] {
+    return this.#tasks.list();
+  }
+
+  /** Runs a task now, in this process. Its other times stay the same. Fails if the task does. */
+  runTask(name: string): Promise<void> {
+    return this.#tasks.run(name);
+  }
+
+  /** Takes over tasks that were changed by a reload. @internal */
+  refreshTasks(): void {
+    this.#tasks.refresh();
+  }
+
+  /** Commands, components, forms and tasks by name, for reloading. @internal */
   get registrations(): readonly Map<string, unknown>[] {
-    return this.#handlers.registrations;
+    return [...this.#handlers.registrations, this.#tasks.registered];
   }
 
   /** Syncs the commands everywhere they were synced before. @internal */
@@ -715,6 +745,11 @@ export class Client extends EventEmitter<ClientEvents> {
   /** @internal */
   isMe(userId: string): boolean {
     return this.#user?.id === userId;
+  }
+
+  /** In tests, tasks only run when the test says so. */
+  #startTasks(): void {
+    if (!this.#simulation && this.processes.first) this.#tasks.start();
   }
 
   /** Finds settings with which typed commands would silently do nothing. */

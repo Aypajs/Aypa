@@ -22,6 +22,10 @@
       "types": "./dist/reload/index.d.ts",
       "default": "./dist/reload/index.js"
     },
+    "./storage": {
+      "types": "./dist/storage/index.d.ts",
+      "default": "./dist/storage/index.js"
+    },
     "./testing": {
       "types": "./dist/testing/index.d.ts",
       "default": "./dist/testing/index.js"

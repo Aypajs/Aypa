@@ -1,0 +1,118 @@
+import type { Client } from "../client.js";
+import { AypaError } from "../errors.js";
+import { checkSchedule, nextRun, type Schedule } from "./schedule.js";
+
+/** Looks at the clock again after this, because computers sleep and clocks are changed. */
+const LONGEST_WAIT = 60 * 60_000;
+
+/** Something the bot does by itself at certain times. */
+export interface TaskOptions extends Schedule {
+  /** Different from those of other tasks. */
+  name: string;
+  /** What happens. Errors go to the "error" event. If it still runs the next time, that time is left out. */
+  run(client: Client): unknown;
+}
+
+/** A task of the bot. */
+export interface TaskInfo {
+  /** The name of the task. */
+  name: string;
+  /** When it runs again. */
+  next: Date;
+  /** Whether it is running now. */
+  running: boolean;
+}
+
+/** `run()` also knows whether someone asked for it, and not the clock. @internal */
+export interface StoredTask extends Omit<TaskOptions, "run"> {
+  run(client: Client, asked: boolean): unknown;
+  /** Whether it can run several times at once. */
+  overlaps?: boolean;
+}
+
+/** The bot's tasks, and the clock that starts them. */
+export class Scheduler {
+  /** By name. */
+  readonly registered = new Map<string, StoredTask>();
+  readonly #client: Client;
+  readonly #start: (name: string, run: () => Promise<void>) => void;
+  /** When each task runs next, and the settings that this was worked out from. */
+  readonly #due = new Map<string, { time: number; settings: string }>();
+  readonly #running = new Map<string, number>();
+  #timer: NodeJS.Timeout | undefined;
+  #active = false;
+
+  constructor(client: Client, start: (name: string, run: () => Promise<void>) => void) {
+    this.#client = client;
+    this.#start = start;
+  }
+
+  add(task: StoredTask): void {
+    if (this.registered.has(task.name)) throw new AypaError(`The task "${task.name}" already exists`);
+    checkSchedule(task.name, task);
+    this.registered.set(task.name, task);
+    this.refresh();
+  }
+
+  list(): TaskInfo[] {
+    return [...this.registered.values()].map((task) => ({
+      name: task.name,
+      next: new Date(this.#due.get(task.name)?.time ?? nextRun(task, Date.now())),
+      running: this.#running.has(task.name),
+    }));
+  }
+
+  start(): void {
+    this.#active = true;
+    this.refresh();
+  }
+
+  stop(): void {
+    this.#active = false;
+    this.#due.clear();
+    clearTimeout(this.#timer);
+  }
+
+  /** Takes over changes of the list. Tasks that are still the same keep their time. */
+  refresh(): void {
+    if (!this.#active) return;
+    for (const name of this.#due.keys()) if (!this.registered.has(name)) this.#due.delete(name);
+    for (const [name, task] of this.registered) {
+      const settings = JSON.stringify([task.every, task.at, task.on, task.timeZone]);
+      if (this.#due.get(name)?.settings !== settings) this.#due.set(name, { time: nextRun(task, Date.now()), settings });
+    }
+    this.#wait();
+  }
+
+  async run(name: string, asked = true): Promise<void> {
+    const task = this.registered.get(name);
+    if (!task) throw new AypaError(`There is no task "${name}"${this.registered.size ? `. The bot has ${[...this.registered.keys()].join(", ")}` : ""}`);
+    this.#running.set(name, (this.#running.get(name) ?? 0) + 1);
+    try {
+      await task.run(this.#client, asked);
+    } finally {
+      const left = this.#running.get(name)! - 1;
+      if (left) this.#running.set(name, left);
+      else this.#running.delete(name);
+    }
+  }
+
+  #wait(): void {
+    clearTimeout(this.#timer);
+    const next = Math.min(...[...this.#due.values()].map(({ time }) => time));
+    if (next === Infinity) return;
+    // The connection keeps the bot running, not this.
+    this.#timer = setTimeout(() => this.#tick(), Math.min(Math.max(next - Date.now(), 0), LONGEST_WAIT)).unref();
+  }
+
+  #tick(): void {
+    const now = Date.now();
+    for (const [name, due] of this.#due) {
+      if (due.time > now) continue;
+      const task = this.registered.get(name)!;
+      due.time = nextRun(task, now);
+      if (task.overlaps || !this.#running.has(name)) this.#start(name, () => this.run(name, false));
+    }
+    this.#wait();
+  }
+}

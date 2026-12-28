@@ -25,9 +25,11 @@ export type {
   WaitableEvent,
 } from "./client/events.js";
 export type { CommandRun, ErrorReply, InteractionHandler, Prefix } from "./client/handlers.js";
-export { command, component, event, type EventOptions, form, type Setup } from "./commands/folder.js";
+export { command, component, event, type EventOptions, form, type Setup, task } from "./commands/folder.js";
 export { languages, type LanguageSource, type LanguageTexts, type OwnTextName, type PluralText, type Texts, type Translated } from "./languages.js";
 export type { ReloadResult } from "./commands/loader.js";
+export type { Duration, Schedule, Weekday } from "./tasks/schedule.js";
+export type { TaskInfo, TaskOptions } from "./tasks/scheduler.js";
 export type { Plugin } from "./plugin.js";
 export type { AskProcessesOptions, Processes } from "./processes/processes.js";
 export type {

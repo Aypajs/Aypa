@@ -357,6 +357,17 @@ export class TestBot {
   }
 
   /**
+   * Runs one of the bot's tasks now. Tasks never run by themselves in tests. For one-time tasks from
+   * `later()`, this runs everything that waits.
+   */
+  async task(name: string): Promise<void> {
+    if (!this.#connected) throw new AypaError("Use testBot() first");
+    if (!this.client.tasks.some((task) => task.name === name)) await this.client.runTask(name);
+    void this.#track(`The task "${name}"`, () => this.client.runTask(name)).catch((error: unknown) => this.client.emit("error", toError(error)));
+    await this.settle();
+  }
+
+  /**
    * Sends any other event to the bot, with the data as in Discord's documentation:
    * `bot.event("CHANNEL_PINS_UPDATE", { … })`.
    */
