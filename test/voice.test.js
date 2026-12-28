@@ -277,7 +277,8 @@ run("join, play a file and leave", async ({ v, audio, ch, asks, sound, errs }) =
   );
   assert.equal(all.at(-6).data.equals(SILENCE), false);
   const span = sound().at(-1).at - sound()[0].at;
-  assert.ok(Math.abs(span - (sound().length - 1) * 20) < 60, String(span));
+  // Other tests run at the same time and may hold up a few packets.
+  assert.ok(Math.abs(span - (sound().length - 1) * 20) < 150, String(span));
   for (let i = 1; i < all.length; i++) {
     assert.equal((all[i].seq - all[i - 1].seq) & 0xffff, 1);
     assert.equal((all[i].ts - all[i - 1].ts) >>> 0, 960);

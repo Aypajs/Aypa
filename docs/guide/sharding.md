@@ -118,6 +118,7 @@ Each process only knows its own servers:
 
 - `client.guilds` and events cover the servers of that process.
 - Direct messages always go to the first one.
+- Only one program can use a port. If the bot has a web server, start it with `if (client.processes.first)`.
 - Variables are not shared. Keep what all of them need in a [database](./databases).
 - Everything at the start happens in each process. Use `client.processes.first` for what should happen only once, such as
   a daily message. It is true in exactly one of them, and also in a bot with a single process:
@@ -174,8 +175,11 @@ client.command({
 });
 ```
 
-If the new version does not start, the others keep running the old one, and Aypa tries again until you have repaired it. The number of connections stays the same, so start the whole
-program again when your bot has grown a lot.
+If the new version fails before it logs in, for example because of a typing mistake, the others keep running the old one, and
+Aypa tries again until you have repaired it. If it crashes after that, or Discord rejects it, such as for an intent that is
+turned off, [all of them stop](#several-processes). So try updates before.
+
+The number of connections stays the same. Start the whole program again when your bot has grown a lot.
 
 ### On several computers
 

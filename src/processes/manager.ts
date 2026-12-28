@@ -90,8 +90,9 @@ export class ProcessManager extends EventEmitter<ProcessManagerEvents> {
   #requestTimer: NodeJS.Timeout | undefined;
   readonly #questions = new Map<number, Question>();
   #lastQuestion = 0;
-  /** Set once every process has been ready. Before that, a failure stops the start. */
+  /** Set once every process has been ready. Before that, one that cannot start stops all of them. */
   #started = false;
+  readonly #whenStarted = Promise.withResolvers<void>();
   #closed: Promise<void> | undefined;
   #restarting: Promise<void> | undefined;
   readonly #signal = () => void this.close().then(() => process.exit());
@@ -118,12 +119,13 @@ export class ProcessManager extends EventEmitter<ProcessManagerEvents> {
     process.on("SIGTERM", this.#signal);
     try {
       const [first] = this.#slots;
-      const ready = this.#ready(first!);
       // The first one finds out what the others need, which start in #plan().
       this.#spawn(first!);
-      await ready;
-      await Promise.all(this.#slots.map((slot) => this.#ready(slot)));
+      await this.#ready(first!);
+      // One that was ready may crash while others still log in, which can take minutes.
+      while (this.#slots.some(({ state }) => state === "starting")) await Promise.all(this.#slots.map((slot) => this.#ready(slot)));
       this.#started = true;
+      this.#whenStarted.resolve();
     } catch (error) {
       await this.close();
       throw error;
@@ -147,22 +149,24 @@ export class ProcessManager extends EventEmitter<ProcessManagerEvents> {
   }
 
   async #restartAll(): Promise<void> {
+    // The bot may ask for it while some processes still log in for the first time.
+    await this.#whenStarted.promise;
     for (const slot of this.#slots) {
       // Questions wait for the new process.
       await this.#stop(slot, "starting");
       if (this.#closed) throw new AypaError("The processes were stopped");
       slot.attempts = slot.crashes = 0;
-      const ready = this.#ready(slot);
       this.#spawn(slot);
-      await ready;
+      await this.#ready(slot);
     }
   }
 
   async #closeAll(): Promise<void> {
     process.off("SIGINT", this.#signal);
     process.off("SIGTERM", this.#signal);
-    clearTimeout(this.#requestTimer);
     await Promise.all(this.#slots.map((slot) => this.#stop(slot, "stopped")));
+    // They may still send something while they clean up.
+    clearTimeout(this.#requestTimer);
   }
 
   #addSlots(count: number): void {
@@ -186,7 +190,7 @@ export class ProcessManager extends EventEmitter<ProcessManagerEvents> {
   }
 
   #ready(slot: Slot): Promise<void> {
-    if (slot.state === "ready") return Promise.resolve();
+    if (slot.state !== "starting") return Promise.resolve();
     return new Promise((resolve, reject) => slot.waiting.push({ resolve, reject }));
   }
 
@@ -244,7 +248,7 @@ export class ProcessManager extends EventEmitter<ProcessManagerEvents> {
     const { state, stopping } = slot;
     const why = slot.failure ?? reason;
     // Without a failure, the bot closed itself, which is not a crash. If it was still starting, start() reports it.
-    const crashed = !stopping && this.#started && !(wanted && !slot.failure);
+    const crashed = !stopping && (this.#started || state === "ready") && !(wanted && !slot.failure);
     if (!stopping) slot.state = crashed ? "starting" : "stopped";
     this.#lose(slot);
     this.#refuse(slot, new AypaError(`Process ${slot.id} stopped: ${why}`));
@@ -267,7 +271,10 @@ export class ProcessManager extends EventEmitter<ProcessManagerEvents> {
   /** Stops everything, because the bot cannot go on. */
   #fail(error: AypaError): void {
     if (this.#closed) return;
-    void this.close().then(() => this.emit("error", error));
+    const started = this.#started;
+    // Until then, start() reports it, and nobody can listen yet.
+    for (const slot of this.#slots) this.#refuse(slot, error);
+    void this.close().then(() => started && this.emit("error", error));
   }
 
   #refuse(slot: Slot, error: Error): void {
@@ -289,7 +296,7 @@ export class ProcessManager extends EventEmitter<ProcessManagerEvents> {
       case "failed":
         if (slot.stopping) break;
         slot.failure = message.message;
-        if (this.#started && message.final) this.#fail(new AypaError(message.message));
+        if (message.final && (this.#started || slot.state === "ready")) this.#fail(new AypaError(message.message));
         // The bot may have caught the error, and would then wait forever.
         else send(child, { type: "stop" });
         this.#refuse(slot, new AypaError(message.message));
@@ -357,8 +364,8 @@ export class ProcessManager extends EventEmitter<ProcessManagerEvents> {
       for (const other of this.#slots) {
         if (other === slot) continue;
         // start() waits for these a little later.
-        this.#ready(other).catch((reason: Error) => this.#refuse(slot, reason));
         this.#spawn(other);
+        this.#ready(other).catch((reason: Error) => this.#refuse(slot, reason));
       }
     }
     send(child, { type: "connections", total: this.#total, count: this.#slots.length, ids: this.#connections(slot, this.#total) });

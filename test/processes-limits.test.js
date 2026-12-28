@@ -64,6 +64,11 @@ test("restarts one process after another, and lets each clean up", { timeout: 40
   assert.deepEqual(cleanedUp(), ["/cleaned-up/0", "/cleaned-up/1"]);
 });
 
+test("a rejection for good while others still log in stops the start", { timeout: 40_000 }, async (t) => {
+  const world = { concurrency: 1, identify: (connection) => void setTimeout(() => connection.ws.close(4004), 500) && false };
+  await assert.rejects(start(t, { processes: 2 }, world), /Discord rejected the bot token/);
+});
+
 test("a broken update only stops one process, which comes back once it is repaired", { timeout: 40_000 }, async (t) => {
   const { server, manager } = await start(t, { processes: 2 });
   const [, { pid }] = await server.call(0, "ask", "info");

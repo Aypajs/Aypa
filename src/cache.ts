@@ -124,9 +124,10 @@ export class Cache {
 
   #keepMember(members: Map<string, Member>, member: Member): void {
     const isMe = this.#client.isMe(member.id);
-    // Taken out first, so that the ones that did something last are at the end.
-    members.delete(member.id);
-    if (isMe || !this.#memberFilter || this.#memberFilter(member)) members.set(member.id, member);
+    const keep = isMe || !this.#memberFilter || this.#memberFilter(member);
+    // Those that did something last have to be at the end. Without a limit, everyone stays in place for loops that wait.
+    if (!keep || this.#memberLimit !== Infinity) members.delete(member.id);
+    if (keep) members.set(member.id, member);
     if (members.size <= this.#memberLimit) return;
     for (const id of members.keys()) {
       if (this.#client.isMe(id)) continue;

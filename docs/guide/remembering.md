@@ -103,7 +103,8 @@ const client = new Client(process.env.BOT_TOKEN, {
 ```
 
 - **`members.limit`** is how many members to remember in each server. Those that did nothing for the longest time are
-  forgotten first.
+  forgotten first. The order changes all the time, so copy the list before a loop that waits:
+  `[...guild.members.values()]`.
 - **`members.filter`** decides who is worth remembering. The bot itself always is.
 - **`leaveOut`** is for what your bot does not use. `guild.emojis` and `guild.stickers` are then empty, and threads are not in
   `client.channels` and `guild.channels`, so `message.channel` is `null` in them.

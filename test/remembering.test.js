@@ -244,6 +244,18 @@ test("messages go when their channel, thread or server goes", async (t) => {
   assert.deepEqual(kept(), []);
 });
 
+test("nobody comes twice in a loop that waits, even if they change", async (t) => {
+  const { client, send, guild } = await start(t, everything, { members: [member("1"), member("2"), member("3")] });
+  const seen = [];
+  for (const { id } of guild.members.values()) {
+    seen.push(id);
+    if (seen.length > 5) break;
+    send("GUILD_MEMBER_UPDATE", { ...member(id, { nick: "new" }), guild_id: G });
+    await client.waitFor("memberUpdate");
+  }
+  assert.deepEqual(seen, ["1", "2", "3"]);
+});
+
 test("large bots choose which members to remember", async (t) => {
   const me = "80351110224678912";
   const { server, send, client, guild } = await start(
