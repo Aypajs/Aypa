@@ -10,6 +10,7 @@ import { loadFolder, reloadFiles, type ReloadResult } from "./commands/loader.js
 import type { CommandOption } from "./commands/options.js";
 import type { CommandInfo, MessageCommand, SlashCommand, UserCommand } from "./commands/registry.js";
 import { emojiSegment } from "./components/emoji.js";
+import { doctorMode } from "./doctor/mode.js";
 import { AypaError, toError } from "./errors.js";
 import { type IntentName, Intents, resolveIntents } from "./gateway/intents.js";
 import { MemberRequests, REQUEST_MEMBERS } from "./gateway/members.js";
@@ -303,6 +304,7 @@ export class Client extends EventEmitter<ClientEvents> {
     if (this.#shards.running) throw new AypaError("The client is already connected or connecting");
     if (!this.#link && !this.#simulation && isLinked()) throw new AypaError("startProcesses() runs one bot, but this file connects a second client");
     this.#checkTyped();
+    if (doctorMode.examine) return doctorMode.examine(this, "connect");
     try {
       await this.#startup.run(async () => (this.#simulation ? this.#simulation.connect() : this.#shards.connect()));
     } catch (error) {
@@ -319,6 +321,7 @@ export class Client extends EventEmitter<ClientEvents> {
   async listen(port: number): Promise<Server> {
     this.#needKey("listen()");
     if (this.#server) throw new AypaError("The client is already listening");
+    if (doctorMode.examine) return doctorMode.examine(this, "listen");
     // Tests need no real port.
     const server = this.#simulation ? new (await import("node:http")).Server() : await serve(port, (request) => this.handleRequest(request));
     this.#server = server;
@@ -475,9 +478,14 @@ export class Client extends EventEmitter<ClientEvents> {
     for (const guildId of this.#synced) await this.syncCommands({ guildId });
   }
 
-  /** The registered commands as Discord gets them. @internal */
-  commandBodies(): ReturnType<Handlers["commands"]["body"]> {
-    return this.#handlers.commands.body();
+  /** The registered commands as Discord gets them, for every server or for one. @internal */
+  commandBodies(global = true): ReturnType<Handlers["commands"]["body"]> {
+    return this.#handlers.commands.body(global);
+  }
+
+  /** What the commands need the bot to be allowed to do. @internal */
+  neededPermissions(): ReturnType<Handlers["commands"]["neededPermissions"]> {
+    return this.#handlers.commands.neededPermissions();
   }
 
   /**
@@ -520,6 +528,7 @@ export class Client extends EventEmitter<ClientEvents> {
     const body = this.#handlers.commands.body(guildId === undefined);
     if (!body.length) throw new AypaError("There are no commands to sync. Register them with client.command() first");
     this.#synced.add(guildId);
+    if (doctorMode.examine) return false;
     const { path, commands } = await this.#fetchCommands(guildId);
     // Discord makes this one for bots that have an Activity, and refuses lists without it.
     const entryPoints = commands.filter(({ type }) => type === ENTRY_POINT);

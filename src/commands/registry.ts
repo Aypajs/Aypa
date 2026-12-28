@@ -148,6 +148,10 @@ export class Commands {
     }));
   }
 
+  neededPermissions(): PermissionName[] {
+    return [...new Set([...this.registered.values()].flatMap(({ botPermissions = [] }) => botPermissions))];
+  }
+
   /** The commands that people can type. */
   typed(): SlashCommand<{}>[] {
     return [...this.registered.values()].filter((command) => "typed" in command && command.typed === true) as SlashCommand<{}>[];

@@ -5,6 +5,7 @@ import { dirname, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { type ClientEvents, NEEDED_INTENTS } from "./client/events.js";
 import { runDev } from "./dev.js";
+import { runDoctor } from "./doctor/index.js";
 import { AypaError } from "./errors.js";
 import { LOCALES, OWN_TEXTS } from "./languages.js";
 import { askText, choose, chooseMany, paint } from "./prompts.js";
@@ -120,6 +121,7 @@ const HELP = `Add something to a bot that was made with create-aypa.
   aypa                                      Choose from a menu
   aypa new                                  Make a new bot
   aypa dev [file]                           Run the bot, and swap files that you change
+  aypa doctor [file]                        Find out why a bot does not work
   aypa add command [name] [--category x]    Add a command
   aypa add event [names...]                 Add one or more events
   aypa add task [name]                      Add something that happens at certain times
@@ -151,10 +153,12 @@ async function main(): Promise<void> {
   let [action, kind, ...names] = positionals;
   action ??= await choose("What do you want to do?", [
     { name: "add", hint: "A command, an event and more for this bot" },
+    { name: "doctor", hint: "Find out why the bot does not work" },
     { name: "new", hint: "Another bot" },
   ]);
   if (action === "new") return makeBot();
   if (action === "dev") return runDev(kind ?? `src/bot.${(await readProject()).ending}`);
+  if (action === "doctor") return runDoctor(kind ?? `src/bot.${(await readProject()).ending}`);
   if (action !== "add") throw new AypaError(`There is no "${action}".\n\n${HELP}`);
   const project = await readProject();
   kind ??= await choose("What do you want to add?", KINDS);

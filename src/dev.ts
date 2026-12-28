@@ -11,7 +11,8 @@ import { DEV, type FromBot, type ToBot } from "./reload/messages.js";
 /** Editors often write a file in several steps. */
 const DELAY = 100;
 const ENV_FILE = ".env";
-const ENV_OPTION = `--env-file-if-exists=${ENV_FILE}`;
+/** Reads the token, if the file is there. */
+export const ENV_OPTION = `--env-file-if-exists=${ENV_FILE}`;
 
 /** Runs a bot, and swaps files that change while it stays online. Restarts it if that is not possible. */
 export async function runDev(file: string): Promise<void> {

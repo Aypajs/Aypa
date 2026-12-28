@@ -41,7 +41,8 @@
   "sideEffects": [
     "./dist/reload/index.js",
     "./dist/testing/index.js",
-    "./dist/cli.js"
+    "./dist/cli.js",
+    "./dist/doctor/preload.js"
   ],
   "engines": {
     "node": ">=22.12"
