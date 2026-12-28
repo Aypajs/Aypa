@@ -71,8 +71,8 @@ after another. `client.reload()` would only change the process it is used in.
 ## Good to know
 
 - Variables in a file start again from the beginning, such as the queue of a music command. Keep what should stay in a file that
-  you rarely change, or in a [database](./databases).
-- Timers from `setInterval()` in a reloaded file keep running next to the new ones. Start them in the file of your client instead.
+  you rarely change, or [save it](./saving).
+- Timers from `setInterval()` in a reloaded file keep running next to the new ones. Use a [task](./tasks) instead.
 - `ready` was already emitted, so a changed `ready` event runs at the next start.
 - [Plugins](./plugins) cannot be added twice, so use them in the file of your client.
 - CommonJS files need a restart.

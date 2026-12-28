@@ -46,6 +46,8 @@ It asks a few questions, and whether you want extras:
 | Welcome | A greeting for new members. Needs the **Server Members Intent**. |
 | Music | `/play`, `/skip`, `/pause`, `/queue` and `/stop`. Needs [FFmpeg](https://ffmpeg.org/download.html). |
 | Tickets | `/tickets` sends a button. Members press it to write to your team in a private thread. |
+| Reminders | `/remind` and `/reminders`, also after a restart. Needs Node.js 22.13. |
+| Levels | Members get points for writing. `/rank` and `/leaderboard` show them. Needs Node.js 22.13. |
 
 Then put your token in the `.env` file and start the bot with the command it shows. Type `/ping` in your server and the bot
 answers. `/help` lists the other commands.

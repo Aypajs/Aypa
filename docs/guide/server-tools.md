@@ -106,6 +106,27 @@ await client.sendMessage("CHANNEL_ID", meetup.url);
 
 Events with a `location` need `endsAt`. You can also set a cover `image`.
 
+### Events that repeat
+
+```ts
+const guild = client.guilds.get("SERVER_ID")!;
+
+await guild.createScheduledEvent({
+  name: "Quiz night",
+  startsAt: new Date("2030-05-03T18:00:00Z"),
+  channelId: "VOICE_CHANNEL_ID",
+  repeats: "weekly",
+});
+```
+
+`repeats` is `"daily"`, `"weekdays"`, `"weekends"`, `"weekly"`, `"everyTwoWeeks"`, `"monthly"` or `"yearly"`. The day comes from
+`startsAt`: this one is every Friday. A monthly event keeps its day of the week, such as every first Friday. Stop it with
+`event.edit({ repeats: null })`.
+
+Discord counts the days in UTC. If an event starts late in the evening in America, that is already the next day.
+
+### Look at events and change them
+
 ```ts
 const guild = client.guilds.get("SERVER_ID")!;
 
@@ -127,6 +148,28 @@ await event?.end();
 
 There are also `delete()` and `fetchUsers()`. `scheduledEventCreate`, `scheduledEventUpdate` and
 `scheduledEventDelete` need the `guildScheduledEvents` intent.
+
+## The server's own link
+
+Servers with enough boosts can choose their own link. The bot needs the `ManageGuild` permission:
+
+```ts
+const link = await client.guilds.get("SERVER_ID")!.fetchVanityInvite();
+if (link) console.log(`${link.url} was used ${link.uses} times`);
+```
+
+## Connected apps
+
+See which bots and services such as Twitch are connected to a server, and remove one. The bot needs the `ManageGuild` permission:
+
+```ts
+const guild = client.guilds.get("SERVER_ID")!;
+
+for (const app of await guild.fetchIntegrations()) console.log(app.name, app.type);
+await guild.removeIntegration("INTEGRATION_ID", "Not used anymore");
+```
+
+Removing a bot also kicks it.
 
 ## Audit log
 

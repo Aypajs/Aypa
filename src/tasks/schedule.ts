@@ -1,5 +1,6 @@
 import { AypaError } from "../errors.js";
 
+/** A day of the week, for tasks. */
 export type Weekday = "monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday";
 
 const WEEKDAYS: readonly Weekday[] = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];

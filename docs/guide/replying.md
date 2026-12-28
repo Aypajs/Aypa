@@ -33,6 +33,21 @@ await interaction.deleteReply();
 Discord accepts only one first answer. If you call `reply()` twice, Aypa throws an error that names
 the method to use instead. Check `interaction.responded` if you are not sure.
 
+## Start an Activity
+
+If your app has an [Activity](https://docs.discord.com/developers/activities/overview), a game or website inside Discord, a command
+or button can open it:
+
+```ts
+client.command({
+  name: "play",
+  description: "Start the game",
+  run: (interaction) => interaction.launchActivity(),
+});
+```
+
+It has to be the first answer, like a [form](./forms).
+
 ## Who, where and what
 
 | Property | Value |

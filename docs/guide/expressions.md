@@ -32,6 +32,16 @@ or GIF of 320 × 320 pixels and up to 512 KB.
 With the `guildExpressions` intent, `guild.stickers` stays up to date and `stickersUpdate` tells you
 about changes. Without it, use `guild.fetchStickers()`.
 
+### Stickers from Discord
+
+Every bot can send the stickers that Discord has for everyone:
+
+```ts
+const [pack] = await client.fetchStickerPacks();
+const sticker = pack!.stickers[0]!;
+await client.sendMessage("CHANNEL_ID", { stickerIds: [sticker.id] });
+```
+
 ## Soundboard
 
 ```ts

@@ -74,6 +74,7 @@ Discord's and only sends changes.
 | `StringSelectMenuBuilder` | [`select()`](./components) |
 | `ModalBuilder`, `showModal()` | [`showForm()`, or `askForm()`](./forms) to wait for the answers |
 | `message.awaitMessageComponent()` | [`waitForClick()`](./waiting) |
+| Commands in `messageCreate` | [`typed: true`](./typed-commands) |
 
 ### Messages
 
@@ -116,5 +117,5 @@ unless you let Aypa [remember messages](./remembering#deleted-and-edited-message
 
 ## What Aypa does not do
 
-Aypa has no helpers for the online status of members, and does not send or watch video in voice channels. You can still [call any endpoint](./rest) and read
+Aypa does not send or watch video in voice channels, and has no login for websites. You can still [call any endpoint](./rest) and read
 every event with `raw`.

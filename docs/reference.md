@@ -7,6 +7,7 @@ option has its own page:
 - [`aypa/voice`](./api/aypa/voice/README)
 - [`aypa/processes`](./api/aypa/processes/README)
 - `aypa/reload`, which has nothing to import and is for [reloading](./guide/reloading#while-the-bot-runs)
+- [`aypa/storage`](./api/aypa/storage/README)
 - [`aypa/testing`](./api/aypa/testing/README)
 
 ## Client
@@ -23,6 +24,7 @@ option has its own page:
 | `compress` | Whether to receive events [compressed](./guide/sharding#less-traffic). Default: `false`. |
 | `errorReply` | What people see when a [handler fails](./guide/errors#errors-in-your-handlers) |
 | `texts` | The bot's [languages](./guide/languages#what-aypa-itself-says), for the texts that Aypa itself shows |
+| `prefix` | What [typed commands](./guide/typed-commands) start with |
 | `rest` | `baseURL`, `timeout` (15 s), `retries` (3) and `maxWait` (60 s), in milliseconds |
 
 | Member | Purpose |
@@ -38,6 +40,7 @@ option has its own page:
 | `load(...folders)` | Loads [commands and events from folders](./guide/folders) |
 | `reload()` | Loads [changed files](./guide/reloading) again |
 | `commands` | The registered commands, with their [category](./guide/command-rules#categories) |
+| `task(task)`, `tasks`, `runTask(name)` | What the bot does at [certain times](./guide/tasks) |
 | `use(plugin)` | Adds a [plugin](./guide/plugins) |
 | `hasIntent(name)`, `isOwner(userId)` | |
 | `component(id, handler)` | Handles [buttons and menus](./guide/components) |
@@ -61,6 +64,7 @@ option has its own page:
 | `fetchLinkedRoleFields()`, `setLinkedRoleFields(fields)`, `setLinkedRole(accessToken, values)` | [Linked roles](./guide/linked-roles) |
 | `fetchEmojis()`, `createEmoji({ name, image })` | The [bot's own emojis](./guide/server-tools#emojis-of-your-bot) |
 | `fetchDefaultSounds()` | The [sounds](./guide/expressions#playing-a-sound) every server can use |
+| `fetchStickerPacks()` | The [stickers](./guide/expressions#stickers-from-discord) every bot can send |
 | `fetchUser(id)`, `fetchChannel(id)`, `fetchGuild(id)` | Asks Discord for a user, channel or server |
 | `fetchGuildPreview(id)`, `fetchWidget(id)` | What [everyone can see](./guide/servers#previews-and-widgets) about a server |
 | `fetchVoiceRegions()` | Where [voice channels](./guide/voice#region-and-effects) can run |
@@ -82,7 +86,7 @@ option has its own page:
 `searchMembers()`, `fetchVoiceState()`, `fetchChannels()`, `fetchBans()`, `ban()`, `banMany()`, `unban()`,
 `createChannel()`, `createRole()`, `createEmoji()`, `fetchEmojis()`, `createSticker()`,
 `fetchStickers()`, `createSound()`, `fetchSounds()`, `createScheduledEvent()`,
-`fetchScheduledEvents()`, `fetchInvites()`, `fetchAuditLog()`, `fetchWebhooks()`,
+`fetchScheduledEvents()`, `fetchInvites()`, `fetchVanityInvite()`, `fetchIntegrations()`, `removeIntegration()`, `fetchAuditLog()`, `fetchWebhooks()`,
 `createAutoModRule()`, `fetchAutoModRules()`, `fetchActiveThreads()`, `pause()`, `countInactiveMembers()`,
 `removeInactiveMembers()`, `fetchRoleMemberCounts()`, `editBotProfile()`, `fetchWelcomeScreen()`,
 `editWelcomeScreen()`, `fetchOnboarding()`, `editOnboarding()`, `searchMessages()`, `fetchTemplates()`, `createTemplate()`,
@@ -165,7 +169,7 @@ Discord's own sounds have `null` as `guildId`, and cannot be changed.
 
 ## ScheduledEvent
 
-`id`, `name`, `description`, `status`, `startsAt`, `endsAt`, `channelId`, `location`, `creatorId`,
+`id`, `name`, `description`, `status`, `startsAt`, `endsAt`, `repeats`, `channelId`, `location`, `creatorId`,
 `userCount`, `url`, `guildId`, `raw`, `edit()`, `start()`, `end()`, `delete()`, `fetchUsers()`
 
 ## AuditLogEntry

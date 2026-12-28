@@ -30,7 +30,7 @@ bun create aypa
 ```
 
 This makes a bot with folders for commands and events, in JavaScript or TypeScript, and with moderation,
-welcome messages, music or tickets if you want. `yarn dev` runs it and swaps the files that you change, and
+welcome messages, music, tickets, reminders or levels if you want. `yarn dev` runs it and swaps the files that you change, and
 `yarn test` tries it without Discord. Add more with `yarn aypa add`. The
 [guide](https://aypajs.github.io/Aypa/guide/getting-started) shows how to get a token. Coming from
 Discord.js? See [what is different](https://aypajs.github.io/Aypa/guide/from-discord-js).
@@ -166,6 +166,7 @@ use `syncCommands({ guildId: "SERVER_ID" })`.
 - **Cooldowns:** set `cooldown` to the seconds each person has to wait.
 - **Permissions:** set `botPermissions` to what the bot needs, or `ownerOnly` for your own commands.
 - **Checks:** give `checks` functions that return `true`, or a text that says why not.
+- **Typed:** with `typed: true`, people can also write `!roll 6`. See the [guide](https://aypajs.github.io/Aypa/guide/typed-commands).
 - **Everywhere:** with `userInstall`, people can add the bot to their account and use the command in any chat.
 
 Give each command and event its own file, and load them all with `await client.load("./commands", "./events")`.
@@ -368,6 +369,28 @@ client.command({
 ```
 
 See the [guide](https://aypajs.github.io/Aypa/guide/languages).
+
+## Tasks and saving
+
+Do something every day, and keep settings and points in a file:
+
+```ts
+import { storage } from "aypa/storage";
+
+const settings = storage("settings", { channel: "" });
+settings.set("SERVER_ID", { channel: "CHANNEL_ID" });
+
+client.task({
+  name: "daily-question",
+  every: "day",
+  at: "09:00",
+  timeZone: "Europe/Berlin",
+  run: (client) => client.sendMessage(settings.get("SERVER_ID").channel, "Good morning!"),
+});
+```
+
+Reminders that survive a restart work the same way. Saving needs Node.js 22.13 or newer. See the guides for
+[tasks](https://aypajs.github.io/Aypa/guide/tasks) and [saving](https://aypajs.github.io/Aypa/guide/saving).
 
 ## Plugins
 

@@ -28,7 +28,7 @@ function reference(module: string): DefaultTheme.SidebarItem {
   };
 }
 
-const api = [{ text: "Overview", link: "/reference" }, ...["aypa", "aypa/voice", "aypa/processes", "aypa/testing"].map(reference)];
+const api = [{ text: "Overview", link: "/reference" }, ...["aypa", "aypa/voice", "aypa/processes", "aypa/storage", "aypa/testing"].map(reference)];
 
 const guide: DefaultTheme.SidebarItem[] = [
   {
@@ -49,6 +49,7 @@ const guide: DefaultTheme.SidebarItem[] = [
     items: [
       { text: "Slash commands", link: "/guide/commands" },
       { text: "Commands in files", link: "/guide/folders" },
+      { text: "Typed commands", link: "/guide/typed-commands" },
       { text: "Rules for commands", link: "/guide/command-rules" },
       { text: "Languages", link: "/guide/languages" },
       { text: "Replying", link: "/guide/replying" },
@@ -77,7 +78,10 @@ const guide: DefaultTheme.SidebarItem[] = [
     items: [
       { text: "Reloading", link: "/guide/reloading" },
       { text: "Testing", link: "/guide/testing" },
-      { text: "Saving data", link: "/guide/databases" },
+      { text: "Tasks and reminders", link: "/guide/tasks" },
+      { text: "Saving data", link: "/guide/saving" },
+      { text: "Databases", link: "/guide/databases" },
+      { text: "Statistics", link: "/guide/statistics" },
       { text: "Hosting", link: "/guide/hosting" },
     ],
   },

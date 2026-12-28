@@ -9,6 +9,7 @@ do.
 | Commands, buttons, menus and forms | Yes | Yes |
 | Sending messages, managing servers | Yes | Yes |
 | [Events](./events), such as new messages and members | Yes | No |
+| [Events about your app](#events-about-your-app) | Only purchases | Yes |
 | `client.guilds` and `client.channels` | Yes | Empty. Use `fetchGuild()` and `fetchChannel()`. |
 | The bot shows as online | Yes | No |
 
@@ -43,6 +44,31 @@ stops the server.
 While an endpoint URL is set, Discord sends no commands, clicks or forms over a connection. Clear the
 field to go back.
 :::
+
+## Events about your app
+
+Discord can tell you when someone adds your app, also if they add it to their own account:
+
+```ts
+client.on("appAdd", ({ user, guild }) => {
+  console.log(`${user.tag} added the app to ${guild?.name ?? "their account"}`);
+});
+
+client.on("appRemove", (user) => console.log(`${user.tag} removed the app`));
+```
+
+1. Open **Webhooks** in the [developer portal](https://discord.com/developers/applications).
+2. Enter the same address, turn on **Events**, and save. Discord checks it, so the bot has to be running.
+3. Choose **Application Authorized**, **Application Deauthorized**, and **Entitlement Create** and the others for
+   [purchases](./shop).
+
+This also works next to a connection: use `connect()` and `listen()`, and leave the **Interactions Endpoint URL** empty. Then do not
+choose the entitlements, because they arrive over the connection already.
+
+- `guild` is the server as it was then. It is not in `client.guilds`.
+- `appRemove` means that someone took back all rights in their account settings. Kicking the bot is `guildRemove`, which needs a
+  connection.
+- Discord sends an event again if it gets no answer, so in rare cases one arrives twice.
 
 ## With your own web server
 

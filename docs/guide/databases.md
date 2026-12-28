@@ -1,10 +1,11 @@
-# Saving data
+# Databases
 
-A bot forgets everything when it stops. To keep points, settings or warnings, put them in a database.
+For most bots, [`aypa/storage`](./saving) is all you need to keep points and settings. Use a database of your own when a website needs
+the same data, or when you want to search in it in many ways.
 
 | | Good for |
 | --- | --- |
-| **SQLite** | Most bots. One file, nothing to install, part of Node.js |
+| **SQLite** | A bot on one computer. One file, nothing to install, part of Node.js |
 | **PostgreSQL** | Several bots or a website that use the same data |
 
 Do not write JSON files yourself. If the bot stops while it writes, the file is broken.
@@ -134,3 +135,5 @@ import { DatabaseSync } from "node:sqlite";
 const database = new DatabaseSync("bot.db");
 database.prepare("VACUUM INTO ?").run(`backup-${Date.now()}.db`);
 ```
+
+This works for `data/storage.sqlite` of [`aypa/storage`](./saving) too.

@@ -61,6 +61,9 @@ client.on("messageCreate", async (message) => {
 | `scheduledEventCreate`, `scheduledEventUpdate`, `scheduledEventDelete` | `ScheduledEvent` | A [scheduled event](./server-tools#scheduled-events) was created, changed or deleted | `guildScheduledEvents` |
 | `scheduledEventUserAdd`, `scheduledEventUserRemove` | `{ eventId, userId, guildId }` | Someone is interested in a scheduled event, or not anymore | `guildScheduledEvents` |
 | `auditLogEntry` | `AuditLogEntry` | Something was added to the [audit log](./server-tools#audit-log) | `guildModeration` |
+| `commandRun` | `{ name, result, duration, … }` | A command is done, for [statistics](./statistics) | |
+| `appAdd` | `{ user, guild, scopes }` | Someone added the app. Only [over the web](./web#events-about-your-app) | |
+| `appRemove` | `User` | Someone took back all rights of the app. Only over the web | |
 | `purchaseCreate`, `purchaseUpdate`, `purchaseDelete` | `Purchase` | Someone [bought something](./shop), or it changed or ended | |
 | `subscriptionCreate`, `subscriptionUpdate`, `subscriptionDelete` | `Subscription` | A [subscription](./shop#events) started, or it changed or ended | |
 | `autoModAction` | `{ type, trigger, ruleId, userId, content, … }` | An [AutoMod](./automod) rule did something | `autoModerationExecution` |

@@ -97,7 +97,8 @@ console.log(bot.messages.map((message) => message.content));
 ```
 
 `bot.messages` has everything the bot sent. These functions fail if your bot has not turned on the intent for the event, and
-the text is empty without `messageContent`, as on Discord.
+the text is empty without `messageContent`, as on Discord. A message can also be a [typed command](./typed-commands):
+`await bot.message("!roll 6")`.
 
 `bot.event("CHANNEL_PINS_UPDATE", { … })` sends any other event, with the data as in
 [Discord's documentation](https://docs.discord.com/developers/events/gateway-events).
@@ -182,7 +183,14 @@ test("nobody answers", async (t) => {
 });
 ```
 
+[Tasks](./tasks) never run by themselves in a test. `await bot.task("daily-question")` runs one.
+
 A test fails if a handler takes longer than 5 seconds. Change that with `testBot(client, { timeout: 20 })`.
+
+## Saved data
+
+Everything from [`aypa/storage`](./saving) is kept in memory during a test, so your real file stays as it is. Tests in one file share it:
+use `clear()` to start again.
 
 ## What tests cannot check
 

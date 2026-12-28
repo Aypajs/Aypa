@@ -134,11 +134,18 @@ You can change the English ones the same way.
 | `aypa.ownerOnly` | Only the owner of this bot can use this command. |
 | `aypa.denied` | You cannot use this command. |
 | `aypa.permissions` | I need more permissions in this channel for that: {permissions}. |
+| `aypa.memberPermissions` | You need more permissions in this channel for that: {permissions}. |
+| `aypa.guildOnly` | This command only works in servers. |
+| `aypa.nsfw` | This command only works in age-restricted channels. |
+| `aypa.option` | Something is missing or does not fit for {option}: {description} |
+| `aypa.usage` | Use it like this: {usage} |
 | `aypa.cooldown` | You can use this again {time}. |
 | `aypa.failed` | Something went wrong. Please try again later. |
 | `aypa.notForYou` | These buttons are not for you. |
 | `aypa.back`, `aypa.next` | Back, Next |
 | `aypa.yes`, `aypa.no` | Yes, No |
+
+The five after `aypa.permissions` are only for [typed commands](./typed-commands).
 
 ## Test it
 
