@@ -1,5 +1,5 @@
 import { command, component, UserError } from "aypa";
-import { announce, draw, ending, entries, finish, forgetOld, giveawayMessage, giveaways, suggest } from "../../utils/giveaways.js";
+import { announce, draw, ending, entries, find, finish, forgetOld, giveawayMessage, giveaways, suggest } from "../../utils/giveaways.js";
 
 export default [
   // Has to be here too, so that the bot knows what to do when the time has come.
@@ -43,7 +43,7 @@ export default [
     },
     async run(interaction, { giveaway: id }) {
       const { client, guildId } = interaction;
-      if (!guildId || !giveaways.has([guildId, id]) || giveaways.get([guildId, id]).done) throw new UserError("Pick one of the giveaways from the list.");
+      if (!guildId || find(guildId, id)?.done !== false) throw new UserError("Pick one of the giveaways from the list.");
       await interaction.defer({ ephemeral: true });
       await finish(client, guildId, id);
       for (const waiting of ending.list()) if (waiting.data.id === id) ending.cancel(waiting.id);
@@ -62,8 +62,8 @@ export default [
     },
     async run(interaction, { giveaway: id }) {
       const { client, guildId } = interaction;
-      if (!guildId || !giveaways.get([guildId, id]).done) throw new UserError("Pick one of the giveaways from the list.");
-      const { winnerIds } = giveaways.get([guildId, id]);
+      const winnerIds = guildId && find(guildId, id)?.done ? giveaways.get([guildId, id]).winnerIds : undefined;
+      if (!guildId || !winnerIds) throw new UserError("Pick one of the giveaways from the list.");
       const winner = draw(id, 1, winnerIds);
       if (!winner.length) throw new UserError("Everyone who took part has won already.");
       await interaction.defer({ ephemeral: true });

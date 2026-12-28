@@ -48,7 +48,7 @@ test("join requests", async (t) => {
   assert.deepEqual([rejected.status, rejected.rejectionReason, rejected.reviewedAt.getUTCDate()], ["rejected", "Too young", 2]);
   assert.deepEqual(bot.requests.at(-1).body, { action: "REJECTED", rejection_reason: "Too young" });
   await assert.rejects(request.reject("x".repeat(161)), /up to 160/);
-  await assert.rejects(guild.fetchJoinRequests({ status: "open" }), /one of started, waiting, rejected, approved/);
+  await assert.rejects(guild.fetchJoinRequests({ status: "open" }), /one of waiting, rejected, approved/);
   // A server without any.
   bot.answer("GET", "/guilds/*/requests", {});
   assert.deepEqual(await guild.fetchJoinRequests(), { requests: [], total: 0 });

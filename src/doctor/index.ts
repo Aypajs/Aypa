@@ -44,6 +44,7 @@ function askBot(file: string): Promise<Finding[]> {
       // The bot may send messages of its own.
       if (Array.isArray(message)) end(message as Finding[]);
     });
-    bot.once("exit", () => missing("The bot ended before it connected"));
+    // Unlike "exit", this comes after the last message.
+    bot.once("close", () => missing("The bot ended before it connected"));
   });
 }

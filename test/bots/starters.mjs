@@ -181,17 +181,21 @@ test("tickets", async () => {
   assert.match((await bot.submit(form, { topic: "Help", problem: "It broke" }, { by: anna })).content, /^Your ticket is <#/);
   assert.deepEqual(threads().map(({ name }) => name), ["anna: Help"]);
   assert.match((await bot.click("Open a ticket", { by: anna, on: panel })).content, /already have a ticket/);
+  const [ticket] = threads();
+  // Someone was added to the thread, which is a message without a text.
+  bot.answer("GET", "/channels/*/messages", () => [{ ...bot.messages[0]!.raw, id: "9", type: 1, author: { ...anna.user.raw }, content: "" }, bot.messages.find(({ channelId }) => channelId === ticket!.id)!.raw]);
   await bot.click("Close", { by: bot.owner });
   assert.deepEqual(threads(), []);
   const copy = bot.messages.find(({ content }) => content.includes("closed")&& content.startsWith("<@") && content.includes("<#"))?.files[0];
   assert.equal(copy?.name, "anna-Help.txt");
+  assert.doesNotMatch(String(copy?.data), /are missing|no text/);
   assert.match(String(copy?.data), /^anna: Help \\(times are in UTC\\)\\n\\n\\[.*\\] test-bot: .* needs help.*\\n>>> It broke/s);
   await bot.click("Open again", { by: anna });
   assert.deepEqual(threads().map(({ archived, locked }) => archived || locked), [false]);
   const lines = bot.messages.filter(({ channelId }) => channelId === log.id).map(({ content }) => content.replace(/<.*?>/g, "x"));
   assert.deepEqual(lines, ["x opened x.", "x closed x.", "x opened x again."]);
 });
-`,
+`.replaceAll(/([\])\w])!(?=[.)])/g, ending === "ts" ? "$1!" : "$1"),
   );
   await run(folder, "--test", `test/tickets.test.${ending}`);
 }

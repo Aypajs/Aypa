@@ -19,7 +19,8 @@ export default command({
     }
     await interaction.defer({ ephemeral: true });
     try {
-      await client.sendMessage(channel.id, "Deleted and edited messages, and who joins and leaves, are written here from now on.");
+      // An embed, like the logs, because the bot needs a permission of its own for those.
+      await client.sendMessage(channel.id, { embeds: [{ description: "Deleted and edited messages, and who joins and leaves, are written here from now on." }] });
     } catch {
       throw new UserError(`I cannot write in ${channel}. Let me see the channel and send messages and embeds there.`);
     }

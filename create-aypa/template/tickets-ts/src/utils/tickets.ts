@@ -30,11 +30,13 @@ export async function copyOf(thread: Channel): Promise<FileUpload> {
     page = await thread.fetchMessages({ limit: 100, ...(last && { before: last.id }) });
     messages.push(...page);
   }
-  const lines = messages.reverse().map(({ createdAt, author, content, attachments }) => {
+  // Without what Discord writes itself, such as who was added. 19 is a reply.
+  const written = messages.reverse().filter(({ raw }) => raw.type === 0 || raw.type === 19);
+  const lines = written.map(({ createdAt, author, content, attachments }) => {
     const files = attachments.map(({ filename, url }) => `\n  File: ${filename} ${url}`).join("");
     return `[${createdAt.toISOString().slice(0, 16).replace("T", " ")}] ${author.tag}: ${content || (files ? "" : "(no text)")}${files}`;
   });
-  const isHidden = messages.some(({ author, content, attachments, raw }) => !author.bot && !content && !attachments.length && !raw.sticker_items?.length);
+  const isHidden = written.some(({ author, content, attachments, raw }) => !author.bot && !content && !attachments.length && !raw.sticker_items?.length);
   if (isHidden) lines.unshift("The texts of members are missing. Turn on the Message Content Intent on the Bot page of https://discord.com/developers/applications\n");
   return { name: `${thread.name.replace(/[^\p{L}\p{N}]+/gu, "-")}.txt`, data: `${thread.name} (times are in UTC)\n\n${lines.join("\n")}\n` };
 }

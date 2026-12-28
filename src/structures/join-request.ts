@@ -11,7 +11,7 @@ export type JoinRequestStatus = (typeof STATUSES)[keyof typeof STATUSES];
 
 export interface FetchJoinRequestsOptions {
   /** Only requests that stand here. Default: "waiting". */
-  status?: JoinRequestStatus;
+  status?: Exclude<JoinRequestStatus, "started">;
   /** Up to 100. */
   limit?: number;
   /** Only requests from before this request ID. */
@@ -94,8 +94,10 @@ export class JoinRequest {
 }
 
 export function joinRequestsQuery({ status = "waiting", limit, before, after }: FetchJoinRequestsOptions) {
-  const entry = Object.entries(STATUSES).find(([, name]) => name === status);
-  if (!entry) throw new AypaError(`"status" has to be one of ${Object.values(STATUSES).join(", ")}, got "${status}"`);
+  // Discord does not tell bots about requests that were not sent yet.
+  const { STARTED: _, ...known } = STATUSES;
+  const entry = Object.entries(known).find(([, name]) => name === status);
+  if (!entry) throw new AypaError(`"status" has to be one of ${Object.values(known).join(", ")}, got "${status}"`);
   return { status: entry[0], limit, before, after };
 }
 

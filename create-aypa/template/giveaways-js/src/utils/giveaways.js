@@ -37,8 +37,26 @@ export function draw(id, count, without = []) {
   return winners;
 }
 
+/** A giveaway of this server. People can type anything as its ID, so it may not exist. */
+export function find(guildId, id) {
+  return giveaways.list({ within: guildId }).find(({ ids }) => ids[1] === id)?.value;
+}
+
+/** Those that are ending right now, so that nobody hears about it twice. */
+const finishing = new Set();
+
 /** Draws the winners and tells everyone. */
 export async function finish(client, guildId, id) {
+  if (finishing.has(id)) return;
+  finishing.add(id);
+  try {
+    await finishOnce(client, guildId, id);
+  } finally {
+    finishing.delete(id);
+  }
+}
+
+async function finishOnce(client, guildId, id) {
   const key = [guildId, id];
   let giveaway = giveaways.get(key);
   if (!giveaway.channelId || giveaway.done) return;

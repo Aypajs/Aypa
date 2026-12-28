@@ -6,7 +6,7 @@ import { testBot } from "aypa/testing";
 
 const ending = existsSync("src/bot.ts") ? "ts" : "js";
 const { default: client } = await import(`../src/client/client.${ending}`);
-const { entries, forgetOld, giveaways } = await import(`../src/utils/giveaways.${ending}`);
+const { entries, finish, forgetOld, giveaways } = await import(`../src/utils/giveaways.${ending}`);
 await client.load(new URL("../src/commands", import.meta.url), new URL("../src/events", import.meta.url));
 const bot = await testBot(client);
 after(() => bot.close());
@@ -75,6 +75,13 @@ test("giveaways", async () => {
   await bot.command("giveaway end", { by: bot.owner, options: { giveaway: choices[0].value } });
   assert.match(last().content, /Nobody took part in the giveaway of \*\*Tea\*\*/);
   assert.match((await bot.command("giveaway end", { by: bot.owner, options: { giveaway: "nothing" } })).content, /Pick one/);
+  // People can type something instead of picking it.
+  for (const name of ["giveaway end", "giveaway redraw"]) assert.match((await bot.command(name, { by: bot.owner, options: { giveaway: "Tea: 1 month" } })).content, /Pick one/);
+
+  await start({ prize: "Pie" });
+  const [{ value: pie }] = await bot.autocomplete("giveaway end", "giveaway", "pie", { by: bot.owner });
+  await Promise.all([1, 2].map(() => finish(client, bot.guildId, pie)));
+  assert.equal(bot.messages.filter(({ content }) => content.includes("took part in the giveaway of **Pie**")).length, 1);
 
   for (const { ids } of giveaways.list()) giveaways.set(ids, { endsAt: 1 });
   forgetOld();
@@ -84,7 +91,9 @@ test("giveaways", async () => {
 test("logs", async () => {
   const anna = bot.addMember({ name: "anna" });
   const channel = bot.addChannel({ name: "log" });
-  const logged = () => bot.messages.filter(({ channelId }) => channelId === channel.id).flatMap(({ embeds }) => embeds);
+  const sent = () => bot.messages.filter(({ channelId }) => channelId === channel.id);
+  // Without the first one, which says that the logs are on.
+  const logged = () => sent().slice(1).flatMap(({ embeds }) => embeds);
   const before = await bot.message("nobody sees this", { by: anna });
   await bot.event("MESSAGE_DELETE", { id: before.id, channel_id: bot.channel.id, guild_id: bot.guildId });
   assert.deepEqual(logged(), []);
@@ -102,7 +111,12 @@ test("logs", async () => {
   assert.match(logged()[0].description, /first[^]*second/);
   assert.equal(logged()[1].description, "second");
   assert.match(logged()[2].description, /too old/);
+  // Many at once share a few messages.
+  const before100 = sent().length;
+  await bot.event("MESSAGE_DELETE_BULK", { ids: Array.from({ length: 100 }, (_, i) => String(i + 1)), channel_id: bot.channel.id, guild_id: bot.guildId });
+  assert.equal(logged().length, 107);
+  assert.ok(sent().length - before100 <= 12, `${sent().length - before100} messages`);
   await bot.command("logs", { by: bot.owner });
   await bot.join({ name: "eve" });
-  assert.equal(logged().length, 7);
+  assert.equal(logged().length, 107);
 });

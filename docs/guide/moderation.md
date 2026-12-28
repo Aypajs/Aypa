@@ -199,8 +199,12 @@ for (const request of requests) {
 }
 ```
 
-`status` finds others: `"started"`, `"waiting"` (the default), `"rejected"` or `"approved"`. This is new in Discord, so it may still
-change.
+`status` finds others: `"waiting"` (the default), `"rejected"` or `"approved"`.
+
+::: warning Not everywhere yet
+This is new in Discord and may still change. Discord can answer that the feature is
+"temporarily disabled" (40006). Then bots cannot use it in that server.
+:::
 
 ## Welcoming people
 

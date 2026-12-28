@@ -93,8 +93,8 @@ console.log(`${total} posts, such as ${threads[0]?.name}`);
 ```
 
 This finds active and archived threads, 25 at a time. `offset: 25` is the next page. You can also limit it with `archived`,
-`before` and `after`, and `allTags: true` only finds posts with all of the tags. It works in every channel with threads. The search
-is new in Discord, so it may still change.
+`before` and `after`, and `allTags: true` only finds posts with all of the tags. It works in forums and
+text channels, but not in voice channels. The search is new in Discord, so it may still change.
 
 ## Members of a thread
 

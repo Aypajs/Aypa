@@ -208,7 +208,7 @@ async function addExtras(extras) {
 async function savingSteps(manager) {
   const steps = [];
   const installed = await readFile("node_modules/aypa/package.json", "utf8").then((text) => JSON.parse(text).version, () => "0.0");
-  if (!isFrom(installed, [1, 5])) steps.push(paint.command(`${manager === "npm" ? "npm install" : `${manager} add`} aypa@${AYPA}`));
+  if (!isFrom(installed, [1, 6])) steps.push(paint.command(`${manager === "npm" ? "npm install" : `${manager} add`} aypa@${AYPA}`));
   if (!isFrom(process.versions.node, SAVING)) steps.push(`Install Node.js ${SAVING.join(".")} or newer: https://nodejs.org`);
   const ignored = await readFile(".gitignore", "utf8").catch(() => "");
   if (!/^\/?data\/?\r?$/m.test(ignored)) steps.push('Add "/data" to the .gitignore file. The bot saves things about people in that folder');
