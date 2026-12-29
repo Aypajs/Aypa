@@ -40,7 +40,7 @@ client.on("messageCreate", async (message) => {
 | `memberUpdate` | `Member`, old `Member` | Someone's nickname, roles or timeout changed | `guildMembers` |
 | `memberRemove` | `{ guildId, user, member }` | Someone left or was removed | `guildMembers` |
 | `banAdd`, `banRemove` | `{ guildId, user }` | Someone was banned or unbanned | `guildModeration` |
-| `reactionAdd` | `{ userId, channelId, messageId, guildId, emoji, member }` | Someone reacted | `guildMessageReactions` |
+| `reactionAdd` | `{ userId, channelId, messageId, guildId, emoji, isSuper, member }` | Someone reacted | `guildMessageReactions` |
 | `reactionRemove` | The same, without `member` | A reaction was removed | `guildMessageReactions` |
 | `reactionsClear` | `{ channelId, messageId, guildId, emoji }` | All reactions were removed, or all with one `emoji` | `guildMessageReactions` |
 | `presenceUpdate` | `Presence`, old `Presence` | Someone [came online, went offline or started something](./remembering#who-is-online) | `guildPresences` |

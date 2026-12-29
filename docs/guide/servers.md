@@ -36,7 +36,8 @@ await channel.delete();
 `"media"`. `channel.type` uses the same names, and has `"dm"`, `"publicThread"` and a few more.
 
 Voice channels have a `bitrate` in kbit/s and a `videoQuality`: `channel.edit({ bitrate: 96, videoQuality: "720p" })`. Forums have
-[more settings](./forums#defaults-of-a-forum). `channel.edit({ type: "announcement" })` turns a text channel into an announcement channel.
+[more settings](./forums#defaults-of-a-forum). In a [Community](./server-setup#community) server,
+`channel.edit({ type: "announcement" })` turns a text channel into an announcement channel.
 `channel.url` is a link to the channel, and `category.children` has the channels in a category.
 
 To post what is published in an announcement channel in another channel too, also in another server, let
@@ -193,6 +194,9 @@ console.log(counts.get("ROLE_ID"));
 ```
 
 If your bot [remembers members](./remembering#members), `role.members` has them.
+
+`guild.fetchRole("ROLE_ID")` asks Discord for a single role. `fetchEmoji()`, `fetchSticker()` and `fetchScheduledEvent()` do the same for
+those.
 
 Some roles are not made by people: `role.botId` is the bot that a role belongs to, and `role.isBoosterRole` finds the one for boosters.
 

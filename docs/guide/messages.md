@@ -80,7 +80,7 @@ If you only have the IDs, the client has the same actions: `editMessage`, `delet
 
 | | |
 | --- | --- |
-| `message.reactions` | Each emoji with its `count`, and whether the bot is one of them (`mine`) |
+| `message.reactions` | Each emoji with its `count`, how many of these are super reactions (`superCount`), and whether the bot is one of them (`mine`) |
 | `message.mentions` | The `users`, `members`, `roleIds` and `channelIds` in it, and whether it notified `everyone` |
 | `message.attachments` | The files |
 | `message.stickers` | The stickers, with a link to each picture |
@@ -256,6 +256,9 @@ const user = await client.fetchUser("USER_ID");
 const large = imageURL(user.avatarURL, { size: 1024 });
 const banner = imageURL(user.bannerURL, { size: 512, format: "webp" });
 ```
+
+`user.avatarDecorationURL` is the frame around someone's picture. `member.bannerURL` and
+`member.avatarDecorationURL` are the ones someone chose for a single server.
 
 The size is a power of two from 16 to 4096. `banner` is `null` if there is none.
 

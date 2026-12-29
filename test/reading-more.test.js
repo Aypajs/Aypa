@@ -85,6 +85,44 @@ test("the previews of someone else's message can be hidden", async (t) => {
   await assert.rejects((await weak.message("x")).hidePreviews(), { code: 50013 });
 });
 
+test("changing one flag keeps the others", async (t) => {
+  const { client, bot, channel } = await start(t);
+  const silent = await channel.send({ content: "https://example.com", silent: true });
+  const hidden = await silent.hidePreviews();
+  assert.equal(bot.requests.at(-1).body.flags, 4100);
+  await hidden.hidePreviews(false);
+  assert.equal(bot.requests.at(-1).body.flags, 4096);
+  const rejoined = new Member(client, bot.guildId, { ...bot.tester.raw, flags: 1 });
+  await rejoined.edit({ bypassesVerification: true });
+  assert.equal(bot.requests.at(-1).body.flags, 5);
+  await new Member(client, bot.guildId, { ...bot.tester.raw, flags: 5 }).edit({ bypassesVerification: false });
+  assert.equal(bot.requests.at(-1).body.flags, 1);
+});
+
+test("answers and webhooks can keep some of their files too", async (t) => {
+  const { client, bot } = await start(t);
+  const ids = ({ attachments }) => attachments.map(({ id }) => id);
+  client.command({
+    name: "files",
+    description: "x",
+    async run(interaction) {
+      await interaction.reply({ content: "x", files: [file("a.txt"), file("b.txt"), file("c.txt")], components: [row(button({ id: "x", label: "X" }))] });
+      const message = await interaction.editReply("y");
+      await interaction.editReply({ keepFiles: ids(message).slice(0, 2) });
+      const click = await interaction.waitForClick();
+      await click.update({ content: "y", keepFiles: ids(click.message).slice(1), files: [file("d.txt")] });
+    },
+  });
+  const reply = await bot.command("files");
+  await bot.click("X", { on: reply });
+  assert.deepEqual(reply.message.files.map(({ name }) => name), ["b.txt", "d.txt"]);
+
+  bot.answer("GET", "/webhooks/*", { id: "1", type: 1, name: "x", channel_id: "6", token: "t" });
+  bot.answer("PATCH", "/webhooks/*/*/messages/*", { id: "5", channel_id: "6", attachments: [] });
+  await (await client.fetchWebhook("1")).editMessage("5", { keepFiles: ["7"] });
+  assert.deepEqual(bot.requests.at(-1).body.attachments, [{ id: "7" }]);
+});
+
 test("fetchMessages goes on for as long as it has to, in both directions", async (t) => {
   const { bot, channel } = await start(t);
   const ids = [];
@@ -184,7 +222,7 @@ test("collectClicks ends by itself, with close(), and an error does not end it",
   const collected = message.collectClicks(() => {
     runs++;
     throw new Error("broken");
-  }, { userId: bot.tester.id, seconds: 0.4 });
+  }, { userId: bot.tester.id, seconds: 3 });
   await assert.rejects(bot.click("X"), /broken/);
   await assert.rejects(bot.click("X"), /broken/);
   await bot.click("X", { by: bot.owner });

@@ -56,4 +56,5 @@ It has to be the first answer, like a [form](./forms).
 | `member` | Their server profile, or `null` in direct messages |
 | `guildId`, `channelId` | Where it happened |
 | `locale` | The user's language, such as `"en-US"` |
+| `uploadLimit` | How many bytes a file in the answer can have. `null` for [typed commands](./typed-commands) |
 | `raw` | Everything Discord sent |
