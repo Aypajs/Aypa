@@ -4,6 +4,7 @@
  * @module aypa
  */
 export type { CacheOptions, CachePart, MemberCacheOptions } from "./cache.js";
+export type { CacheStore } from "./cache-store.js";
 export { Client, type ClientOptions, type EditProfileOptions } from "./client.js";
 export type {
   AddedReaction,

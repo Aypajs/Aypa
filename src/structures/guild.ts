@@ -180,6 +180,14 @@ export class Guild {
     return this.#client.cache.membersOf(this.id);
   }
 
+  /**
+   * A member that the bot remembers, also from your `cache.store`. They can be out of date if they changed
+   * while the bot was offline. Undefined if nobody knows them: `fetchMember()` asks Discord.
+   */
+  findMember(id: string): Promise<Member | undefined> {
+    return this.#client.cache.findMember(this.id, id);
+  }
+
   /** Everyone who is online, by user ID. Empty without `cache: { presences: true }`. */
   get presences(): ReadonlyMap<string, Presence> {
     return this.#client.cache.presencesOf(this.id);

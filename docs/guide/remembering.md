@@ -66,6 +66,71 @@ console.log(`${guild.members.size} members`);
 
 See [Listing members](./moderation#listing-members) for more about that.
 
+## After a restart
+
+What Aypa remembers is gone when the bot stops. Give it a file, and it still knows the members and messages from before:
+
+```ts
+import { Client } from "aypa";
+import { cacheFile } from "aypa/storage";
+
+const client = new Client(process.env.BOT_TOKEN, {
+  intents: ["guilds", "guildMembers", "guildMessages", "messageContent"],
+  cache: { members: { limit: 200 }, messages: 20, store: cacheFile() },
+});
+```
+
+With a store, `members` and `messages` say how many to keep in memory too. The store has more, so small numbers are enough, and
+`old` in `messageUpdate`, `message` in `messageDelete` and `member` in `memberRemove` are there more often. Aypa only asks the
+store when it does not know the answer itself, and the event then comes a moment later.
+
+`guild.members` and `channel.messages` only have what is in memory. To look in the store too:
+
+```ts
+const message = await client.channels.get("CHANNEL_ID")!.findMessage("MESSAGE_ID");
+const member = await client.guilds.get("SERVER_ID")!.findMember("USER_ID");
+```
+
+Both can be out of date if something changed while the bot was offline. Use `fetchMessage()` or `fetchMember()` when it matters.
+
+The file is `data/cache.sqlite`, or the one you name: `cacheFile("data/other.sqlite")`. It needs Node.js 22.13 or newer. Use one
+file for each bot, and keep it out of Git.
+
+### Redis or a place of your own
+
+A store is an object with three functions, so everything that saves texts works. This is Redis with the package
+[`redis`](https://www.npmjs.com/package/redis):
+
+```js
+import { Client } from "aypa";
+import { createClient } from "redis";
+
+const redis = await createClient({ url: process.env.REDIS_URL }).on("error", console.error).connect();
+
+const client = new Client(process.env.BOT_TOKEN, {
+  intents: ["guilds", "guildMessages", "messageContent"],
+  cache: {
+    messages: 20,
+    store: {
+      get: (key) => redis.get(`mybot:${key}`),
+      set: (key, value, seconds) => redis.set(`mybot:${key}`, value, { EX: seconds }),
+      delete: (key) => redis.del(`mybot:${key}`),
+    },
+  },
+});
+```
+
+Put a name in front of the keys, as above, if several bots use the same Redis. If the store fails or takes longer than 2 seconds, the
+bot goes on without it, and you get an [`error` event](./errors), at most one a minute.
+
+::: warning People's messages
+A store keeps what people wrote. Messages are deleted from it when they are deleted in Discord, and otherwise 7 days after they were
+sent. `storeDays` changes that. Messages of a deleted channel, or of a server that the bot left, also stay until then. Keep only what
+your bot needs, and say so in your privacy policy.
+:::
+
+Your [tests](./testing) never touch the store.
+
 ## Who is online
 
 ```ts

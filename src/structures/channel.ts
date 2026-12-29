@@ -292,6 +292,14 @@ export class Channel {
     return this.#client.cache.messagesOf(this.id);
   }
 
+  /**
+   * A message that the bot remembers, also from your `cache.store`. It can be out of date if it changed
+   * while the bot was offline. Undefined if nobody knows it: `client.fetchMessage()` asks Discord.
+   */
+  findMessage(id: string): Promise<Message | undefined> {
+    return this.#client.cache.findMessage(this.id, id);
+  }
+
   /** Voice channels: the ID of the place Discord runs it in. Null if Discord chooses. */
   get voiceRegion(): string | null {
     return this.raw.rtc_region ?? null;

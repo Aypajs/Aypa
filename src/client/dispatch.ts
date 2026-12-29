@@ -1,4 +1,4 @@
-import type { Cache } from "../cache.js";
+import type { Cache, Emission } from "../cache.js";
 import type { Client } from "../client.js";
 import { emojiName } from "../components/emoji.js";
 import type { MemberRequests } from "../gateway/members.js";
@@ -39,7 +39,7 @@ export interface DispatchContext {
 }
 
 /** Brings the client's own state up to date, and returns what to do once "raw" has been emitted. */
-export function applyPacket(packet: GatewayPacket, shard: Shard, context: DispatchContext): (() => void) | undefined {
+export function applyPacket(packet: GatewayPacket, shard: Shard, context: DispatchContext): Emission | undefined {
   const { client, cache, startup, handlers, emit } = context;
   switch (packet.t) {
     case "READY": {
@@ -88,23 +88,20 @@ export function applyPacket(packet: GatewayPacket, shard: Shard, context: Dispat
     case "GUILD_MEMBER_ADD": {
       const { guild_id: guildId, ...raw } = packet.d;
       cache.countMembers(guildId, 1);
-      const { member } = cache.setMember(guildId, raw);
-      return () => emit("memberAdd", member);
+      return cache.memberAdded(guildId, raw, (member) => emit("memberAdd", member));
     }
     case "GUILD_MEMBER_UPDATE": {
       const { guild_id: guildId, ...raw } = packet.d;
-      const { member, old } = cache.setMember(guildId, raw);
-      return () => emit("memberUpdate", member, old);
+      return cache.memberChanged(guildId, raw, (member, old) => emit("memberUpdate", member, old));
     }
     case "GUILD_MEMBER_REMOVE": {
       const { guild_id: guildId, user } = packet.d;
       cache.countMembers(guildId, -1);
-      const member = cache.removeMember(guildId, user.id);
-      return () => emit("memberRemove", { guildId, user: new User(user), member });
+      return cache.memberRemoved(guildId, user.id, (member) => emit("memberRemove", { guildId, user: new User(user), member }));
     }
     case "GUILD_MEMBERS_CHUNK": {
       const { guild_id: guildId, members: raw, presences = [] } = packet.d;
-      const members = raw.map((member) => cache.setMember(guildId, member).member);
+      const members = raw.map((member) => cache.loadMember(guildId, member));
       for (const presence of presences) cache.setPresence(guildId, presence);
       return () => context.members.receive(packet.d, members);
     }
@@ -187,17 +184,13 @@ export function applyPacket(packet: GatewayPacket, shard: Shard, context: Dispat
     }
     case "MESSAGE_UPDATE": {
       const message = new Message(client, packet.d);
-      const old = cache.updateMessage(message);
-      return () => emit("messageUpdate", message, old);
+      return cache.messageChanged(message, (old) => emit("messageUpdate", message, old));
     }
     case "MESSAGE_DELETE":
     case "MESSAGE_DELETE_BULK": {
       const { channel_id: channelId, guild_id: guildId = null } = packet.d;
       const ids = "ids" in packet.d ? packet.d.ids : [packet.d.id];
-      const deleted = ids.map((id) => ({ id, channelId, guildId, message: cache.removeMessage(channelId, id) }));
-      return () => {
-        for (const message of deleted) emit("messageDelete", message);
-      };
+      return cache.messagesRemoved(channelId, ids, (id, message) => emit("messageDelete", { id, channelId, guildId, message }));
     }
     case "MESSAGE_REACTION_ADD":
     case "MESSAGE_REACTION_REMOVE": {

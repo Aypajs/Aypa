@@ -218,7 +218,9 @@ export class Client extends EventEmitter<ClientEvents> {
       // The cache is brought up to date first, so that every listener sees the new state.
       const emit = applyPacket(packet, shard, this.#context);
       this.#emit("raw", packet);
-      emit?.();
+      const waits = emit?.();
+      // Tests have to wait for it too.
+      if (waits instanceof Promise) void this.#simulation?.track("The store", () => waits);
     };
     this.#shards = new Shards(clean, intents, options.shards ?? "auto", options.compress ?? false, this.rest, this.#link, {
       dispatch,

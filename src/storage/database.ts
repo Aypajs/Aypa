@@ -72,7 +72,7 @@ export function together<T>(run: () => T): T {
 }
 
 /** Not every version of Node.js that Aypa supports has it. */
-function sqlite(): typeof import("node:sqlite") {
+export function sqlite(): typeof import("node:sqlite") {
   const { emitWarning } = process;
   // Node.js 22 says that this may change, on every start of the bot.
   process.emitWarning = ((warning: string | Error, ...rest: []) => {

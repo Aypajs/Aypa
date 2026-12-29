@@ -212,8 +212,9 @@ See [What Aypa remembers](./remembering#less-memory) for what that means. If the
 
 ### Sharing data through Redis
 
-Redis cannot replace Aypa's own memory, because `message.guild` and `guild.members` answer right away and Redis takes a
-moment. If another program, such as a dashboard, needs data of your bot, copy just that:
+Members and messages can [be kept in Redis](./remembering#redis-or-a-place-of-your-own). Servers, channels and roles stay in the memory
+of each process, because `message.guild` and `guild.roles` answer right away. To share them with a website, for example, save what
+it needs:
 
 ```ts
 import { createClient } from "redis";
