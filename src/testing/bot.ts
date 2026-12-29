@@ -12,7 +12,8 @@ import type { User } from "../structures/user.js";
 import type { ClientAccess } from "../test-mode.js";
 import type { GatewayEvents, GatewayPacket, RawCommandOption, RawInteraction, RawMessage, RawResolved, RawSelect, RawSubmittedField } from "../types/index.js";
 import type { Method } from "../rest/rest.js";
-import { copy, FakeDiscord, pattern, Refusal, type TestAnswer, type TestRequest } from "./discord.js";
+import { copy, FakeDiscord, pattern, type TestAnswer, type TestRequest } from "./discord.js";
+import { checkCommand, Refusal } from "./rules.js";
 import { type SentFile, selectsOf, type StoredMessage, TestMessage, TestReply } from "./messages.js";
 
 // Taken now, so that a test can replace the timers without stopping this.
@@ -278,6 +279,11 @@ export class TestBot {
       const known = this.client.commands.map((command) => command.name).join(", ");
       throw new AypaError(`The bot has no command "${name}"${known ? `. It has ${known}` : ". Load your commands before the test"}`);
     }
+    try {
+      checkCommand(body as Parameters<typeof checkCommand>[0]);
+    } catch (error) {
+      throw new AypaError(`Discord would not take the command "${name}": ${(error as Error).message}`, { cause: error });
+    }
     this.#checkAccess(name, body, place);
 
     const resolved: RawResolved = {};
@@ -466,8 +472,13 @@ export class TestBot {
   async start({ botPermissions, timeout = DEFAULT_TIMEOUT }: TestBotOptions): Promise<void> {
     if (!(timeout > 0)) throw new AypaError(`"timeout" has to be above 0, got ${timeout}`);
     this.#timeout = timeout;
-    if (botPermissions !== undefined) this.#appPermissions = resolvePermissions(botPermissions);
     if (!this.#connected) await this.client.connect();
+    if (botPermissions !== undefined) {
+      this.#appPermissions = resolvePermissions(botPermissions);
+      const { botRole } = this.#discord;
+      botRole.permissions = String(this.#appPermissions);
+      this.client.cache.setRole(this.guildId, copy(botRole));
+    }
     await this.settle();
   }
 

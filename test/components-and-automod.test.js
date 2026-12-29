@@ -3,6 +3,13 @@ import assert from "node:assert/strict";
 import { inspect } from "node:util";
 import * as A from "../dist/index.js";
 import { fake } from "./fake.js";
+
+/** Waits for a request, and until no more arrive. Both take longer on a busy computer. */
+async function quiet({ requests }, before) {
+  const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+  for (let i = 0; i < 40 && requests.length === before; i++) await pause(10);
+  for (let seen = -1; seen !== requests.length; await pause(50)) seen = requests.length;
+}
 const { Client, Channel, Member, Message, AypaError } = A;
 const BOT = "80351110224678912",
   G = "900000000000000001",
@@ -119,6 +126,7 @@ const run = (name, fn, answer = () => ({}), opts = {}) =>
     };
     const act = async (type, data, o = {}) => {
       const id = String(10000000000000000n + BigInt(ids++));
+      const before = s.requests.length;
       await push("INTERACTION_CREATE", {
         id,
         application_id: "77",
@@ -131,7 +139,7 @@ const run = (name, fn, answer = () => ({}), opts = {}) =>
         data,
         ...o,
       });
-      await new Promise((r) => setTimeout(r, 60));
+      await quiet(s, before);
       return "tk" + ids;
     };
     const reqs = () =>

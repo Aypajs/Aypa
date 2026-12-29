@@ -161,7 +161,26 @@ bot.refuse("PUT", "/guilds/*/bans/*");
 bot.refuse("POST", "/users/@me/channels", { code: 50007, message: "Cannot send messages to this user" });
 ```
 
-To try what happens when a permission is missing, use `testBot(client, { botPermissions: ["SendMessages"] })`.
+### What Discord refuses
+
+The imitation refuses what Discord refuses, with the same error codes:
+
+- Messages, embeds, buttons, menus, forms, polls and commands that are too long, empty, or have too many parts.
+- Two buttons with the same ID, or a menu next to a button.
+- Names of commands and options that do not fit, and required options after others.
+- Changing messages of others, or answering a deleted one.
+- Events in the past, and a date that is moved before the one in front of it.
+
+By default, the bot is an administrator. Give it only the permissions that it has on your server to find what is missing:
+
+```ts
+import { testBot } from "aypa/testing";
+
+const bot = await testBot(client, { botPermissions: ["ViewChannel", "SendMessages", "ManageRoles"] });
+```
+
+The settings of channels and the order of roles count too. So a bot without `BanMembers` cannot ban, and nobody can change a member
+whose role is above their own. The error says what is missing.
 
 ## Time
 
@@ -194,9 +213,8 @@ use `clear()` to start again.
 
 ## What tests cannot check
 
-- **Permissions of your real server.** The imitation lets the bot do everything, unless you use `refuse()`.
-- **Everything that Discord refuses.** It finds empty and too long messages, but not every rule for embeds, buttons and
-  layouts.
+- **The permissions of your real server.** The imitation only knows those in `botPermissions`.
+- **Every rule of Discord.** Some are not documented, and new ones come without notice.
 - **Events after the bot's own actions.** For example, `memberRemove` does not follow a kick. Use `bot.leave()`.
 - **Speed.** Discord waits 3 seconds for an answer, but a test waits longer. Use `defer()` for everything that takes time.
 - **Rate limits, connections and voice.** A bot cannot join voice channels in a test.

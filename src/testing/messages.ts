@@ -65,7 +65,7 @@ export interface StoredReply {
 type AnyPart = Record<string, unknown> & { type?: number };
 
 /** Everything in a message that has a type, however deep it is. */
-function* partsOf(value: unknown): Generator<AnyPart> {
+export function* partsOf(value: unknown): Generator<AnyPart> {
   if (typeof value !== "object" || value === null) return;
   if (!Array.isArray(value) && typeof (value as AnyPart).type === "number") yield value as AnyPart;
   for (const inner of Object.values(value)) yield* partsOf(inner);

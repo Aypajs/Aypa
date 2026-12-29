@@ -3,6 +3,13 @@ import assert from "node:assert/strict";
 import { generateKeyPairSync, sign } from "node:crypto";
 import * as A from "../dist/index.js";
 import { fake, until } from "./fake.js";
+
+/** Waits for a request, and until no more arrive. Both take longer on a busy computer. */
+async function quiet({ requests }, before) {
+  const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+  for (let i = 0; i < 40 && requests.length === before; i++) await pause(10);
+  for (let seen = -1; seen !== requests.length; await pause(50)) seen = requests.length;
+}
 const { Client, AypaError, DiscordAPIError, UserError, text, row, button } = A;
 const BOT = "80351110224678912",
   G = "900000000000000001",
@@ -141,8 +148,9 @@ const run = (name, fn, answer = cb, opts = {}) =>
       };
     };
     const act = async (...a) => {
+      const before = s.requests.length;
       await push("INTERACTION_CREATE", raw(...a));
-      await new Promise((r) => setTimeout(r, 60));
+      await quiet(s, before);
     };
     const click = (custom_id, by) => act(3, { custom_id, component_type: 2 }, { by, message: msg() });
     const reqs = () =>
@@ -211,7 +219,7 @@ run("pages: go back and forth, refuse others, tidy up", async ({ c, act, click, 
     description: "d",
     run: async (i) => {
       await i.pages(["one", { embeds: [E], components: [row(button({ id: "own", label: "Own" }))] }, "three"], {
-        seconds: 0.6,
+        seconds: 1.5,
         ephemeral: true,
       });
       done = true;
@@ -254,17 +262,18 @@ run("pages: go back and forth, refuse others, tidy up", async ({ c, act, click, 
 });
 run(
   "pages: quick second click is not lost",
-  async ({ c, push, raw, act, last }) => {
+  async ({ s, c, push, raw, act, last }) => {
     c.command({
       name: "p",
       description: "d",
-      run: (i) => i.pages(["1", "2", "3"], { seconds: 0.4, labels: { back: "<", next: ">" } }),
+      run: (i) => i.pages(["1", "2", "3"], { seconds: 1.5, labels: { back: "<", next: ">" } }),
     });
     await act(2, cmd("p"));
     assert.deepEqual(labels(last()[2].data), ["<!", "1 / 3!", ">"]);
     for (const _ of [1, 2])
       await push("INTERACTION_CREATE", raw(3, { custom_id: "aypa:next", component_type: 2 }, { message: msg() }));
     await new Promise((r) => setTimeout(r, 250));
+    await quiet(s);
     assert.equal(last()[2].data.content, "3");
   },
   async (q) => {
