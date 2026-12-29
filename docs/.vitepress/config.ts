@@ -36,6 +36,7 @@ const guide: DefaultTheme.SidebarItem[] = [
     items: [
       { text: "Getting started", link: "/guide/getting-started" },
       { text: "Moving from Discord.js", link: "/guide/from-discord-js" },
+      { text: "Moving from Eris", link: "/guide/from-eris" },
       { text: "Messages", link: "/guide/messages" },
       { text: "Message layouts", link: "/guide/layouts" },
       { text: "Polls", link: "/guide/polls" },
@@ -94,6 +95,7 @@ const guide: DefaultTheme.SidebarItem[] = [
       { text: "Plugins", link: "/guide/plugins" },
       { text: "Web mode", link: "/guide/web" },
       { text: "Large bots", link: "/guide/sharding" },
+      { text: "Benchmark", link: "/guide/benchmark" },
       { text: "Errors and rate limits", link: "/guide/errors" },
       { text: "Any Discord endpoint", link: "/guide/rest" },
       { text: "Common mistakes", link: "/guide/common-mistakes" },

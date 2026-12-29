@@ -74,6 +74,8 @@ Discord's and only sends changes.
 | `StringSelectMenuBuilder` | [`select()`](./components) |
 | `ModalBuilder`, `showModal()` | [`showForm()`, or `askForm()`](./forms) to wait for the answers |
 | `message.awaitMessageComponent()` | [`waitForClick()`](./waiting) |
+| `message.createMessageComponentCollector()` | [`client.component()`](./components), also for messages from before a restart |
+| `interaction.isChatInputCommand()` and others | Not needed. Every command, button and form has its own function |
 | Commands in `messageCreate` | [`typed: true`](./typed-commands) |
 
 ### Messages
@@ -86,6 +88,9 @@ Discord's and only sends changes.
 | `channel.messages.fetch(id)` | `channel.fetchMessage(id)` |
 | `channel.bulkDelete(messages)` | `channel.deleteMessages(ids)` |
 | `channel.awaitMessages()` | `channel.waitForMessage()` |
+| `flags: MessageFlags.SuppressNotifications` | `silent: true` |
+| `flags: MessageFlags.SuppressEmbeds` | `hidePreviews: true` |
+| `flags: MessageFlags.IsVoiceMessage` with a length and a picture | [`voice: { data }`](./messages#voice-messages) |
 
 ### Servers
 
@@ -99,6 +104,19 @@ Discord's and only sends changes.
 | `member.permissions.has(…)` | `member.can("KickMembers")` |
 | `member.permissionsIn(channel).has(…)` | `member.can("SendMessages", channel)` |
 | `channel.setRateLimitPerUser(10)` | `channel.edit({ slowmode: 10 })` |
+| `channel.permissionOverwrites.set()` | `channel.edit({ permissionOverwrites })` |
+| `guild.scheduledEvents.create()` | [`guild.createScheduledEvent()`](./server-tools#scheduled-events) |
+| `client.application.edit()` | [`client.editApp()`](./server-setup#who-can-add-your-bot) |
+
+### Around the bot
+
+| Discord.js | Aypa |
+| --- | --- |
+| `makeCache` and sweepers | [`cache`](./remembering), also with a file or Redis |
+| `@discordjs/voice` and an Opus package | [`aypa/voice`](./audio) |
+| A package for scheduled jobs | [`client.task()`](./tasks) |
+| A database for settings and points | [`aypa/storage`](./saving) |
+| Your own imitation of Discord in tests | [`aypa/testing`](./testing) |
 
 ## Events
 

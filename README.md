@@ -36,8 +36,9 @@ This makes a bot in JavaScript or TypeScript, with folders for commands and even
 | `yarn aypa add` | Adds commands, events, tasks and extras |
 | `yarn aypa doctor` | Finds out why something does not work |
 
-[Getting started](https://aypajs.github.io/Aypa/guide/getting-started) shows how to get a token. Coming from Discord.js? See
-[what is different](https://aypajs.github.io/Aypa/guide/from-discord-js).
+[Getting started](https://aypajs.github.io/Aypa/guide/getting-started) shows how to get a token. Coming from
+[Discord.js](https://aypajs.github.io/Aypa/guide/from-discord-js) or [Eris](https://aypajs.github.io/Aypa/guide/from-eris)? See what is
+different, and [how fast each one is](https://aypajs.github.io/Aypa/guide/benchmark).
 
 ## Add it to a project
 

@@ -105,7 +105,8 @@ A store is an object with three functions, so everything that saves texts works.
 import { Client } from "aypa";
 import { createClient } from "redis";
 
-const redis = await createClient({ url: process.env.REDIS_URL }).on("error", console.error).connect();
+// Without "disableOfflineQueue", everything waits in memory while Redis is down.
+const redis = await createClient({ url: process.env.REDIS_URL, disableOfflineQueue: true }).on("error", console.error).connect();
 
 const client = new Client(process.env.BOT_TOKEN, {
   intents: ["guilds", "guildMessages", "messageContent"],
