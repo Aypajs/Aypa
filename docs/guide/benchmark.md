@@ -19,27 +19,27 @@ In the tables, ✅ marks the best number of a column where Aypa has it. Lower is
 
 | | Loading (ms) | Start (ms) | Memory (MB) | CPU per message (ms) | One request (ms) |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| **Aypa** | 50 | ✅ 192 | ✅ 16 | ✅ 0.018 | 0.70 |
-| **Aypa**, with members and messages | 50 | 220 | 51 | 0.022 | 0.69 |
-| **Aypa**, [with a file](./remembering#after-a-restart) | 49 | 373 | 21 | 0.070 | 0.72 |
-| Discord.js | 236 | 393 | 96 | 0.032 | 0.53 |
-| Discord.js, without members and messages | 241 | 392 | 31 | 0.025 | 0.53 |
-| Eris | 40 | 274 | 50 | 0.019 | 0.41 |
-| Oceanic.js | 105 | 408 | 81 | 0.027 | 0.78 |
-| Seyfert | 99 | 284 | 51 | 0.046 | 0.79 |
+| **Aypa** | 37 | ✅ 154 | ✅ 16 | ✅ 0.013 | 0.54 |
+| **Aypa**, with members and messages | 36 | 168 | 51 | 0.018 | 0.52 |
+| **Aypa**, [with a file](./remembering#after-a-restart) | 39 | 353 | 21 | 0.055 | 0.51 |
+| Discord.js | 173 | 314 | 96 | 0.026 | 0.40 |
+| Discord.js, without members and messages | 178 | 311 | 31 | 0.017 | 0.41 |
+| Eris | 30 | 213 | 50 | 0.015 | 0.33 |
+| Oceanic.js | 79 | 308 | 81 | 0.022 | 0.60 |
+| Seyfert | 75 | 222 | 51 | 0.040 | 0.61 |
 
 ## Windows
 
 | | Loading (ms) | Start (ms) | Memory (MB) | CPU per message (ms) | One request (ms) |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| **Aypa** | 46 | ✅ 114 | ✅ 16 | ✅ 0.013 | 0.53 |
-| **Aypa**, with members and messages | 46 | 129 | 51 | 0.015 | 0.53 |
-| **Aypa**, [with a file](./remembering#after-a-restart) | 46 | 231 | 21 | 0.076 | 0.51 |
-| Discord.js | 265 | 267 | 96 | 0.024 | 0.41 |
-| Discord.js, without members and messages | 264 | 257 | 31 | 0.017 | 0.40 |
-| Eris | 44 | 193 | 50 | 0.016 | 0.31 |
-| Oceanic.js | 108 | 244 | 81 | 0.025 | 0.58 |
-| Seyfert | 111 | 168 | 51 | 0.034 | 0.58 |
+| **Aypa** | 46 | ✅ 119 | ✅ 16 | ✅ 0.012 | 0.53 |
+| **Aypa**, with members and messages | 46 | 131 | 52 | 0.015 | 0.53 |
+| **Aypa**, [with a file](./remembering#after-a-restart) | 46 | 235 | 21 | 0.075 | 0.52 |
+| Discord.js | 260 | 267 | 96 | 0.027 | 0.41 |
+| Discord.js, without members and messages | 258 | 258 | 31 | 0.019 | 0.41 |
+| Eris | 43 | 200 | 50 | 0.018 | 0.29 |
+| Oceanic.js | 106 | 252 | 81 | 0.023 | 0.58 |
+| Seyfert | 105 | 170 | 51 | 0.031 | 0.57 |
 
 GitHub gives each job another computer, so compare the packages within one table, and not the two tables.
 
@@ -47,7 +47,7 @@ GitHub gives each job another computer, so compare the packages within one table
 
 | | Version | Packages | Installed (MB) |
 | --- | --- | ---: | ---: |
-| **Aypa** | 1.7.0 | 1 | ✅ 1.0 |
+| **Aypa** | 1.8.0 | 1 | ✅ 1.1 |
 | Discord.js | 14.29.0 | 25 | 18.6 |
 | Eris | 0.18.0 | 2 | 1.2 |
 | Oceanic.js | 1.16.0 | 3 | 3.4 |
