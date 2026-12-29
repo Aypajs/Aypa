@@ -176,7 +176,11 @@ test("tickets", async () => {
   const log = bot.addChannel({ name: "log" });
   const anna = bot.addMember({ name: "anna" });
   const threads = () => [...client.channels.values()].filter(({ parentId }) => parentId === bot.channel.id);
+  // Says that nothing is saved without a log channel.
+  await bot.command("tickets", { by: bot.owner, options: { team } });
+  assert.match(bot.requests.at(-1)!.body.content, /are not saved/);
   const panel = (await bot.command("tickets", { by: bot.owner, options: { team, log } })).message;
+  assert.doesNotMatch(bot.requests.at(-1)!.body.content ?? "", /are not saved/);
   const form = await bot.click("Open a ticket", { by: anna, on: panel });
   assert.match((await bot.submit(form, { topic: "Help", problem: "It broke" }, { by: anna })).content, /^Your ticket is <#/);
   assert.deepEqual(threads().map(({ name }) => name), ["anna: Help"]);

@@ -20,6 +20,12 @@ export default [
         content: "Do you need help? We answer in private.",
         components: [row(button({ id: `ticket:open:${team.id}:${log?.id ?? ""}`, label: "Open a ticket", style: "primary" }))],
       });
+      if (!log) {
+        await interaction.followUp({
+          content: "Closed tickets are not saved, because you chose no `log` channel. To get a copy of them, delete the message with the button and use the command again with `log`.",
+          ephemeral: true,
+        });
+      }
     },
   }),
 

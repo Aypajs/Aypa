@@ -68,7 +68,8 @@ This needs the **Server Members Intent** and the **Message Content Intent** in t
 ## Tickets
 
 `/tickets` puts a button in the channel. It opens a private thread between the member and your team. If you choose a `log`
-channel, the bot writes there who opens and closes tickets.
+channel, the bot writes there who opens and closes tickets. Without one, nothing is saved. The button remembers your choice: to change it,
+delete the message and use `/tickets` again.
 
 When a ticket is closed, the log also gets a **copy of it as a text file**, with every message. Turn on the **Message Content
 Intent** in the [developer portal](https://discord.com/developers/applications) for that, or Discord hides from the bot what members
