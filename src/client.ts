@@ -26,7 +26,7 @@ import { isLinked, linkProcess, type ProcessLink } from "./processes/link.js";
 import { Processes } from "./processes/processes.js";
 import { Rest, type RestOptions } from "./rest/rest.js";
 import { segment } from "./rest/route.js";
-import { type App, appBody, type EditAppOptions, readApp } from "./structures/app.js";
+import { type App, appBody, type EditAppOptions, inviteLink, type InviteLinkOptions, readApp } from "./structures/app.js";
 import { Channel } from "./structures/channel.js";
 import { AppEmoji, emojiCreateBody, type EmojiOptions } from "./structures/emoji.js";
 import { type GuildPreview, readPreview, readRegion, readWidget, type VoiceRegion, type Widget } from "./structures/guild-preview.js";
@@ -575,6 +575,16 @@ export class Client extends EventEmitter<ClientEvents> {
     const user = new User(changes ? await this.rest.patch<RawUser>("/users/@me", { body }) : await this.rest.get<RawUser>("/users/@me"));
     if (this.#user) this.#user = user;
     return user;
+  }
+
+  /**
+   * A link that people can use to add the bot to their server, with the permissions that your commands name in
+   * `botPermissions`. Name the permissions yourself if the bot needs more.
+   */
+  async fetchInviteLink({ permissions = this.neededPermissions(), guildId }: InviteLinkOptions = {}): Promise<string> {
+    // Not always the same as the ID of the bot.
+    const { id } = await this.rest.get<RawApp>("/applications/@me");
+    return inviteLink(id, permissions, guildId);
   }
 
   /** Asks Discord for your app: its settings, and how many servers and people have it. */

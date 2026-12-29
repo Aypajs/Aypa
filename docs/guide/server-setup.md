@@ -135,5 +135,20 @@ These are the settings from the [developer portal](https://discord.com/developer
 the bot and what it gets then: `server` is for servers, and `user` for people who add it to their account. It replaces both, so leave
 one out to turn it off.
 
+### A link to add it
+
+```ts
+client.command({
+  name: "invite",
+  description: "Add this bot to your own server",
+  run: async (interaction) => interaction.reply({ content: await client.fetchInviteLink(), ephemeral: true }),
+});
+```
+
+The link asks for the permissions that your commands name in [`botPermissions`](./command-rules). If the bot needs more, name all of them:
+`client.fetchInviteLink({ permissions: ["SendMessages", "ManageRoles"] })`.
+
+### Other settings
+
 `editApp()` also takes the `icon`, the address behind the "Add App" button as `installURL`, and the addresses for
 [bots on a website](./web).

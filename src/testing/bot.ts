@@ -406,7 +406,7 @@ export class TestBot {
     return this.requests.filter((request) => request.method === method && matches.test(request.path));
   }
 
-  /** What the bot sent with `guild.shard.send()`, the oldest first. For Discord's answer, use `bot.event()`. Members are answered by themselves. */
+  /** What the bot sent with `guild.shard.send()`, the oldest first. Members and the status of voice channels are answered by themselves. For other answers, use `bot.event()`. */
   get payloads(): readonly GatewayPayload[] {
     return this.#payloads;
   }
@@ -537,6 +537,15 @@ export class TestBot {
   /** @internal */
   send(payload: GatewayPayload): void {
     this.#payloads.push(copy(payload));
+    if (payload.op === 43) {
+      const channels = [...this.#discord.voiceStatus].map(([id, status]) => ({ id, status }));
+      // A command that waits for this is not waiting for a person.
+      this.#discord.pending++;
+      soon(() => {
+        this.#discord.pending--;
+        this.#receive("CHANNEL_INFO", { guild_id: this.guildId, channels });
+      });
+    }
     if (payload.op !== 8) return;
     const { guild_id: guildId, user_ids: ids, ...rest } = payload.d as GatewayRequests[8] & { user_ids?: string | string[] };
     this.sendMembers(guildId, { ...rest, user_ids: typeof ids === "string" ? [ids] : ids });

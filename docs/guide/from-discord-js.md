@@ -88,6 +88,7 @@ Discord's and only sends changes.
 | `ContainerBuilder` and other layout builders | [`container()`, `text()`, …](./layouts) |
 | `channel.messages.fetch(id)` | `channel.fetchMessage(id)` |
 | `channel.bulkDelete(messages)` | `channel.deleteMessages(ids)` |
+| `message.fetchReference()` | `message.repliedTo` |
 | `channel.awaitMessages()` | `channel.waitForMessage()` |
 | `flags: MessageFlags.SuppressNotifications` | `silent: true` |
 | `flags: MessageFlags.SuppressEmbeds` | `hidePreviews: true` |
@@ -105,6 +106,12 @@ Discord's and only sends changes.
 | `member.permissions.has(…)` | `member.can("KickMembers")` |
 | `member.permissionsIn(channel).has(…)` | `member.can("SendMessages", channel)` |
 | `channel.setRateLimitPerUser(10)` | `channel.edit({ slowmode: 10 })` |
+| `channel.permissionOverwrites.edit(id, { SendMessages: false })` | [`channel.setPermissions(id, { deny: ["SendMessages"] })`](./servers#permissions-in-a-channel) |
+| `channel.permissionOverwrites.delete(id)` | `channel.clearPermissions(id)` |
+| `guild.members.me` | `guild.me` |
+| `guild.bans.fetch(id)` | `guild.fetchBan(id)` |
+| `client.generateInvite()` | [`client.fetchInviteLink()`](./server-setup#a-link-to-add-it) |
+| `guild.requestChannelInfo()` | [`guild.fetchVoiceInfo()`](./voice#channel-status) |
 | `channel.permissionOverwrites.set()` | `channel.edit({ permissionOverwrites })` |
 | `guild.scheduledEvents.create()` | [`guild.createScheduledEvent()`](./server-tools#scheduled-events) |
 | `client.application.edit()` | [`client.editApp()`](./server-setup#who-can-add-your-bot) |

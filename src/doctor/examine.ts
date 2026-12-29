@@ -5,7 +5,8 @@ import { permissionNames } from "../commands/registry.js";
 import { DiscordAPIError, toError } from "../errors.js";
 import type { GatewayInfo } from "../gateway/logins.js";
 import type { IntentName } from "../gateway/intents.js";
-import { permissionBit, type PermissionName, Permissions, resolvePermissions } from "../structures/permissions.js";
+import { inviteLink } from "../structures/app.js";
+import { permissionBit, type PermissionName, Permissions } from "../structures/permissions.js";
 
 /** One thing that was checked. */
 export interface Finding {
@@ -94,7 +95,7 @@ async function checkLogins(client: Client, way: "connect" | "listen"): Promise<F
 async function checkServers(client: Client, app: App): Promise<Finding[]> {
   const guilds = await client.rest.get<PartialGuild[]>("/users/@me/guilds");
   const needed = client.neededPermissions();
-  const invite = `https://discord.com/oauth2/authorize?client_id=${app.id}&scope=bot+applications.commands&permissions=${resolvePermissions(needed)}`;
+  const invite = inviteLink(app.id, needed);
   const commands = await checkCommands(client, app, guilds);
   if (!guilds.length) return [{ state: "note", text: "The bot is in no server", fix: `Invite it: ${invite}` }, ...commands];
   const findings = guilds.flatMap(({ name, permissions }): Finding[] => {

@@ -69,7 +69,7 @@ client.on("disconnect", ({ shard, reason, reconnecting }) => {
 
 `guild.shard` is the connection that a server belongs to. Its `send()` takes anything that Discord
 [accepts there](https://docs.discord.com/developers/events/gateway-events#send-events), exactly as Discord describes it. This one asks
-since when people are in the voice channels:
+since when people are in the voice channels, which `guild.fetchVoiceInfo()` does for you:
 
 ```ts
 const guild = client.guilds.get("SERVER_ID")!;
@@ -91,7 +91,7 @@ if (packet?.t === "CHANNEL_INFO") console.log(packet.d.channels);
 | `4` | Joins, moves or leaves a voice channel | `VOICE_STATE_UPDATE` | [`channel.joinVoice()`](./voice) |
 | `8` | Asks for members | `GUILD_MEMBERS_CHUNK` | [`guild.loadMembers()`](./servers) |
 | `31` | Asks for the sounds of servers | `SOUNDBOARD_SOUNDS` | |
-| `43` | Asks for the status and start time of voice channels | `CHANNEL_INFO` | |
+| `43` | Asks for the status and start time of voice channels | `CHANNEL_INFO` | [`guild.fetchVoiceInfo()`](./voice#channel-status) |
 
 - It resolves when it was sent, and not when Discord has answered. If Discord wants you to wait longer, it answers with `RATE_LIMITED`.
 - Discord disconnects bots that send more than 120 times in a minute. Aypa makes the rest wait, together with what it sends itself.

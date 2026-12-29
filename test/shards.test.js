@@ -271,3 +271,46 @@ run("guild.shard waits for Discord's limit instead of losing the connection", {}
   assert.equal((await lost).filter(({ status }) => status === "rejected").length, 5);
   assert.equal(log.length, 0);
 });
+
+test("the bot itself in a server, and what Discord says about voice channels", async (t) => {
+  const G = "900000000000000001";
+  const server = await fake((_, send) => send(200, {}), {
+    onIdentify: (c) => {
+      server.ready(c);
+      c.send(0, { id: G, name: "g", roles: [], channels: [], threads: [], members: [{ user: { id: "80351110224678912", username: "Bot" }, roles: [], nick: "Me" }], voice_states: [], member_count: 1 }, 2, "GUILD_CREATE");
+    },
+    guilds: [G],
+  });
+  const client = new Client("t", { intents: ["guilds"], rest: { baseURL: server.base } });
+  t.after(() => (client.close(), server.close()));
+  await client.connect();
+  const connection = server.conns[0];
+  await until(() => client.guilds.has(G));
+  const guild = client.guilds.get(G);
+  assert.equal(guild.me.nickname, "Me");
+  assert.equal(guild.members.size, 0);
+  const info = guild.fetchVoiceInfo();
+  await until(() => connection.got.some(({ op }) => op === 43));
+  assert.deepEqual(connection.got.find(({ op }) => op === 43).d, { guild_id: G, fields: ["status", "voice_start_time"] });
+  connection.send(0, { guild_id: "1", channels: [] }, 5, "CHANNEL_INFO");
+  connection.send(0, { guild_id: G, channels: [{ id: "7", status: "", voice_start_time: 1_700_000_000 }, { id: "8" }] }, 6, "CHANNEL_INFO");
+  assert.deepEqual([...(await info)], [
+    ["7", { status: null, startedAt: new Date(1_700_000_000_000) }],
+    ["8", { status: null, startedAt: null }],
+  ]);
+});
+
+test("a role that is not cached yet is still a role in a channel's permissions", async (t) => {
+  const answers = { "/channels/7": { id: "7", type: 0, guild_id: "1", permission_overwrites: [] }, "/guilds/1/roles": [{ id: "5" }] };
+  const server = await fake((request, send) => (request.method === "PUT" ? send(204) : send(200, answers[request.url])));
+  const client = new Client("t", { intents: [], rest: { baseURL: server.base } });
+  t.after(() => (client.close(), server.close()));
+  const channel = await client.fetchChannel("7");
+  await channel.setPermissions("5", { deny: ["SendMessages"] });
+  await channel.setPermissions("6", { allow: ["SendMessages"] });
+  const bodies = server.requests.filter(({ method }) => method === "PUT").map(({ url, body }) => [url, JSON.parse(body)]);
+  assert.deepEqual(bodies, [
+    ["/channels/7/permissions/5", { type: 0, allow: "0", deny: "2048" }],
+    ["/channels/7/permissions/6", { type: 1, allow: "2048", deny: "0" }],
+  ]);
+});

@@ -28,6 +28,17 @@ export interface PermissionOverwrite {
   deny?: PermissionInput;
 }
 
+export interface SetPermissionsOptions {
+  /** What they may do here from now on, whatever their roles say. */
+  allow?: PermissionInput;
+  /** What they may not do here from now on, whatever their roles say. */
+  deny?: PermissionInput;
+  /** What their roles decide again. */
+  reset?: PermissionInput;
+  /** Shown in the server's audit log. */
+  reason?: string;
+}
+
 export interface ForumTagOptions {
   /** Set for tags that already exist. */
   id?: string;
@@ -276,6 +287,20 @@ export class Channel {
       name,
       moderated,
       emoji: emoji_id || emoji_name ? emojiName({ id: emoji_id, name: emoji_name }) : null,
+    }));
+  }
+
+  /**
+   * What roles and members may do here, whatever their roles say. To give another channel the same settings, pass
+   * them to its `edit()`. Empty for threads, which use those of their channel, and for channels that the bot cannot
+   * see (`hidden`).
+   */
+  get permissionOverwrites(): Required<PermissionOverwrite>[] {
+    return (this.raw.permission_overwrites ?? []).map(({ id, type, allow, deny }) => ({
+      id,
+      type: type === 0 ? "role" : "member",
+      allow: BigInt(allow),
+      deny: BigInt(deny),
     }));
   }
 
@@ -534,6 +559,48 @@ export class Channel {
       reason: options.reason,
     });
     return new Channel(this.#client, raw);
+  }
+
+  /**
+   * Changes what a role or member may do in this channel. Only the permissions that you name change, and nothing
+   * changes for others. The server's own ID stands for @everyone. Needs the `ManageRoles` permission, and the bot
+   * can only give and take what it has itself.
+   */
+  async setPermissions(id: string, { allow = 0n, deny = 0n, reset = 0n, reason }: SetPermissionsOptions): Promise<void> {
+    const [allowed, denied, cleared] = [allow, deny, reset].map(resolvePermissions) as [bigint, bigint, bigint];
+    if ((allowed & denied) | (allowed & cleared) | (denied & cleared)) throw new AypaError("A permission can only be in one of allow, deny and reset");
+    this.#checkOverwrites();
+    // Asked now, because Discord replaces all of them at once, and this channel may be from before the last change.
+    const { permission_overwrites: overwrites = [] } = await this.#client.rest.get<RawChannel>(`/channels/${this.id}`);
+    const old = overwrites.find((overwrite) => overwrite.id === id);
+    const isRole = old ? old.type === 0 : await this.#isRole(id);
+    const named = allowed | denied | cleared;
+    await this.#client.rest.put(`/channels/${this.id}/permissions/${segment(id)}`, {
+      body: {
+        type: isRole ? 0 : 1,
+        allow: String((BigInt(old?.allow ?? 0) & ~named) | allowed),
+        deny: String((BigInt(old?.deny ?? 0) & ~named) | denied),
+      },
+      reason,
+    });
+  }
+
+  /** Removes all settings of a role or member in this channel, so that only their roles decide. Needs the `ManageRoles` permission. */
+  async clearPermissions(id: string, reason?: string): Promise<void> {
+    this.#checkOverwrites();
+    await this.#client.rest.delete(`/channels/${this.id}/permissions/${segment(id)}`, { reason });
+  }
+
+  async #isRole(id: string): Promise<boolean> {
+    if (id === this.guildId || this.guild?.roles.has(id)) return true;
+    if (this.guild?.members.has(id)) return false;
+    // A role that was just created may not be cached yet.
+    const roles = await this.#client.rest.get<{ id: string }[]>(`/guilds/${this.guildId}/roles`);
+    return roles.some((role) => role.id === id);
+  }
+
+  #checkOverwrites(): void {
+    if (!this.guildId || this.isThread) throw new AypaError("Only channels in a server have their own permissions. Threads use those of the channel they are in");
   }
 
   /**

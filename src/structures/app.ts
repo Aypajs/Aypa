@@ -77,6 +77,20 @@ export interface EditAppOptions {
   eventTypes?: readonly string[];
 }
 
+export interface InviteLinkOptions {
+  /** What the bot asks for. Default: what your commands name in `botPermissions`. */
+  permissions?: PermissionInput;
+  /** The server to pick from the start. */
+  guildId?: string;
+}
+
+/** A link for adding a bot with its commands to a server. */
+export function inviteLink(appId: string, permissions: PermissionInput, guildId?: string): string {
+  const query = new URLSearchParams({ client_id: appId, scope: "bot applications.commands", permissions: String(resolvePermissions(permissions)) });
+  if (guildId) query.set("guild_id", guildId);
+  return `https://discord.com/oauth2/authorize?${query}`;
+}
+
 function readInstall(config: NonNullable<RawApp["integration_types_config"]>[string] | undefined): Required<InstallSettings> | null {
   if (!config) return null;
   const { scopes = [], permissions = "0" } = config.oauth2_install_params ?? {};

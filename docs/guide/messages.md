@@ -74,6 +74,20 @@ await message.delete();
 If you only have the IDs, the client has the same actions: `editMessage`, `deleteMessage` and
 `addReaction`.
 
+`message.url` is a link to the message, for a log or a "Jump to message" button.
+
+If someone replies to a message, `repliedTo` is that message. With it, a command can be about the message that someone replies to:
+
+```ts
+client.on("messageCreate", async (message) => {
+  if (message.content !== "!quote") return;
+  const quoted = message.repliedTo;
+  await message.reply(quoted ? `${quoted.author.displayName}: ${quoted.content}\n${quoted.url}` : "Reply to a message with this command.");
+});
+```
+
+It is `null` if the other message was deleted or Discord left it out. `repliedToId` may still have its ID then.
+
 While you prepare a longer answer, `channel.sendTyping()` shows that the bot is typing.
 
 In an announcement channel, `message.publish()` sends the message on to all channels that follow it.

@@ -67,6 +67,34 @@ client.command({
 });
 ```
 
+### Permissions in a channel
+
+`setPermissions()` changes what a role or a member may do in one channel. Only what you name changes, so nobody else loses anything.
+This closes a channel for everyone but the team, and opens it again:
+
+```ts
+const guild = client.guilds.get("SERVER_ID")!;
+const channel = guild.channels.get("CHANNEL_ID")!;
+
+// The server's own ID stands for @everyone.
+await channel.setPermissions(guild.id, { deny: ["SendMessages"], reason: "Too many messages" });
+await channel.setPermissions("TEAM_ROLE_ID", { allow: ["SendMessages"] });
+
+await channel.setPermissions(guild.id, { reset: ["SendMessages"] });
+```
+
+`allow` and `deny` count more than the permissions of someone's roles, and `reset` lets the roles decide again. `clearPermissions()` removes
+everything that is set for a role or member. The bot needs the `ManageRoles` permission, and can only give and take what it has itself.
+
+`channel.permissionOverwrites` has the current settings. To use them for another channel too:
+
+```ts
+const from = client.channels.get("CHANNEL_ID")!;
+const to = client.channels.get("OTHER_CHANNEL_ID")!;
+
+await to.edit({ permissionOverwrites: from.permissionOverwrites });
+```
+
 ### Order of channels
 
 ```ts

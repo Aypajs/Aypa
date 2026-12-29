@@ -127,10 +127,11 @@ export {
   type ForumTagOptions,
   type MessageWaitOptions,
   type PermissionOverwrite,
+  type SetPermissionsOptions,
   type ThreadOptions,
   type VoiceStatusChange,
 } from "./structures/channel.js";
-export type { App, EditAppOptions, InstallSettings } from "./structures/app.js";
+export type { App, EditAppOptions, InstallSettings, InviteLinkOptions } from "./structures/app.js";
 export { AppEmoji, Emoji, type EditEmojiOptions, type EmojiChange, type EmojiOptions } from "./structures/emoji.js";
 export {
   Guild,
@@ -140,6 +141,7 @@ export {
   type PauseOptions,
   type RawGuildInfo,
   type VerificationLevel,
+  type VoiceInfo,
 } from "./structures/guild.js";
 export type { GuildPreview, VoiceRegion, Widget, WidgetSettings } from "./structures/guild-preview.js";
 export type { CommandPermissionsChange, DeletedIntegration, Integration } from "./structures/integration.js";

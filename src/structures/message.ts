@@ -27,6 +27,8 @@ import type { WaitOptions } from "../waiters.js";
 
 /** Marks a message that is made of layout components. */
 const LAYOUT_FLAG = 1 << 15;
+/** The type of messages that reply to another one. */
+const REPLY = 19;
 const NO_PREVIEWS_FLAG = 1 << 2;
 const SILENT_FLAG = 1 << 12;
 const VOICE_FLAG = 1 << 13;
@@ -116,6 +118,7 @@ export interface MessageClickOptions extends WaitOptions<[click: ComponentIntera
 export class Message {
   readonly #client: Client;
   #author: User | undefined;
+  #repliedTo: Message | undefined;
   #member: Member | undefined;
 
   constructor(
@@ -142,6 +145,14 @@ export class Message {
    */
   get guildId(): string | null {
     return this.raw.guild_id ?? this.channel?.guildId ?? null;
+  }
+
+  /**
+   * A link to the message. In servers, messages you send or fetch only have the right one if the channel is
+   * cached, see `guildId`.
+   */
+  get url(): string {
+    return `https://discord.com/channels/${this.guildId ?? "@me"}/${this.channelId}/${this.id}`;
   }
 
   /** The channel, if it is cached. */
@@ -200,6 +211,21 @@ export class Message {
     if (!raw) return null;
     const colors = raw.colors.map((color) => Number.parseInt(color, 16));
     return { colors, angle: raw.gradient_angle, strength: raw.base_mix, mode: THEME_MODES[raw.base_theme ?? 0] ?? "dark" };
+  }
+
+  /**
+   * The message that this one replies to. Null if this is no reply, if the other one was deleted, or if Discord left
+   * it out. Then `repliedToId` may still have its ID.
+   */
+  get repliedTo(): Message | null {
+    const { type, referenced_message: raw, guild_id } = this.raw;
+    if (type !== REPLY || !raw) return null;
+    return (this.#repliedTo ??= new Message(this.#client, { ...raw, guild_id }));
+  }
+
+  /** The ID of the message that this one replies to. Null if this is no reply. */
+  get repliedToId(): string | null {
+    return this.raw.type === REPLY ? (this.raw.message_reference?.message_id ?? null) : null;
   }
 
   /** The copied message, if this one was forwarded. */

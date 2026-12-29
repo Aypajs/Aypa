@@ -72,6 +72,8 @@ export class Cache {
   readonly #voice: boolean;
   /** By server and user ID. Undefined if members are not remembered. */
   readonly #members: Map<string, Map<string, Member>> | undefined;
+  /** The bot itself by server ID, which Discord always sends. */
+  readonly #me = new Map<string, Member>();
   /** By server and user ID, without people who are offline. */
   readonly #presences: Map<string, Map<string, Presence>> | undefined;
   /** By channel and message ID, the oldest first. */
@@ -119,6 +121,10 @@ export class Cache {
 
   membersOf(guildId: string): ReadonlyMap<string, Member> {
     return this.#members?.get(guildId) ?? NOTHING;
+  }
+
+  me(guildId: string): Member | undefined {
+    return this.#me.get(guildId);
   }
 
   presencesOf(guildId: string): ReadonlyMap<string, Presence> {
@@ -266,7 +272,9 @@ export class Cache {
   /** Discord leaves some fields out of updates, so those are kept from before. */
   setMember(guildId: string, raw: Partial<RawMember> & Pick<RawMember, "user">): { member: Member; old: Member | undefined } {
     const old = this.membersOf(guildId).get(raw.user.id);
-    const member = new Member(this.#client, guildId, { ...old?.raw, ...raw } as RawMember);
+    const isMe = this.#client.isMe(raw.user.id);
+    const member = new Member(this.#client, guildId, { ...(old ?? (isMe ? this.me(guildId) : undefined))?.raw, ...raw } as RawMember);
+    if (isMe && this.guilds.has(guildId)) this.#me.set(guildId, member);
     if (this.#members && this.guilds.has(guildId)) this.#keepMember(inner(this.#members, guildId), member);
     return { member, old };
   }
@@ -349,7 +357,7 @@ export class Cache {
 
   addGuild(data: GatewayEvents["GUILD_CREATE"]): Guild {
     // Taken out, so that large servers do not stay in memory with all their members.
-    const { channels, threads, members, presences, voice_states, stage_instances, guild_scheduled_events, ...raw } = data;
+    const { channels, threads, members = [], presences, voice_states, stage_instances, guild_scheduled_events, ...raw } = data;
     this.#strip(raw);
     // Discord sends this again after an outage or a lost session. The messages are still good then.
     const before = this.#dropGuild(raw.id);
@@ -365,7 +373,7 @@ export class Cache {
     if (this.#enabled) {
       this.guilds.set(raw.id, guild);
       for (const [id, channel] of own) this.channels.set(id, channel);
-      if (this.#members) for (const member of members) this.loadMember(raw.id, member);
+      for (const member of members) if (this.#members || this.#client.isMe(member.user.id)) this.loadMember(raw.id, member);
       if (this.#presences) for (const presence of presences) this.setPresence(raw.id, presence);
     }
     for (const id of before?.channels.keys() ?? []) if (!own.has(id)) this.#messages.delete(id);
@@ -395,6 +403,7 @@ export class Cache {
   #dropGuild(id: string): Guild | undefined {
     const guild = this.guilds.get(id);
     this.#members?.delete(id);
+    this.#me.delete(id);
     this.#presences?.delete(id);
     this.guilds.delete(id);
     for (const channelId of guild?.channels.keys() ?? []) this.channels.delete(channelId);

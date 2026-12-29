@@ -114,6 +114,8 @@ await client.syncCommands();
 | `message.channel.createMessage()` | `message.channel?.send()` |
 | The second value, `{ file, name }` | `files: [{ name, data }]` |
 | `messageReference: { messageID }` | `message.reply()`, or `replyTo` |
+| `message.jumpLink` | `message.url` |
+| `message.referencedMessage` | `message.repliedTo` |
 | `message.addReaction("👍")` | `message.react("👍")` |
 | `client.getMessage(channelID, id)` | `client.fetchMessage(channelId, id)` |
 | `client.getDMChannel()` and `createMessage()` | `client.sendDirectMessage(userId, …)` |
@@ -129,6 +131,8 @@ await client.syncCommands();
 | `guild.banMember(id, { reason })` | `guild.ban(id, { reason })` |
 | `member.addRole(id)` | `member.addRole(id)` |
 | `member.permissions.has("banMembers")` | `member.can("BanMembers")` |
+| `channel.editPermission(id, allow, deny, type)` | [`channel.setPermissions(id, { allow, deny })`](./servers#permissions-in-a-channel) |
+| `guild.getBan(id)` | `guild.fetchBan(id)` |
 | `channel.permissionsOf(member).has("sendMessages")` | `member.can("SendMessages", channel)` |
 | `client.joinVoiceChannel(id)` and `connection.play()` | [`aypa/voice`](./audio), with `player.play()` |
 

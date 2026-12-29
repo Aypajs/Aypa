@@ -51,6 +51,8 @@ export class FakeDiscord {
   readonly roles = new Map<string, RawRole>();
   readonly channels = new Map<string, RawChannel>();
   readonly messages = new Map<string, StoredMessage>();
+  /** The text below voice channels, by channel ID. */
+  readonly voiceStatus = new Map<string, string | null>();
   readonly replies = new Map<string, StoredReply>();
   readonly events = new Map<string, RawScheduledEvent>();
   readonly #bans = new Map<string, { user: RawUser; reason: string | null }>();
@@ -313,6 +315,12 @@ export class FakeDiscord {
       ["GET", "/channels/*", (_, [id = ""]) => this.#channel(id)],
       ["PATCH", "/channels/*", ({ body }, [id = ""]) => this.#changeChannel(id, body)],
       ["DELETE", "/channels/*", (_, [id = ""]) => this.#deleteChannel(id)],
+      ["PUT", "/channels/*/permissions/*", ({ body }, [id = "", target = ""]) => this.#setOverwrite(id, target, body)],
+      ["DELETE", "/channels/*/permissions/*", (_, [id = "", target = ""]) => this.#setOverwrite(id, target)],
+      ["PUT", "/channels/*/voice-status", ({ body }, [id = ""]) => {
+        this.#need(["SetVoiceChannelStatus"], this.#channel(id));
+        this.voiceStatus.set(id, body.status);
+      }],
       ["POST", "/channels/*/typing", (_, [id = ""]) => this.#need(["SendMessages"], this.#channel(id))],
       ["POST", "/channels/*/messages", ({ body }, [id = ""], files) => this.#send(id, body, files).raw],
       ["GET", "/channels/*/messages", ({ query }, [id = ""]) => this.#listMessages(id, query)],
@@ -639,6 +647,26 @@ export class FakeDiscord {
     const channel = Object.assign(this.#manageChannel(id, !locked), body);
     if (channel.thread_metadata) Object.assign(channel.thread_metadata, copy({ archived, locked }));
     return channel.guild_id ? this.#cacheChannel(channel) : channel;
+  }
+
+  /** Without a body, it is removed. */
+  #setOverwrite(channelId: string, id: string, body?: { type: number; allow?: string; deny?: string }): void {
+    const channel = this.#channel(channelId);
+    if (!channel.guild_id || isThread(channel)) refuse(50024, "Cannot execute action on this channel type");
+    this.#need(["ManageRoles"], channel);
+    const others = (channel.permission_overwrites ?? []).filter((overwrite) => overwrite.id !== id);
+    if (body) {
+      const { type, allow = "0", deny = "0" } = body;
+      if (type === 0 ? !this.roles.has(id) : !this.members.has(id)) invalid("id", "Unknown overwrite");
+      const old = channel.permission_overwrites?.find((overwrite) => overwrite.id === id);
+      const changed = (BigInt(allow) ^ BigInt(old?.allow ?? 0)) | (BigInt(deny) ^ BigInt(old?.deny ?? 0));
+      const own = this.members.get(this.botUser.id)!;
+      const free = channel.permission_overwrites?.some((overwrite) => [own.user.id, ...own.roles].includes(overwrite.id) && BigInt(overwrite.allow) & Permissions.ManageRoles);
+      if (!free && changed & ~this.permissionsOf(this.botUser.id)) refuse(50013, "Missing Permissions (the bot can only give and take permissions that it has)", 403);
+      others.push({ id, type, allow, deny });
+    }
+    channel.permission_overwrites = others;
+    this.#cacheChannel(channel);
   }
 
   #deleteChannel(id: string): RawChannel {

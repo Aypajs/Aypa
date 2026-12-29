@@ -238,6 +238,10 @@ export function applyPacket(packet: GatewayPacket, shard: Shard, context: Dispat
     case "VOICE_SERVER_UPDATE":
       // Unlike voice states, this comes without an intent.
       return () => client.waiters.offer(`voice:${packet.d.guild_id}`, ANY_CHANNEL);
+    case "CHANNEL_INFO": {
+      const info = packet.d.channels.map(({ id, status, voice_start_time: start }) => [id, { status: status || null, startedAt: start ? new Date(start * 1000) : null }] as const);
+      return () => client.waiters.offer(`voiceInfo:${packet.d.guild_id}`, new Map(info));
+    }
     case "VOICE_CHANNEL_STATUS_UPDATE": {
       const { id: channelId, guild_id: guildId, status } = packet.d;
       return () => emit("voiceStatusUpdate", { channelId, guildId, status: status || null });

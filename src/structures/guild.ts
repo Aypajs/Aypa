@@ -140,6 +140,19 @@ export interface EditGuildOptions {
   reason?: string;
 }
 
+/** What Discord answers if someone is not banned. */
+const UNKNOWN_BAN = 10026;
+/** How many seconds Discord can take to answer over the connection. */
+const ANSWER_TIME = 10;
+
+/** What a voice channel shows besides who is in it. */
+export interface VoiceInfo {
+  /** The text below the name of the channel. */
+  status: string | null;
+  /** Since when people are in it. Null if it is empty. */
+  startedAt: Date | null;
+}
+
 /** A server's data without its roles, which are in `guild.roles`. */
 export type RawGuildInfo = Omit<RawGuild, "roles">;
 
@@ -179,6 +192,14 @@ export class Guild {
    */
   get members(): ReadonlyMap<string, Member> {
     return this.#client.cache.membersOf(this.id);
+  }
+
+  /**
+   * The bot itself in this server, to see its roles and what it may do: `guild.me?.can("BanMembers")`. Always up to
+   * date, and it needs no intent. Null if the server is not cached.
+   */
+  get me(): Member | null {
+    return this.#client.cache.me(this.id) ?? null;
   }
 
   /**
@@ -463,6 +484,17 @@ export class Guild {
     return new VoiceState(this.#client, this.id, raw);
   }
 
+  /**
+   * The status of voice channels and since when people are in them, by channel ID. Discord may leave out channels
+   * that have neither. Needs a connection, so it does not work with `listen()`.
+   */
+  async fetchVoiceInfo(): Promise<ReadonlyMap<string, VoiceInfo>> {
+    await this.shard.send({ op: 43, d: { guild_id: this.id, fields: ["status", "voice_start_time"] } });
+    const info = await this.#client.waiters.wait<[ReadonlyMap<string, VoiceInfo>]>(`voiceInfo:${this.id}`, { seconds: ANSWER_TIME });
+    if (!info) throw new AypaError("Discord did not answer in time");
+    return info;
+  }
+
   /** Where Discord can run voice channels, for the `voiceRegion` option. Some servers have more than others. */
   async fetchVoiceRegions(): Promise<VoiceRegion[]> {
     return (await this.#client.rest.get<RawVoiceRegion[]>(`/guilds/${this.id}/regions`)).map(readRegion);
@@ -526,6 +558,17 @@ export class Guild {
   /** Lets someone join again. */
   async unban(userId: string, reason?: string): Promise<void> {
     await this.#client.rest.delete(`/guilds/${this.id}/bans/${segment(userId)}`, { reason });
+  }
+
+  /** Someone's ban and the reason for it. Null if they are not banned. Needs the `BanMembers` permission. */
+  async fetchBan(userId: string): Promise<{ user: User; reason: string | null } | null> {
+    try {
+      const { user, reason } = await this.#client.rest.get<{ user: RawUser; reason: string | null }>(`/guilds/${this.id}/bans/${segment(userId)}`);
+      return { user: new User(user), reason };
+    } catch (error) {
+      if (error instanceof DiscordAPIError && error.code === UNKNOWN_BAN) return null;
+      throw error;
+    }
   }
 
   /** Banned users with the reason they were banned for, up to 1000 at a time in order of user ID. */

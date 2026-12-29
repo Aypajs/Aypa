@@ -90,6 +90,18 @@ await channel.setVoiceStatus(null);
 This needs the `SetVoiceChannelStatus` permission, and `ManageChannels` if the bot is not in the
 channel. `voiceStatusUpdate` tells you about changes.
 
+`fetchVoiceInfo()` asks for the status of a server's voice channels, and since when people are in them:
+
+```ts
+import { time } from "aypa";
+
+const channel = client.channels.get("VOICE_CHANNEL_ID")!;
+
+const info = await channel.guild?.fetchVoiceInfo();
+const { status, startedAt } = info?.get(channel.id) ?? {};
+if (startedAt) await channel.send(`${status ?? "The call"} started ${time(startedAt, "relative")}`);
+```
+
 ## Region and effects
 
 Discord chooses where a voice channel runs. If people hear each other badly, choose another place:

@@ -60,6 +60,8 @@ await member.ban({ deleteMessageDays: 1, reason: "Spam" });
 
 // By ID, also for users who are not in the server
 await guild.ban("USER_ID", { reason: "Raid" });
+const ban = await guild.fetchBan("USER_ID"); // null if they are not banned
+if (ban) console.log(ban.reason);
 await guild.unban("USER_ID");
 ```
 
@@ -141,6 +143,15 @@ Administrators and the owner can do everything, and someone who is timed out can
 
 Discord hides the settings of [channels your bot can't see](./servers#channels-the-bot-cannot-see), so
 `can()` throws an error for them. If you ask about the bot itself, the answer is `false`.
+
+`guild.me` is the bot itself in a server. It is always up to date and needs no intent, so you can check first whether the bot may do something:
+
+```ts
+const guild = client.guilds.get("SERVER_ID")!;
+const member = await guild.fetchMember("USER_ID");
+
+if (guild.me?.can("BanMembers") && guild.me.outranks(member)) await member.ban();
+```
 
 If you turned off the cache, let Discord work it out. The answer has one bit for each permission:
 
