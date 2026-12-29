@@ -107,6 +107,11 @@ test("move and cancel one date of an event", async (t) => {
   bot.answer("DELETE", "/guilds/*/scheduled-events/*/exceptions/*", undefined);
   bot.answer("GET", "/guilds/*/scheduled-events/*/users/counts", { guild_scheduled_event_count: 12, guild_scheduled_event_exception_counts: {} });
 
+  bot.answer("POST", "/guilds/*/scheduled-events", ({ body }) => ({ ...raw, ...body }));
+  await bot.client.guilds.get(bot.guildId).createScheduledEvent({ name: "Quiz", startsAt, endsAt: new Date(startsAt.getTime() + 60_000), location: "Here", repeats: "daily" });
+  const created = bot.requests.at(-1).body;
+  assert.deepEqual([created.scheduled_start_time, created.recurrence_rule.start], [first.toISOString(), first.toISOString()]);
+
   const [, second] = event.nextDates();
   assert.equal(second.getTime(), first.getTime() + 7 * DAY);
   const later = new Date(second.getTime() + 3_600_000);

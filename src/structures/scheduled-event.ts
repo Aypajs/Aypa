@@ -249,15 +249,17 @@ export async function scheduledEventBody(client: Client, options: EditScheduledE
     throw new AypaError("An event has either a channelId or a location, not both");
   }
   // Another start can be on another day, which the old rule would not fit.
-  const { repeats, startsAt = current?.startsAt } = options;
+  const { repeats } = options;
+  const newStart = options.startsAt && wholeSecond(options.startsAt);
+  const startsAt = newStart ?? current?.startsAt;
   let rule: RawRecurrenceRule | null | undefined;
   if (repeats === null) rule = null;
   else if (repeats && startsAt) rule = repeatRule(repeats, startsAt);
-  else if (options.startsAt) rule = movedRule(current?.raw.recurrence_rule, options.startsAt);
+  else if (newStart) rule = movedRule(current?.raw.recurrence_rule, newStart);
   return {
     name: options.name,
     description: options.description,
-    scheduled_start_time: options.startsAt?.toISOString(),
+    scheduled_start_time: newStart?.toISOString(),
     scheduled_end_time: options.endsAt?.toISOString(),
     image: options.image && imageData(options.image),
     recurrence_rule: rule,
