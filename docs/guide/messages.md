@@ -153,6 +153,8 @@ await channel.purge({ limit: 50, filter: (message) => !message.pinned });
 `limit` only counts messages that are deleted. The bot needs the `ManageMessages` and `ReadMessageHistory` permissions, and the
 `messageContent` intent if your `filter` looks at the text.
 
+For a few seconds, Discord can still list messages that are already deleted. A second `purge()` right after the first one can count them again.
+
 ::: warning
 Discord refuses to delete several messages at once if they are older than two weeks, so `purge()` stops there. Use `message.delete()` for those.
 :::
