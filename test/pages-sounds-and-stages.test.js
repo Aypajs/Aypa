@@ -302,11 +302,14 @@ run("pages: one page, layouts, defer, mistakes", async ({ c, act, last, reqs, er
   await act(2, cmd("one"));
   assert.ok(got.one);
   assert.deepEqual(last()[2].data.components, []);
+  const before = reqs().length;
   await act(2, cmd("lay"));
-  assert.equal(last()[0], "PATCH");
-  assert.equal(last()[2].flags, 32768);
+  // The first edit shows the page. A second one takes the buttons away at the end.
+  const edit = () => reqs().slice(before).find(([method]) => method === "PATCH");
+  await until(edit);
+  assert.equal(edit()[2].flags, 32768);
   assert.deepEqual(
-    last()[2].components.map((x) => x.type),
+    edit()[2].components.map((x) => x.type),
     [10, 1],
   );
   await until(() => got.lay);
