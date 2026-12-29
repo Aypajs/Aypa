@@ -25,6 +25,8 @@ export interface CacheFile extends CacheStore {
  * `cache: { messages: 100, store: cacheFile() }`. Use another file for each bot.
  */
 export function cacheFile(path = "data/cache.sqlite"): CacheFile {
+  // An old version of Node.js should be noticed at the start, and not at the first message.
+  const { DatabaseSync } = sqlite();
   let file: OpenFile | undefined;
   let cleanedAt = 0;
   /** What is not in the file yet. Many changes at once are much faster than one by one. */
@@ -33,9 +35,10 @@ export function cacheFile(path = "data/cache.sqlite"): CacheFile {
   const open = (): OpenFile => {
     if (file) return file;
     const full = path === ":memory:" ? path : resolve(path);
-    if (full !== ":memory:") mkdirSync(dirname(full), { recursive: true });
-    const db = new (sqlite().DatabaseSync)(full);
+    let db: DatabaseSync | undefined;
     try {
+      if (full !== ":memory:") mkdirSync(dirname(full), { recursive: true });
+      db = new DatabaseSync(full);
       db.exec(`
         PRAGMA busy_timeout = 5000;
         PRAGMA journal_mode = WAL;
@@ -51,7 +54,7 @@ export function cacheFile(path = "data/cache.sqlite"): CacheFile {
         delete: db.prepare("DELETE FROM cache WHERE key = ?"),
       };
     } catch (error) {
-      db.close();
+      db?.close();
       throw new AypaError(`Could not open "${full}": ${(error as Error).message}`, { cause: error });
     }
     process.once("exit", close);
@@ -60,9 +63,11 @@ export function cacheFile(path = "data/cache.sqlite"): CacheFile {
 
   const flush = (): void => {
     if (!waiting.size) return;
-    const { db, set, delete: remove } = open();
-    db.exec("BEGIN IMMEDIATE");
+    let db: DatabaseSync | undefined;
     try {
+      const { db: opened, set, delete: remove } = open();
+      opened.exec("BEGIN IMMEDIATE");
+      db = opened;
       for (const [key, entry] of waiting) {
         if (entry) set.run(key, entry.value, entry.until);
         else remove.run(key);
@@ -73,9 +78,14 @@ export function cacheFile(path = "data/cache.sqlite"): CacheFile {
       }
       db.exec("COMMIT");
     } catch (error) {
-      db.exec("ROLLBACK");
+      try {
+        db?.exec("ROLLBACK");
+      } catch {
+        // SQLite may have done that already.
+      }
       throw error;
     } finally {
+      // Also after an error. Otherwise a file that cannot be written would fill the memory.
       waiting.clear();
     }
   };

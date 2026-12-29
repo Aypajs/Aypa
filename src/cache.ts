@@ -160,7 +160,17 @@ export class Cache {
       void store.run(key, () => this.#writeMember(member));
       return () => emit(member, old);
     }
-    return () => store.run(key, () => this.#mergeMember(member, raw, old, emit));
+    let full = member;
+    const before = store.take(
+      key,
+      async () => {
+        const known = await this.#readMember(guildId, member.id, old);
+        full = this.#fillIn(member, known);
+        return known;
+      },
+      (known) => this.#writeChanged(full, known),
+    );
+    return () => before.then((known) => emit(full, known));
   }
 
   /** Emits who left. Waits for the store if only that knows them. */
@@ -168,7 +178,7 @@ export class Cache {
     const member = this.removeMember(guildId, userId);
     const store = this.#members && this.#store;
     if (!store) return () => emit(member);
-    const known = this.#take(store, memberKey(guildId, userId), member, () => this.#readMember(guildId, userId));
+    const known = this.#take(store, memberKey(guildId, userId), member, () => this.#readMember(guildId, userId, member));
     return () => (known instanceof Promise ? known.then(emit) : emit(known));
   }
 
@@ -182,11 +192,8 @@ export class Cache {
       void store.run(key, () => this.#writeMessage(message));
       return () => emit(old);
     }
-    return () =>
-      store.run(key, async () => {
-        emit((await this.#readMessage(message.channelId, message.id)) ?? old);
-        await this.#writeMessage(message);
-      });
+    const before = store.take(key, async () => old ?? this.#readMessage(message.channelId, message.id), () => this.#writeMessage(message));
+    return () => before.then(emit);
   }
 
   /** Emits the messages that were deleted, in this order. Waits for the store if only that knows one of them. */
@@ -194,7 +201,7 @@ export class Cache {
     const store = this.#messageLimit ? this.#store : undefined;
     const known = ids.map((id) => {
       const message = this.removeMessage(channelId, id);
-      return store ? this.#take(store, messageKey(channelId, id), message, () => this.#readMessage(channelId, id)) : message;
+      return store ? this.#take(store, messageKey(channelId, id), message, async () => message ?? this.#readMessage(channelId, id)) : message;
     });
     const emitAll = (messages: readonly (Message | undefined)[]) => messages.forEach((message, i) => emit(ids[i]!, message));
     if (known.some((message) => message instanceof Promise)) return () => Promise.all(known).then(emitAll);
@@ -207,21 +214,13 @@ export class Cache {
       void store.run(key, () => store.forget(key));
       return remembered;
     }
-    return new Promise((resolve) => {
-      void store.run(key, async () => {
-        try {
-          resolve((await read()) ?? remembered);
-        } finally {
-          resolve(remembered);
-        }
-        await store.forget(key);
-      });
-    });
+    return store.take(key, read, () => store.forget(key));
   }
 
-  async #readMember(guildId: string, id: string): Promise<Member | undefined> {
+  /** What is in memory is newer, but it can have less. */
+  async #readMember(guildId: string, id: string, remembered?: Member): Promise<Member | undefined> {
     const raw = await this.#store!.read<RawMember>(memberKey(guildId, id));
-    return raw && new Member(this.#client, guildId, raw);
+    return raw ? new Member(this.#client, guildId, { ...raw, ...remembered?.raw }) : remembered;
   }
 
   async #readMessage(channelId: string, id: string): Promise<Message | undefined> {
@@ -239,16 +238,18 @@ export class Cache {
     return this.#store!.write(messageKey(message.channelId, message.id), message.raw, message.createdAt.getTime());
   }
 
-  /** Fills in what only the store knows. */
-  async #mergeMember(member: Member, raw: Partial<RawMember>, old: Member | undefined, emit?: (member: Member, old: Member | undefined) => void): Promise<void> {
+  /** Adds what only the store knew. */
+  #fillIn(member: Member, known: Member | undefined): Member {
     const { guildId, id } = member;
-    const before = (await this.#readMember(guildId, id)) ?? old;
-    const full = before ? new Member(this.#client, guildId, { ...before.raw, ...raw } as RawMember) : member;
+    const full = known ? new Member(this.#client, guildId, { ...known.raw, ...member.raw }) : member;
     const members = this.#members?.get(guildId);
     // Something newer may have come in the meantime.
     if (members?.get(id) === member) members.set(id, full);
-    emit?.(full, before);
-    if (JSON.stringify(full.raw) !== JSON.stringify(before?.raw)) await this.#writeMember(full);
+    return full;
+  }
+
+  async #writeChanged(member: Member, known: Member | undefined): Promise<void> {
+    if (JSON.stringify(member.raw) !== JSON.stringify(known?.raw)) await this.#writeMember(member);
   }
 
   /** Remembers a member of whom Discord sent everything. */
@@ -290,7 +291,10 @@ export class Cache {
     if (known) this.#keepMember(members, known);
     else if (this.#members && guildId) {
       const { member } = this.setMember(guildId, raw);
-      void this.#store?.run(memberKey(guildId, member.id), () => this.#mergeMember(member, raw, undefined));
+      void this.#store?.run(memberKey(guildId, member.id), async () => {
+        const kept = await this.#readMember(guildId, member.id);
+        await this.#writeChanged(this.#fillIn(member, kept), kept);
+      });
     }
   }
 

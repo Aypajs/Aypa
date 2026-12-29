@@ -54,6 +54,21 @@ export class StoreQueue {
     return mine;
   }
 
+  /** Resolves with what `read` finds. What comes next for this key also waits for `finish`. */
+  take<T>(key: string, read: () => Promise<T | undefined>, finish: (found: T | undefined) => Promise<void>): Promise<T | undefined> {
+    return new Promise((resolve) => {
+      void this.run(key, async () => {
+        let found: T | undefined;
+        try {
+          found = await read();
+        } finally {
+          resolve(found);
+        }
+        await finish(found);
+      });
+    });
+  }
+
   /** Use this inside of `run()`. */
   async read<T>(key: string): Promise<T | undefined> {
     const text = await this.#ask(() => this.#store.get(key));

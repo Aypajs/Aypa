@@ -218,7 +218,40 @@ test("a store that fails or hangs does not stop the bot", async (t) => {
   assert.deepEqual(await odd.logged(1), ["deleted undefined"]);
 });
 
-test("a file: known after a restart, and forgotten after its time", async (t) => {
+test("an error in a listener is not a problem of the store", async (t) => {
+  const store = slowStore();
+  store.values.set(`aypa:message:8:${M}`, JSON.stringify(message(M, "a")));
+  const { client, send, logged, errors } = await start(t, store);
+  client.on("messageUpdate", () => {
+    throw new Error("mistake in the bot");
+  });
+  send("MESSAGE_UPDATE", message(M, "b"));
+  assert.deepEqual(await logged(1), ["a -> b"]);
+  await until(() => store.values.get(`aypa:message:8:${M}`).includes('"b"'));
+  assert.deepEqual(errors.map((error) => error.message), ["mistake in the bot"]);
+});
+
+test("what is in memory is newer than the store", async (t) => {
+  const store = slowStore({ wait: 20 });
+  store.values.set(`aypa:message:8:${M}`, JSON.stringify(message(M, "very old")));
+  store.values.set(`aypa:member:${G}:7`, JSON.stringify(member("7", { nick: "very old", flags: 5 })));
+  store.set = async () => {
+    await sleep(20);
+    throw new Error("full");
+  };
+  const { send, logged } = await start(t, store);
+  send("MESSAGE_CREATE", message(M, "a"));
+  send("MESSAGE_UPDATE", message(M, "b"));
+  send("MESSAGE_DELETE", gone(M));
+  assert.deepEqual(await logged(3), ["create a", "a -> b", "deleted b"]);
+  const { flags: _, ...partial } = member("7", { nick: "A" });
+  send("GUILD_MEMBER_ADD", { ...partial, guild_id: G });
+  send("GUILD_MEMBER_UPDATE", { ...partial, nick: "B", guild_id: G });
+  send("GUILD_MEMBER_REMOVE", { user: user("7"), guild_id: G });
+  assert.deepEqual(await logged(3), ["joined A", "A -> B, muted: false", "left B"]);
+});
+
+test("a file: known after a restart, and forgotten after its time", { skip: !process.getBuiltinModule("node:sqlite") && "Node.js 22.13 or newer" }, async (t) => {
   const folder = mkdtempSync(join(tmpdir(), "aypa-"));
   const path = join(folder, "new", "cache.sqlite");
   const file = cacheFile(path);
@@ -249,8 +282,11 @@ test("a file: known after a restart, and forgotten after its time", async (t) =>
   later.client.close();
   await sleep(20);
   next.close();
+  // A folder cannot be opened as a file. Nothing may pile up in memory then.
   const broken = cacheFile(folder);
-  assert.throws(() => broken.get("a"));
+  assert.throws(() => broken.get("a"), /Could not open/);
+  await assert.rejects(broken.set("a", "1", 60), /Could not open/);
+  assert.throws(() => broken.get("a"), /Could not open/);
 });
 
 test("wrong stores are refused", () => {
