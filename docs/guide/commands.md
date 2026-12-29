@@ -36,14 +36,25 @@ commands both ways, or that server shows them twice. If it already does, remove 
 there:
 
 ```ts
-const { id } = await client.rest.get<{ id: string }>("/applications/@me");
-await client.rest.put(`/applications/${id}/guilds/SERVER_ID/commands`, { body: [] });
+await client.clearCommands({ guildId: "SERVER_ID" });
 ```
 
 ::: warning Other commands are removed
 Commands on Discord that you have not registered are removed. If several programs share one bot, sync
 from the one that knows all commands.
 :::
+
+### Remove your commands
+
+Discord saves the commands, so they stay when the bot stops. Until it runs again, people who use one see that the application
+did not respond. To remove them:
+
+```ts
+await client.clearCommands({ guildId: "SERVER_ID" }); // from one server
+await client.clearCommands(); // those that are everywhere
+```
+
+The next `syncCommands()` brings them back.
 
 ## Mention a command
 

@@ -48,6 +48,7 @@ option has its own page:
 | `setStatus({ status, type, text, url })` | Sets the [bot's status](./guide/status) |
 | `waitFor(event, { seconds, filter })` | [Waits](./guide/waiting#any-event) for an event |
 | `syncCommands({ guildId })` | Publishes the registered commands, if something changed |
+| `clearCommands({ guildId })` | [Removes](./guide/commands#remove-your-commands) the commands from Discord |
 | `fetchCommandPermissions(guildId)` | [Who may use](./guide/commands#who-can-use-a-command) the commands in a server |
 | `mentionCommand(name, { guildId })` | A [clickable command](./guide/commands#mention-a-command) for messages |
 | `editProfile({ username, avatar, banner, bio })` | Changes [how the bot looks](./guide/server-setup#your-bot-s-name-and-picture) |

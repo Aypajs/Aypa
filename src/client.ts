@@ -553,6 +553,24 @@ export class Client extends EventEmitter<ClientEvents> {
   }
 
   /**
+   * Removes the bot's commands from Discord, for one server or, without `guildId`, those that are everywhere.
+   * Resolves with whether there were any. The code of the bot keeps them, so `syncCommands()` brings them
+   * back. Works without connecting.
+   */
+  async clearCommands(options: { guildId?: string } = {}): Promise<boolean> {
+    const { guildId } = options;
+    // Such as an environment variable that is not set. It would remove far more than it was meant to.
+    if ("guildId" in options && !guildId) throw new AypaError('"guildId" is empty. Leave it out to remove the commands that are everywhere');
+    this.#synced.delete(guildId);
+    if (doctorMode.examine) return false;
+    const { path, commands } = await this.#fetchCommands(guildId);
+    const entryPoints = commands.filter(({ type }) => type === ENTRY_POINT);
+    if (commands.length === entryPoints.length) return false;
+    this.#published.set(guildId, await this.rest.put<RawCommand[]>(path, { body: entryPoints }));
+    return true;
+  }
+
+  /**
    * A clickable command for messages: `Try ${await client.mentionCommand("tag add")}`. Works for slash
    * commands that are on Discord, see `syncCommands()`.
    */

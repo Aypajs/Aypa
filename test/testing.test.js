@@ -349,6 +349,10 @@ test("a bot that connects by itself, and one in web mode", async (t) => {
   await client.connect();
   assert.equal(await client.syncCommands(), true);
   assert.equal(await client.syncCommands(), false);
+  assert.equal(await client.clearCommands(), true);
+  assert.equal(await client.clearCommands(), false);
+  await assert.rejects(client.mentionCommand("ping"), /no slash command/);
+  assert.equal(await client.syncCommands(), true);
   assert.match(await client.mentionCommand("ping"), /^<\/ping:\d+>$/);
   const bot = await testBot(client);
   t.after(() => bot.close());

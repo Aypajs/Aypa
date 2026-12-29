@@ -315,6 +315,23 @@ run(
     assert.equal(await c.syncCommands(), true);
     assert.deepEqual(last()[2].at(-1), { id: "5", type: 4, name: "launch", description: "", handler: 2 });
     assert.equal(await c.syncCommands(), false);
+
+    // An empty ID must not remove the commands of all servers.
+    const sent = reqs().length;
+    await assert.rejects(c.clearCommands({ guildId: undefined }), /"guildId" is empty/);
+    await assert.rejects(c.clearCommands({ guildId: "" }), /"guildId" is empty/);
+    assert.equal(reqs().length, sent);
+    // Discord refuses a list without the command of the Activity.
+    assert.equal(await c.clearCommands(), true);
+    assert.deepEqual(last()[2], [{ id: "5", type: 4, name: "launch", description: "", handler: 2 }]);
+    assert.equal(await c.clearCommands(), false);
+    SAVED = [{ id: "6", type: 1, name: "old", description: "x" }];
+    assert.equal(await c.clearCommands({ guildId: G }), true);
+    assert.deepEqual(last().slice(0, 3), ["PUT", `/applications/77/guilds/${G}/commands`, []]);
+    // A reload syncs again only where the commands still are.
+    const before = puts(reqs());
+    await c.syncAgain();
+    assert.equal(puts(reqs()), before);
   },
   discord,
   off,

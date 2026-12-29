@@ -76,7 +76,7 @@ You listen for an event that would never come. Add the intent that the message n
 You published them both everywhere and for one server. Remove those of the server:
 
 ```ts
-await client.rest.put(`/applications/${client.user!.id}/guilds/SERVER_ID/commands`, { body: [] });
+await client.clearCommands({ guildId: "SERVER_ID" });
 ```
 
 ### The application did not respond {#no-response}
