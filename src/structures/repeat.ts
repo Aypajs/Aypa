@@ -48,10 +48,15 @@ export function movedRule(rule: RawRecurrenceRule | null | undefined, startsAt: 
   return repeatRule(readRepeat(rule), startsAt);
 }
 
+/** Discord leaves fractions of a second out of repeating dates, and takes the next date for a time that has them. */
+export function wholeSecond(date: Date): Date {
+  return new Date(Math.floor(date.getTime() / 1000) * 1000);
+}
+
 /** Whether an event with this rule takes place at this time, unless that date was changed. */
 export function isOnRule(rule: RawRecurrenceRule, date: Date): boolean {
-  const start = new Date(rule.start);
-  const days = (date.getTime() - start.getTime()) / DAY;
+  const start = wholeSecond(new Date(rule.start));
+  const days = (wholeSecond(date).getTime() - start.getTime()) / DAY;
   if (!Number.isInteger(days) || days < 0 || (rule.end && date > new Date(rule.end))) return false;
   // Discord's weeks start on Monday.
   const weekday = (date.getUTCDay() + 6) % 7;
@@ -69,7 +74,7 @@ export function isOnRule(rule: RawRecurrenceRule, date: Date): boolean {
 
 /** The next dates of a rule, from a time on. */
 export function datesOf(rule: RawRecurrenceRule, from: number, count: number): Date[] {
-  const start = Date.parse(rule.start);
+  const start = wholeSecond(new Date(rule.start)).getTime();
   const dates: Date[] = [];
   // Leap days are the furthest apart, with up to 8 years between them.
   for (let days = Math.max(0, Math.ceil((from - start) / DAY)), tries = 0; dates.length < count && tries < 3000; days++, tries++) {

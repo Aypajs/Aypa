@@ -2,7 +2,7 @@ import type { Client } from "../client.js";
 import { AypaError } from "../errors.js";
 import type { RawEventDate, RawRecurrenceRule, RawScheduledEvent, RawUser } from "../types/index.js";
 import { imageData } from "./image.js";
-import { datesOf, type EventRepeat, isOnRule, movedRule, readRepeat, repeatRule } from "./repeat.js";
+import { datesOf, type EventRepeat, isOnRule, movedRule, readRepeat, repeatRule, wholeSecond } from "./repeat.js";
 import { User } from "./user.js";
 
 const STATUSES = ["scheduled", "active", "completed", "canceled"] as const;
@@ -231,7 +231,7 @@ export class ScheduledEvent {
     const rule = this.raw.recurrence_rule;
     if (!rule) throw new AypaError("This event does not repeat. Use edit() or end()");
     if (!isOnRule(rule, date)) throw new AypaError(`The event does not take place at ${Number.isNaN(date.getTime()) ? "an invalid date" : date.toISOString()}. Use one of event.nextDates()`);
-    const raw = await this.#client.rest.post<RawEventDate>(`${this.#path}/exceptions`, { body: { original_scheduled_start_time: date.toISOString(), ...body } });
+    const raw = await this.#client.rest.post<RawEventDate>(`${this.#path}/exceptions`, { body: { original_scheduled_start_time: wholeSecond(date).toISOString(), ...body } });
     return new EventDate(this.#client, this.guildId, raw);
   }
 

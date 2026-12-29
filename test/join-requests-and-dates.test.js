@@ -92,8 +92,10 @@ test("the dates of repeating events", () => {
 test("move and cancel one date of an event", async (t) => {
   const bot = await start();
   t.after(() => bot.close());
-  const first = new Date(Date.now() + DAY);
-  const raw = { id: "31", guild_id: bot.guildId, scheduled_start_time: first.toISOString(), recurrence_rule: repeatRule("weekly", first) };
+  // Discord leaves out the fractions of a second, and would take the date after this one for a time that has them.
+  const first = new Date(Math.floor(Date.now() / 1000) * 1000 + DAY);
+  const startsAt = new Date(first.getTime() + 784);
+  const raw = { id: "31", guild_id: bot.guildId, scheduled_start_time: startsAt.toISOString(), recurrence_rule: repeatRule("weekly", startsAt) };
   const event = new ScheduledEvent(bot.client, raw);
   bot.answer("POST", "/guilds/*/scheduled-events/*/exceptions", ({ body }) => ({
     event_id: "31",
@@ -111,7 +113,8 @@ test("move and cancel one date of an event", async (t) => {
   const moved = await event.changeDate(second, { startsAt: later });
   assert.deepEqual([moved.startsAt.getTime(), moved.endsAt, moved.canceled], [later.getTime(), null, false]);
   assert.deepEqual(bot.requests.at(-1).body, { original_scheduled_start_time: second.toISOString(), scheduled_start_time: later.toISOString() });
-  const canceled = await event.cancelDate(second);
+  const canceled = await event.cancelDate(new Date(startsAt.getTime() + 7 * DAY));
+  assert.deepEqual(bot.requests.at(-1).body, { original_scheduled_start_time: second.toISOString(), is_canceled: true });
   assert.ok(canceled.canceled);
   await canceled.undo();
   assert.equal(bot.requests.at(-1).path, `/guilds/${bot.guildId}/scheduled-events/31/exceptions/77`);
@@ -123,7 +126,7 @@ test("move and cancel one date of an event", async (t) => {
   await assert.rejects(event.cancelDate(new Date("x")), /an invalid date/);
   await assert.rejects(event.changeDate(second, {}), /use cancelDate/);
   const once = new ScheduledEvent(bot.client, { ...raw, recurrence_rule: null });
-  assert.deepEqual(once.nextDates().map(Number), [first.getTime()]);
+  assert.deepEqual(once.nextDates().map(Number), [startsAt.getTime()]);
   await assert.rejects(once.cancelDate(first), /does not repeat/);
 });
 
