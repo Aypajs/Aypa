@@ -23,6 +23,8 @@ export interface RawPartialMember {
   /** Role IDs. */
   roles: string[];
   joined_at: string | null;
+  banner?: string | null;
+  avatar_decoration_data?: { asset: string; sku_id: string } | null;
   premium_since?: string | null;
   communication_disabled_until?: string | null;
   pending?: boolean;

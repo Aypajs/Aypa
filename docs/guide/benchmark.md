@@ -13,11 +13,13 @@ another. The numbers are from GitHub's computers on 29 December 2026, with Node.
 - **Requests:** Eris is the fastest here, and Discord.js is also faster than Aypa. The difference is less than half a millisecond, and a
   request to the real Discord takes far longer than that.
 
+In the tables, ✅ marks the best number of a column where Aypa has it. Lower is better everywhere.
+
 ## Linux
 
 | | Loading (ms) | Start (ms) | Memory (MB) | CPU per message (ms) | One request (ms) |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| **Aypa** | 50 | 192 | 16 | 0.018 | 0.70 |
+| **Aypa** | 50 | ✅ 192 | ✅ 16 | ✅ 0.018 | 0.70 |
 | **Aypa**, with members and messages | 50 | 220 | 51 | 0.022 | 0.69 |
 | **Aypa**, [with a file](./remembering#after-a-restart) | 49 | 373 | 21 | 0.070 | 0.72 |
 | Discord.js | 236 | 393 | 96 | 0.032 | 0.53 |
@@ -30,7 +32,7 @@ another. The numbers are from GitHub's computers on 29 December 2026, with Node.
 
 | | Loading (ms) | Start (ms) | Memory (MB) | CPU per message (ms) | One request (ms) |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| **Aypa** | 46 | 114 | 16 | 0.013 | 0.53 |
+| **Aypa** | 46 | ✅ 114 | ✅ 16 | ✅ 0.013 | 0.53 |
 | **Aypa**, with members and messages | 46 | 129 | 51 | 0.015 | 0.53 |
 | **Aypa**, [with a file](./remembering#after-a-restart) | 46 | 231 | 21 | 0.076 | 0.51 |
 | Discord.js | 265 | 267 | 96 | 0.024 | 0.41 |
@@ -45,7 +47,7 @@ GitHub gives each job another computer, so compare the packages within one table
 
 | | Version | Packages | Installed (MB) |
 | --- | --- | ---: | ---: |
-| **Aypa** | 1.7.0 | 1 | 1.0 |
+| **Aypa** | 1.7.0 | 1 | ✅ 1.0 |
 | Discord.js | 14.29.0 | 25 | 18.6 |
 | Eris | 0.18.0 | 2 | 1.2 |
 | Oceanic.js | 1.16.0 | 3 | 3.4 |

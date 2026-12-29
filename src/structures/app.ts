@@ -1,4 +1,4 @@
-import type { RawApp } from "../types/index.js";
+import type { RawApp, RawRunningActivity } from "../types/index.js";
 import { imageData } from "./image.js";
 import { type PermissionInput, resolvePermissions } from "./permissions.js";
 
@@ -54,6 +54,22 @@ export interface App {
   eventTypes: string[];
   /** The data exactly as Discord sent it. */
   raw: RawApp;
+}
+
+/** An Activity that is running in a channel. */
+export interface RunningActivity {
+  /** The ID of this one, and not of the app. */
+  id: string;
+  /** The ID of the channel. */
+  channelId: string;
+  /** Null outside servers. */
+  guildId: string | null;
+  /** Who is in it now. */
+  userIds: string[];
+}
+
+export function readActivity({ instance_id: id, location, users }: RawRunningActivity): RunningActivity {
+  return { id, channelId: location.channel_id, guildId: location.guild_id ?? null, userIds: users };
 }
 
 export interface EditAppOptions {

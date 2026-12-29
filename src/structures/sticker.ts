@@ -17,6 +17,16 @@ export interface StickerOptions {
 
 export type EditStickerOptions = Partial<Omit<StickerOptions, "image">>;
 
+/** A sticker in a message. */
+export interface MessageSticker {
+  /** The ID of the sticker. */
+  id: string;
+  /** The name of the sticker. */
+  name: string;
+  /** The link to the sticker. */
+  url: string;
+}
+
 /** The stickers of a server were changed. */
 export interface StickerChange {
   /** The ID of the server. */
@@ -117,7 +127,7 @@ export function readStickerPack(raw: RawStickerPack): StickerPack {
   return { id, name, description, stickers, raw };
 }
 
-function stickerURL({ id, format_type: format }: RawSticker): string {
+export function stickerURL({ id, format_type: format }: Pick<RawSticker, "id" | "format_type">): string {
   if (format === GIF) return `https://media.discordapp.net/stickers/${id}.gif`;
   return `https://cdn.discordapp.com/stickers/${id}.${format === LOTTIE ? "json" : "png"}`;
 }

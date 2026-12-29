@@ -29,6 +29,26 @@ await guild.edit({
 | `systemChannelId` | Where Discord posts who joined |
 | `afkChannelId`, `afkMinutes` | Where people go who are away in a voice channel, and after how long: 1, 5, 15, 30 or 60 |
 | `rulesChannelId`, `updatesChannelId`, `alertsChannelId`, `locale` | Community servers only |
+| `boostBar` | Shows everyone how many boosts are missing for the next level |
+| `community` | Turns Community on or off |
+
+### Community
+
+Discord needs a channel for the rules and one for its news to moderators:
+
+```ts
+const guild = client.guilds.get("SERVER_ID")!;
+
+await guild.edit({
+  community: true,
+  rulesChannelId: "RULES_CHANNEL_ID",
+  updatesChannelId: "TEAM_CHANNEL_ID",
+  verificationLevel: "low",
+  mediaFilter: "everyone",
+});
+```
+
+The bot needs the `Administrator` permission for this. If something is missing, the [`DiscordAPIError`](./errors) says what.
 
 ## Welcome screen
 

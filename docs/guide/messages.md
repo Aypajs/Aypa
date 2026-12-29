@@ -31,7 +31,7 @@ await client.sendMessage("CHANNEL_ID", { content: "https://github.com/Aypajs/Ayp
 ```
 
 `silent` sends no notification to people's phones. `hidePreviews` leaves out the box that Discord shows below links. You can
-hide it later too, with `message.edit({ hidePreviews: true })`.
+hide it later too, with `message.hidePreviews()`. With the `ManageMessages` permission, that also works on messages of others.
 
 ### Voice messages
 
@@ -76,6 +76,39 @@ If you only have the IDs, the client has the same actions: `editMessage`, `delet
 
 `message.url` is a link to the message, for a log or a "Jump to message" button.
 
+### What a message has
+
+| | |
+| --- | --- |
+| `message.reactions` | Each emoji with its `count`, and whether the bot is one of them (`mine`) |
+| `message.mentions` | The `users`, `members`, `roleIds` and `channelIds` in it, and whether it notified `everyone` |
+| `message.attachments` | The files |
+| `message.stickers` | The stickers, with a link to each picture |
+| `message.pinned` | Whether it is pinned |
+| `message.webhookId` | Which webhook sent it. `null` for people and bots |
+| `message.type` | What kind it is, such as `"default"`, `"reply"`, `"join"` or `"boost"` |
+| `message.system` | Whether Discord wrote it, and not a person or bot |
+
+The numbers of the reactions are from when Discord sent the message. For the ones of now, fetch it again:
+
+```ts
+const now = await client.fetchMessage(message.channelId, message.id);
+const votes = now.reactions.find(({ emoji }) => emoji === "👍")?.count ?? 0;
+```
+
+### Changing the files
+
+New `files` in an edit replace all old ones. With `keepFiles`, you say which ones stay:
+
+```ts
+const [first] = message.attachments;
+if (first) await message.edit({ keepFiles: [first.id], files: [{ name: "new.txt", data: "Hello!" }] });
+```
+
+`keepFiles: []` removes all files.
+
+### Replies
+
 If someone replies to a message, `repliedTo` is that message. With it, a command can be about the message that someone replies to:
 
 ```ts
@@ -101,10 +134,27 @@ const fromBots = messages.filter((message) => message.author.bot);
 await client.deleteMessages("CHANNEL_ID", fromBots.map((message) => message.id));
 ```
 
-You get up to 100 messages at a time, newest first. Use `before` with a message ID to go further back.
+You get the newest message first, and 50 unless you set a `limit`. Aypa asks Discord once for every 100. Use `before` with a message ID
+to go further back, or `after` for the messages after it.
+
+### Cleaning up
+
+`purge()` finds and deletes messages in one step. This deletes the last 200 messages of one person:
+
+```ts
+const channel = client.channels.get("CHANNEL_ID")!;
+
+const count = await channel.purge({ limit: 200, userId: "USER_ID", reason: "Spam" });
+console.log(`Deleted ${count} messages`);
+
+await channel.purge({ limit: 50, filter: (message) => !message.pinned });
+```
+
+`limit` only counts messages that are deleted. The bot needs the `ManageMessages` and `ReadMessageHistory` permissions, and the
+`messageContent` intent if your `filter` looks at the text.
 
 ::: warning
-Discord refuses to bulk delete messages older than two weeks. Use `message.delete()` for those.
+Discord refuses to delete several messages at once if they are older than two weeks, so `purge()` stops there. Use `message.delete()` for those.
 :::
 
 ## Search

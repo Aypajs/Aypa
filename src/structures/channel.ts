@@ -74,9 +74,30 @@ export interface DeletedThread {
   thread: Channel | undefined;
 }
 
+/** Minutes without activity before a thread is hidden from the channel list. */
+export type AutoArchive = 60 | 1440 | 4320 | 10080;
+
+/** What `purge()` deletes. */
+export interface PurgeOptions {
+  /** The most messages to delete. Counts only those that fit the other options. */
+  limit: number;
+  /** Only messages from this user. */
+  userId?: string;
+  /** Return true for messages to delete. Their content is empty without the `messageContent` intent. */
+  filter?: (message: Message) => boolean;
+  /** Only messages sent before this message ID. */
+  before?: string;
+  /** Only messages sent after this message ID. */
+  after?: string;
+  /** Shown in the server's audit log. */
+  reason?: string;
+}
+
 export interface EditChannelOptions {
   /** The name of the channel. */
   name?: string;
+  /** Turns a text channel into an announcement channel, or back. Only in servers with announcement channels. */
+  type?: "text" | "announcement";
   /** The topic of the channel. */
   topic?: string | null;
   /** The category to put the channel in, or null for none. */
@@ -91,6 +112,20 @@ export interface EditChannelOptions {
   userLimit?: number;
   /** Voice channels: the ID of a place from `client.fetchVoiceRegions()`. Null lets Discord choose. */
   voiceRegion?: string | null;
+  /** Voice channels: the sound quality in kbit/s, from 8 to 96, or up to 384 in servers with boosts. */
+  bitrate?: number;
+  /** Voice channels: the picture of cameras. "auto" lets Discord choose. */
+  videoQuality?: "auto" | "720p";
+  /** Seconds members have to wait between messages in new threads or posts. Has no effect on those that exist. */
+  threadSlowmode?: number;
+  /** What people see selected for `autoArchive` when they start a thread here. Has no effect on threads from bots. */
+  threadAutoArchive?: AutoArchive;
+  /** Forum channels only: the emoji on the button to react to a post. A unicode emoji ("👍") or a custom one ("name:id"). */
+  defaultReaction?: string | null;
+  /** Forum channels only: whether posts with the newest activity or the newest posts come first. Null for Discord's default. */
+  postOrder?: "activity" | "created" | null;
+  /** Forum channels only: how posts are shown. Null for Discord's default. */
+  postLayout?: "list" | "gallery" | null;
   /** Replaces all existing overwrites. */
   permissionOverwrites?: readonly PermissionOverwrite[];
   /**
@@ -108,22 +143,29 @@ export interface EditChannelOptions {
   archived?: boolean;
   /** Threads only. */
   locked?: boolean;
+  /** Threads only: minutes without activity before it is hidden from the channel list. */
+  autoArchive?: AutoArchive;
+  /** Private threads only: whether everyone in it can add others. */
+  invitable?: boolean;
   /** Shown in the server's audit log. */
   reason?: string;
 }
 
-export interface CreateChannelOptions extends Omit<EditChannelOptions, "archived" | "locked" | "tagIds" | "pinned"> {
+export interface CreateChannelOptions extends Omit<EditChannelOptions, "type" | "archived" | "locked" | "tagIds" | "pinned" | "autoArchive" | "invitable"> {
   /** The name of the channel. */
   name: string;
   /** Default: "text". */
   type?: Exclude<ChannelType, `${string}Thread` | "dm" | "groupDM">;
 }
 
+/** What is different in the copy. */
+export interface CloneChannelOptions extends Partial<Omit<CreateChannelOptions, "type">> {}
+
 export interface ThreadOptions {
   /** The name of the thread. */
   name: string;
   /** Minutes without activity before the thread is hidden from the channel list. */
-  autoArchive?: 60 | 1440 | 4320 | 10080;
+  autoArchive?: AutoArchive;
   /** Seconds members have to wait between messages. */
   slowmode?: number;
   /** Shown in the server's audit log. */
@@ -133,6 +175,8 @@ export interface ThreadOptions {
 export interface CreateThreadOptions extends ThreadOptions {
   /** Only people who are added can see the thread. Default: false. */
   private?: boolean;
+  /** Private threads only: whether everyone in it can add others. Default: true. */
+  invitable?: boolean;
   /** The first message. Required in forum channels, and only used there. */
   message?: string | MessageOptions;
   /** For forum channels. */
@@ -158,6 +202,35 @@ export interface VoiceStatusChange {
 const HIDDEN_FLAG = 1 << 17;
 /** Marks a post that stays at the top of its forum. */
 const PINNED_FLAG = 1 << 1;
+
+/** Messages of these types cannot be deleted, and one of them would stop all others from being deleted too. */
+const NOT_DELETABLE = [1, 2, 3, 4, 5, 21];
+/** Discord refuses to delete older messages together. A minute less, because the clocks can differ. */
+const PURGE_AGE = 14 * 86_400_000 - 60_000;
+const VIDEO_QUALITY = [undefined, "auto", "720p"] as const;
+const POST_ORDER = ["activity", "created"] as const;
+const POST_LAYOUT = [undefined, "list", "gallery"] as const;
+/** What a copy of a channel has in common with it. */
+const CLONED = [
+  "type",
+  "name",
+  "topic",
+  "parent_id",
+  "position",
+  "nsfw",
+  "permission_overwrites",
+  "rate_limit_per_user",
+  "bitrate",
+  "user_limit",
+  "rtc_region",
+  "video_quality_mode",
+  "default_auto_archive_duration",
+  "default_thread_rate_limit_per_user",
+  "default_reaction_emoji",
+  "default_sort_order",
+  "default_forum_layout",
+  "default_tag_setting",
+] as const satisfies (keyof RawChannel)[];
 
 /** Discord sorts these three separately: text channels, voice channels and categories. */
 function listOf({ type }: RawChannel): "text" | "voice" | "category" {
@@ -201,6 +274,16 @@ export class Channel {
     return this.#client.guilds.get(this.raw.guild_id ?? "") ?? null;
   }
 
+  /** A link that opens the channel in Discord. */
+  get url(): string {
+    return `https://discord.com/channels/${this.guildId ?? "@me"}/${this.id}`;
+  }
+
+  /** Categories: the channels in it. Other channels: their open threads or posts. Needs the server to be cached. */
+  get children(): Channel[] {
+    return [...(this.guild?.channels.values() ?? [])].filter(({ parentId }) => parentId === this.id);
+  }
+
   /** The topic of the channel. */
   get topic(): string | null {
     return this.raw.topic ?? null;
@@ -231,6 +314,42 @@ export class Channel {
     return this.raw.user_limit ?? 0;
   }
 
+  /** Voice channels: the sound quality in kbit/s. Null for others. */
+  get bitrate(): number | null {
+    return this.raw.bitrate ? this.raw.bitrate / 1000 : null;
+  }
+
+  /** Voice channels: the picture of cameras. "auto" lets Discord choose. */
+  get videoQuality(): "auto" | "720p" {
+    return VIDEO_QUALITY[this.raw.video_quality_mode ?? 1] ?? "auto";
+  }
+
+  /** Seconds members have to wait between messages in new threads or posts. 0 means that it is off. */
+  get threadSlowmode(): number {
+    return this.raw.default_thread_rate_limit_per_user ?? 0;
+  }
+
+  /** What people see selected for `autoArchive` when they start a thread here. Null if nobody chose. */
+  get threadAutoArchive(): number | null {
+    return this.raw.default_auto_archive_duration ?? null;
+  }
+
+  /** Forum channels: the emoji on the button to react to a post. Null if there is none. */
+  get defaultReaction(): string | null {
+    const { emoji_id: id, emoji_name: name } = this.raw.default_reaction_emoji ?? {};
+    return id || name ? emojiName({ id, name }) : null;
+  }
+
+  /** Forum channels: whether posts with the newest activity or the newest posts come first. Null if nobody chose. */
+  get postOrder(): "activity" | "created" | null {
+    return POST_ORDER[this.raw.default_sort_order ?? -1] ?? null;
+  }
+
+  /** Forum channels: how posts are shown. Null if nobody chose. */
+  get postLayout(): "list" | "gallery" | null {
+    return POST_LAYOUT[this.raw.default_forum_layout ?? 0] ?? null;
+  }
+
   /**
    * Whether the bot cannot see this channel. Discord then only tells its `id`, `type`, `position` and
    * `parentId`. The other details, including the name, are placeholders.
@@ -257,6 +376,26 @@ export class Channel {
   /** Threads: when it was archived. Null if it is active. */
   get archivedAt(): Date | null {
     return this.archived ? new Date(this.raw.thread_metadata!.archive_timestamp) : null;
+  }
+
+  /** Threads: minutes without activity before it is hidden from the channel list. Null for other channels. */
+  get autoArchive(): number | null {
+    return this.raw.thread_metadata?.auto_archive_duration ?? null;
+  }
+
+  /** Private threads: whether everyone in it can add others. */
+  get invitable(): boolean {
+    return this.raw.thread_metadata?.invitable ?? false;
+  }
+
+  /** Threads: how many messages it has, without the first one and deleted ones. Null for other channels. */
+  get messageCount(): number | null {
+    return this.raw.message_count ?? null;
+  }
+
+  /** Threads: about how many people are in it. Discord stops counting at 50. Null for other channels. */
+  get memberCount(): number | null {
+    return this.raw.member_count ?? null;
   }
 
   /** Threads: the ID of the user who started it. */
@@ -405,7 +544,7 @@ export class Channel {
     return this.#client.fetchMessage(this.id, messageId);
   }
 
-  /** Newest first. */
+  /** Newest first, 50 unless you set `limit`. More than 100 take several requests. */
   fetchMessages(options?: FetchMessagesOptions): Promise<Message[]> {
     return this.#client.fetchMessages(this.id, options);
   }
@@ -413,6 +552,29 @@ export class Channel {
   /** Discord refuses this for messages older than two weeks. */
   deleteMessages(messageIds: readonly string[], reason?: string): Promise<void> {
     return this.#client.deleteMessages(this.id, messageIds, reason);
+  }
+
+  /**
+   * Deletes the last messages, and with `userId` or `filter` only those that fit. Resolves with how many it deleted.
+   * Stops at messages that are older than two weeks, because Discord does not delete those together. Needs the
+   * `ManageMessages` and `ReadMessageHistory` permissions.
+   */
+  async purge({ limit, userId, filter, before, after, reason }: PurgeOptions): Promise<number> {
+    if (!(limit > 0)) throw new AypaError(`"limit" has to be above 0, got ${limit}`);
+    let deleted = 0;
+    while (deleted < limit) {
+      const page = await this.fetchMessages({ limit: 100, before });
+      const recent = page.filter(({ id, createdAt }) => Date.now() - createdAt.getTime() < PURGE_AGE && (after === undefined || BigInt(id) > BigInt(after)));
+      const ids = recent
+        .filter((message) => !NOT_DELETABLE.includes(message.raw.type) && (userId === undefined || message.author.id === userId) && (!filter || filter(message)))
+        .slice(0, limit - deleted)
+        .map(({ id }) => id);
+      await this.deleteMessages(ids, reason);
+      deleted += ids.length;
+      if (page.length < 100 || recent.length < page.length) break;
+      before = page.at(-1)!.id;
+    }
+    return deleted;
   }
 
   /** Pinned messages, the last pinned first, up to 50 at a time. For more, pass the last `pinnedAt` as `before`. */
@@ -447,7 +609,7 @@ export class Channel {
       body: {
         ...threadBody(options),
         ...(message === undefined
-          ? { type: options.private ? 12 : this.type === "announcement" ? 10 : 11 }
+          ? { type: options.private ? 12 : this.type === "announcement" ? 10 : 11, invitable: options.invitable }
           : { message: messageBody(message, this.#client.allowedMentions), applied_tags: options.tagIds }),
       },
       files: message === undefined ? undefined : filesOf(message),
@@ -562,6 +724,34 @@ export class Channel {
   }
 
   /**
+   * Makes a new channel with the same settings and permissions, but without the messages. For a category, the
+   * channels in it are not copied. What you name is different in the copy. Needs the `ManageChannels` permission,
+   * and the bot can only copy permissions that it has itself.
+   */
+  async clone({ reason, ...changes }: CloneChannelOptions = {}): Promise<Channel> {
+    if (!this.guildId || this.isThread) throw new AypaError("Only channels in a server can be copied, and not threads");
+    // Asked now, because this channel may be from before the last change.
+    const now = await this.#client.rest.get<RawChannel>(`/channels/${this.id}`);
+    const same = Object.fromEntries(CLONED.map((key) => [key, now[key]]).filter(([, value]) => value !== null));
+    // The IDs of the tags belong to the old forum.
+    const available_tags = now.available_tags?.map(({ id: _, ...tag }) => tag);
+    const different = Object.fromEntries(Object.entries(channelBody(changes)).filter(([, value]) => value !== undefined));
+    const raw = await this.#client.rest.post<RawChannel>(`/guilds/${this.guildId}/channels`, {
+      body: { ...same, available_tags, ...different },
+      reason,
+    });
+    return new Channel(this.#client, raw);
+  }
+
+  /** Gives this channel the same permissions as its category, and removes its own. Needs the `ManageRoles` permission. */
+  async syncPermissions(reason?: string): Promise<Channel> {
+    this.#checkOverwrites();
+    if (!this.parentId) throw new AypaError("This channel is in no category");
+    const { permission_overwrites } = await this.#client.rest.get<RawChannel>(`/channels/${this.parentId}`);
+    return new Channel(this.#client, await this.#client.rest.patch<RawChannel>(`/channels/${this.id}`, { body: { permission_overwrites }, reason }));
+  }
+
+  /**
    * Changes what a role or member may do in this channel. Only the permissions that you name change, and nothing
    * changes for others. The server's own ID stands for @everyone. Needs the `ManageRoles` permission, and the bot
    * can only give and take what it has itself.
@@ -673,7 +863,9 @@ export function threadBody({ name, autoArchive, slowmode }: ThreadOptions): obje
   return { name, auto_archive_duration: autoArchive, rate_limit_per_user: slowmode };
 }
 
-export function channelBody(options: EditChannelOptions & { type?: ChannelType }): object {
+export function channelBody(options: Omit<EditChannelOptions, "type"> & { type?: ChannelType }): object {
+  const { bitrate, videoQuality, postOrder, postLayout, defaultReaction } = options;
+  if (bitrate !== undefined && bitrate > 1000) throw new AypaError(`"bitrate" is in kbit/s, such as 64, got ${bitrate}`);
   return {
     name: options.name,
     type: options.type && channelTypeNumber(options.type),
@@ -684,6 +876,15 @@ export function channelBody(options: EditChannelOptions & { type?: ChannelType }
     rate_limit_per_user: options.slowmode,
     user_limit: options.userLimit,
     rtc_region: options.voiceRegion,
+    bitrate: bitrate && Math.round(bitrate * 1000),
+    video_quality_mode: videoQuality && VIDEO_QUALITY.indexOf(videoQuality),
+    default_thread_rate_limit_per_user: options.threadSlowmode,
+    default_auto_archive_duration: options.threadAutoArchive,
+    default_reaction_emoji: defaultReaction && reactionBody(defaultReaction),
+    default_sort_order: postOrder && POST_ORDER.indexOf(postOrder),
+    default_forum_layout: postLayout === null ? 0 : postLayout && POST_LAYOUT.indexOf(postLayout),
+    auto_archive_duration: options.autoArchive,
+    invitable: options.invitable,
     available_tags: options.availableTags?.map(tagBody),
     default_tag_setting: options.tagFilter && (options.tagFilter === "all" ? "match_all" : "match_some"),
     applied_tags: options.tagIds,
@@ -699,6 +900,11 @@ export function channelBody(options: EditChannelOptions & { type?: ChannelType }
 }
 
 function tagBody({ id, name, emoji, moderated }: ForumTagOptions): object {
+  return { id, name, moderated, ...reactionBody(emoji) };
+}
+
+/** Discord takes either the ID of a custom emoji or a unicode one. */
+function reactionBody(emoji: string | null | undefined): object {
   const own = emojiBody(emoji ?? undefined);
-  return { id, name, moderated, emoji_id: own?.id ?? null, emoji_name: own && !own.id ? own.name : null };
+  return { emoji_id: own?.id ?? null, emoji_name: own && !own.id ? own.name : null };
 }

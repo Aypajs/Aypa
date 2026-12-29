@@ -61,7 +61,8 @@ await webhook.edit({ name: "Announcements" });
 await webhook.delete();
 ```
 
-`channel.fetchWebhooks()` and `guild.fetchWebhooks()` list the ones that exist. Webhooks of other
+`channel.fetchWebhooks()` and `guild.fetchWebhooks()` list the ones that exist, and
+`client.fetchWebhook("WEBHOOK_ID")` gets one. Webhooks of other
 apps are listed too, but the bot cannot post with them, and their `url` is `null`.
 
 ::: tip Buttons

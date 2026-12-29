@@ -1,4 +1,5 @@
 import type { Client } from "../client.js";
+import type { ClickHandler } from "../client/handlers.js";
 import { AypaError } from "../errors.js";
 import { Channel } from "../structures/channel.js";
 import type { Guild } from "../structures/guild.js";
@@ -119,6 +120,11 @@ export abstract class BaseInteraction<Raw extends RawInteraction = RawInteractio
     return this.raw.locale;
   }
 
+  /** How large a file can be here, in bytes. Depends on the server's boosts. Null for typed commands, because Discord does not say it. */
+  get uploadLimit(): number | null {
+    return this.raw.attachment_size_limit ?? null;
+  }
+
   /** Whether the interaction has been answered or deferred. Discord accepts only one first response. */
   get responded(): boolean {
     return this.#response !== undefined;
@@ -200,12 +206,29 @@ export abstract class ReplyableInteraction<Raw extends RawInteraction = RawInter
    * within `seconds`, 60 by default. The click does not reach handlers from `client.component()`.
    */
   async waitForClick({ seconds, anyone = false, filter }: ClickOptions = {}): Promise<ComponentInteraction | undefined> {
-    this.requireReply();
-    this.replyId ??= (await this.context.client.rest.get<RawMessage>(`${this.webhook}/messages/@original`)).id;
-    return this.context.client.waiters.wait<[ComponentInteraction]>(`click:${this.replyId}`, {
+    const id = await this.replyToClick();
+    return this.context.client.waiters.wait<[ComponentInteraction]>(`click:${id}`, {
       seconds,
       filter: (click) => (anyone || click.user.id === this.user.id) && (!filter || filter(click)),
     });
+  }
+
+  /**
+   * Runs a function for every click on a button or menu of the reply, for 60 seconds unless you set `seconds`.
+   * Resolves with all clicks once that is over, or once the function calls `stop()`. The clicks do not reach
+   * handlers from `client.component()`.
+   */
+  async collectClicks(handler: ClickHandler, { seconds, anyone = false, filter }: ClickOptions = {}): Promise<ComponentInteraction[]> {
+    return this.context.client.collectClicks(await this.replyToClick(), handler, {
+      seconds,
+      filter: (click) => (anyone || click.user.id === this.user.id) && (!filter || filter(click)),
+    });
+  }
+
+  /** The ID of the message with the buttons. @internal */
+  protected async replyToClick(): Promise<string> {
+    this.requireReply();
+    return (this.replyId ??= (await this.context.client.rest.get<RawMessage>(`${this.webhook}/messages/@original`)).id);
   }
 
   /**

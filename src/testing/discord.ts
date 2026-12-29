@@ -1,4 +1,5 @@
 import type { Client } from "../client.js";
+import { emojiBody, emojiName, sameEmoji } from "../components/emoji.js";
 import { AypaError, DiscordAPIError } from "../errors.js";
 import type { Method, RequestOptions } from "../rest/rest.js";
 import { parseRoute } from "../rest/route.js";
@@ -16,6 +17,9 @@ const DAY = 86_400_000;
 const TWO_WEEKS = 14 * DAY;
 const HOUR = 3_600_000;
 const FORUM_TYPES = [15, 16];
+/** Only the flag for the previews of links can be changed on messages of others. */
+const NO_PREVIEWS = 1 << 2;
+const NOT_DELETABLE = [1, 2, 3, 4, 5, 21];
 
 /** A request your bot made. */
 export interface TestRequest {
@@ -105,7 +109,7 @@ export class FakeDiscord {
     this.addRole({ id, name: "@everyone", permissions: everyone, position: 0 });
     this.guild.system_channel_id = this.addChannel({ name: "general" }).id;
     this.addMember(this.owner);
-    this.botRole = this.addRole({ name: "test-bot", permissions: ["Administrator"], position: 1000, managed: true });
+    this.botRole = this.addRole({ name: "test-bot", permissions: ["Administrator"], position: 1000, managed: true, tags: { bot_id: this.botUser.id } });
     this.addMember(this.botUser, { roles: [this.botRole.id] });
   }
 
@@ -186,8 +190,7 @@ export class FakeDiscord {
         edited_timestamp: null,
         tts: false,
         mention_everyone: false,
-        mentions: [],
-        mention_roles: [],
+        ...this.#mentionsIn(raw.content),
         attachments: [],
         embeds: [],
         components: [],
@@ -327,6 +330,7 @@ export class FakeDiscord {
       ["POST", "/channels/*/messages/bulk-delete", ({ body }, [id = ""]) => {
         this.#need(["ManageMessages"], this.#channel(id));
         checkLimits(body, BULK_DELETE);
+        if (body.messages.some((messageId: string) => NOT_DELETABLE.includes(this.messages.get(messageId)?.raw.type ?? 0))) refuse(50021, "Cannot execute action on a system message", 403);
         if (body.messages.some((messageId: string) => Date.now() - Number(createdAt(messageId)) > TWO_WEEKS)) refuse(50034, "You can only bulk delete messages that are under 14 days old.");
         // Discord leaves out those that are gone already.
         for (const messageId of body.messages) {
@@ -347,9 +351,9 @@ export class FakeDiscord {
       ["POST", "/channels/*/messages/*/crosspost", (_, [id = "", messageId = ""]) => this.#message(id, messageId).raw],
       ["PUT", "/channels/*/messages/pins/*", (_, [id = "", messageId = ""]) => this.#pin(id, messageId, true)],
       ["DELETE", "/channels/*/messages/pins/*", (_, [id = "", messageId = ""]) => this.#pin(id, messageId, false)],
-      ["PUT", "/channels/*/messages/*/reactions/*/@me", (_, [id = "", messageId = ""]) => {
+      ["PUT", "/channels/*/messages/*/reactions/*/@me", (_, [id = "", messageId = "", emoji = ""]) => {
         this.#need(["ReadMessageHistory", "AddReactions"], this.#channel(id));
-        this.#message(id, messageId);
+        this.react(id, messageId, emoji, this.botUser.id);
       }],
       ["POST", "/channels/*/messages/*/threads", ({ body }, [id = "", messageId = ""]) => this.#thread(id, body, this.#message(id, messageId).raw.id)],
       ["POST", "/channels/*/threads", ({ body }, [id = ""]) => this.#thread(id, body)],
@@ -358,6 +362,8 @@ export class FakeDiscord {
       ["GET", "/guilds/*", () => this.fullGuild()],
       ["PATCH", "/guilds/*", ({ body }) => {
         this.#need(["ManageGuild"]);
+        const isCommunity = (features: string[] = this.guild.features) => features.includes("COMMUNITY");
+        if (isCommunity(body.features) !== isCommunity()) this.#need(["Administrator"]);
         Object.assign(this.guild, body);
         this.#client.cache.updateGuild(this.fullGuild());
         return this.fullGuild();
@@ -366,8 +372,11 @@ export class FakeDiscord {
       ["POST", "/guilds/*/channels", ({ body }) => {
         this.#need(["ManageChannels"]);
         checkLimits(body, CHANNEL);
-        return this.#cacheChannel(this.addChannel(body));
+        return this.#cacheChannel(this.addChannel(this.#nameTags(body)));
       }],
+      ["GET", "/guilds/*/roles/*", (_, [, id = ""]) => this.#role(id)],
+      ["GET", "/guilds/*/emojis/*", (_, [, id = ""]) => this.guild.emojis.find((emoji) => emoji.id === id) ?? this.#fail("Emoji", 10014)],
+      ["GET", "/guilds/*/stickers/*", (_, [, id = ""]) => this.guild.stickers?.find((sticker) => sticker.id === id) ?? this.#fail("Sticker", 10060)],
       ["GET", "/guilds/*/roles", () => [...this.roles.values()]],
       ["POST", "/guilds/*/roles", ({ body }) => {
         this.#need(["ManageRoles"]);
@@ -491,6 +500,8 @@ export class FakeDiscord {
   #replyMessage(reply: StoredReply, body: RawMessageBody, files: SentFile[], empty = false): StoredMessage {
     const channel = reply.message?.raw.channel_id ?? this.#replyChannels.get(reply)!;
     const message = this.#create(channel, body, files, empty);
+    // Discord sends answers to commands through a webhook of the app.
+    Object.assign(message.raw, { webhook_id: this.botUser.id, application_id: this.botUser.id });
     message.userId = reply.userId;
     return message;
   }
@@ -579,15 +590,24 @@ export class FakeDiscord {
 
   #edit(message: StoredMessage, body: RawMessageBody, files: SentFile[]): RawMessage {
     const { raw } = message;
-    if (raw.author.id !== this.botUser.id) refuse(50005, "Cannot edit a message authored by another user", 403);
+    if (raw.author.id !== this.botUser.id) {
+      const onlyPreviews = Object.keys(body).join() === "flags" && !((body.flags! ^ (raw.flags ?? 0)) & ~NO_PREVIEWS);
+      if (!onlyPreviews) refuse(50005, "Cannot edit a message authored by another user", 403);
+      this.#need(["ManageMessages"], this.#channel(raw.channel_id));
+      raw.flags = body.flags;
+      return raw;
+    }
     checkMessage(body, files, false, body.flags ?? raw.flags);
     if (body.content !== undefined) raw.content = body.content ?? "";
     if (body.embeds !== undefined) raw.embeds = body.embeds ?? [];
     if (body.components !== undefined) raw.components = body.components;
     if (body.flags !== undefined) raw.flags = body.flags | ((raw.flags ?? 0) & EPHEMERAL);
     if (body.attachments !== undefined) {
-      message.files = files;
-      raw.attachments = files.map((file) => this.attachment(file));
+      const kept = body.attachments.filter(({ filename }) => filename === undefined).map(({ id }) => raw.attachments.findIndex((attachment) => attachment.id === id));
+      if (kept.includes(-1)) invalid("attachments", "Unknown attachment");
+      const old = message.files;
+      message.files = [...kept.flatMap((i) => old[i] ?? []), ...files];
+      raw.attachments = [...kept.map((i) => raw.attachments[i]!), ...files.map((file) => this.attachment(file))];
     }
     raw.edited_timestamp = new Date().toISOString();
     return raw;
@@ -606,6 +626,35 @@ export class FakeDiscord {
     return message && !message.deleted && message.raw.channel_id === channelId ? message : this.#fail("Message", 10008);
   }
 
+  react(channelId: string, id: string, emoji: string, userId: string, isSuper = false): StoredMessage {
+    const message = this.#message(channelId, id);
+    const { id: emojiId = null, name = null } = emojiBody(emoji)!;
+    const all = (message.raw.reactions ??= []);
+    let reaction = all.find((one) => sameEmoji(emojiName(one.emoji), emoji));
+    if (!reaction) all.push((reaction = { count: 0, count_details: { burst: 0, normal: 0 }, me: false, me_burst: false, emoji: { id: emojiId, name }, burst_colors: [] }));
+    const users = (message.reacted ??= new Set());
+    const key = `${emojiId ?? name} ${userId}`;
+    if (users.has(key)) return message;
+    users.add(key);
+    reaction.count++;
+    reaction.count_details[isSuper ? "burst" : "normal"]++;
+    if (userId === this.botUser.id) reaction.me = true;
+    return message;
+  }
+
+  /** What the text mentions. Whether it notified them does not matter for that, except for @everyone. */
+  #mentionsIn(content = ""): Pick<RawMessage, "mentions" | "mention_roles"> {
+    const ids = (from: RegExp) => [...new Set([...content.matchAll(from)].map(([, id]) => id!))];
+    return {
+      mentions: ids(/<@!?(\d+)>/g).flatMap((id) => {
+        const { user: _, ...member } = this.members.get(id) ?? {};
+        const user = this.users.get(id);
+        return user ? [{ ...user, ...("roles" in member && { member }) } as RawMessage["mentions"][number]] : [];
+      }),
+      mention_roles: ids(/<@&(\d+)>/g).filter((id) => this.roles.has(id)),
+    };
+  }
+
   #pin(channelId: string, id: string, pinned: boolean): void {
     this.#need(["PinMessages"], this.#channel(channelId));
     this.#message(channelId, id).raw.pinned = pinned;
@@ -613,14 +662,19 @@ export class FakeDiscord {
 
   #listMessages(channelId: string, { limit = 50, before, after }: TestRequest["query"]): RawMessage[] {
     const channel = this.#channel(channelId);
+    if (Number(limit) < 1 || Number(limit) > 100) invalid("limit", "Value should be from 1 to 100.");
     this.#need([], channel);
     if (channel.guild_id && !(this.permissionsOf(this.botUser.id, channel) & Permissions.ReadMessageHistory)) return [];
     return [...this.messages.values()]
       .filter(({ deleted, raw }) => !deleted && raw.channel_id === channelId && !((raw.flags ?? 0) & EPHEMERAL))
       .map(({ raw }) => raw)
       .filter(({ id }) => (!before || BigInt(id) < BigInt(String(before))) && (!after || BigInt(id) > BigInt(String(after))))
-      .reverse()
-      .slice(0, Number(limit));
+      .sort((a, b) => (BigInt(a.id) < BigInt(b.id) ? -1 : 1))
+      // After an ID come the ones right after it, and otherwise the newest.
+      .slice(...(after ? [0, Number(limit)] : [-Number(limit)]))
+      // The profiles are only in events.
+      .map((raw) => ({ ...raw, mentions: raw.mentions.map(({ member: _, ...user }) => user) }))
+      .reverse();
   }
 
   #channel(id: string): RawChannel {
@@ -642,10 +696,15 @@ export class FakeDiscord {
     return channel;
   }
 
-  #changeChannel(id: string, { archived, locked, ...body }: any): RawChannel {
+  /** New tags of a forum get an ID. */
+  #nameTags<T extends { available_tags?: { id?: string }[] }>(body: T): T {
+    return body.available_tags ? { ...body, available_tags: body.available_tags.map((tag) => ({ ...tag, id: tag.id ?? this.id() })) } : body;
+  }
+
+  #changeChannel(id: string, { archived, locked, auto_archive_duration, invitable, ...body }: any): RawChannel {
     checkLimits(body, CHANNEL);
-    const channel = Object.assign(this.#manageChannel(id, !locked), body);
-    if (channel.thread_metadata) Object.assign(channel.thread_metadata, copy({ archived, locked }));
+    const channel = Object.assign(this.#manageChannel(id, !locked), this.#nameTags(body));
+    if (channel.thread_metadata) Object.assign(channel.thread_metadata, copy({ archived, locked, auto_archive_duration, invitable }));
     return channel.guild_id ? this.#cacheChannel(channel) : channel;
   }
 
@@ -676,7 +735,7 @@ export class FakeDiscord {
     return channel;
   }
 
-  #thread(parentId: string, body: { name: string; type?: number; message?: RawMessageBody }, id = this.id()): RawChannel {
+  #thread(parentId: string, body: { name: string; type?: number; message?: RawMessageBody; auto_archive_duration?: number; rate_limit_per_user?: number; invitable?: boolean }, id = this.id()): RawChannel {
     const { name, type = 11, message } = body;
     const parent = this.#channel(parentId);
     const isForum = FORUM_TYPES.includes(parent.type);
@@ -684,8 +743,14 @@ export class FakeDiscord {
     checkLimits(body, CHANNEL);
     if (isForum && !message) invalid("message", "This field is required");
     if (message) checkMessage(message, [], true);
-    const metadata = { archived: false, auto_archive_duration: 1440, archive_timestamp: new Date().toISOString(), locked: false };
-    const thread = this.addChannel({ id, name, type, parent_id: parentId, owner_id: this.botUser.id, thread_metadata: metadata, member_count: 1, message_count: 0 });
+    const metadata = {
+      archived: false,
+      auto_archive_duration: body.auto_archive_duration ?? 1440,
+      archive_timestamp: new Date().toISOString(),
+      locked: false,
+      ...(type === 12 && { invitable: body.invitable ?? true }),
+    };
+    const thread = this.addChannel({ rate_limit_per_user: body.rate_limit_per_user ?? parent.default_thread_rate_limit_per_user ?? 0, id, name, type, parent_id: parentId, owner_id: this.botUser.id, thread_metadata: metadata, member_count: 1, message_count: 0 });
     // Discord gives the first message the ID of its post.
     if (message) this.#create(id, message, []);
     return this.#cacheChannel(thread);
@@ -721,6 +786,8 @@ export class FakeDiscord {
       this.#need(["ModerateMembers"]);
       if (body.communication_disabled_until && this.permissionsOf(id) & Permissions.Administrator) refuse(50013, "Missing Permissions (administrators cannot be timed out)", 403);
     }
+    // One of these is enough.
+    if (body.flags !== undefined && !(this.permissionsOf(this.botUser.id) & Permissions.ManageGuild)) this.#need(["ManageRoles"]);
     if (body.mute !== undefined) this.#need(["MuteMembers"]);
     if (body.deaf !== undefined) this.#need(["DeafenMembers"]);
     if (body.channel_id !== undefined) this.#need(["MoveMembers"]);

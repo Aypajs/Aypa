@@ -157,7 +157,8 @@ export interface RawMessageBody {
   message_reference?: { message_id: string; fail_if_not_exists?: boolean };
   sticker_ids?: readonly string[];
   poll?: RawPollBody;
-  attachments?: { id: number; filename: string; duration_secs?: number; waveform?: string }[];
+  /** New files have the number of the file, and the ones to keep have their ID. */
+  attachments?: { id: number | string; filename?: string; duration_secs?: number; waveform?: string }[];
   /** Only in new messages in a channel. */
   shared_client_theme?: RawSharedTheme;
 }

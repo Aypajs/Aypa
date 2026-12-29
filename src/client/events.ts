@@ -188,6 +188,8 @@ export interface Reaction {
   guildId: string | null;
   /** The same format `react()` takes: a unicode emoji ("👍") or a custom one ("name:id"). */
   emoji: string;
+  /** Whether it is a super reaction, which has an animation. */
+  isSuper: boolean;
 }
 
 /** Someone reacted to a message. */

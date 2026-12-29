@@ -194,8 +194,8 @@ export function applyPacket(packet: GatewayPacket, shard: Shard, context: Dispat
     }
     case "MESSAGE_REACTION_ADD":
     case "MESSAGE_REACTION_REMOVE": {
-      const { user_id: userId, channel_id: channelId, message_id: messageId, guild_id: guildId = null, emoji } = packet.d;
-      const reaction = { userId, channelId, messageId, guildId, emoji: emojiName(emoji) };
+      const { user_id: userId, channel_id: channelId, message_id: messageId, guild_id: guildId = null, emoji, burst = false } = packet.d;
+      const reaction = { userId, channelId, messageId, guildId, emoji: emojiName(emoji), isSuper: burst };
       if (packet.t === "MESSAGE_REACTION_REMOVE") return () => emit("reactionRemove", reaction);
       if (packet.d.member) cache.meetMember(packet.d.guild_id, packet.d.member);
       const member = packet.d.member && guildId ? new Member(client, guildId, packet.d.member) : null;

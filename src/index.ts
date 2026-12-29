@@ -25,7 +25,7 @@ export type {
   VoiceStartChange,
   WaitableEvent,
 } from "./client/events.js";
-export type { CommandRun, ErrorReply, InteractionHandler, Prefix } from "./client/handlers.js";
+export type { ClickHandler, CollectOptions, CommandRun, ErrorReply, InteractionHandler, Prefix } from "./client/handlers.js";
 export { command, component, event, type EventOptions, form, type Setup, task } from "./commands/folder.js";
 export { languages, type LanguageSource, type LanguageTexts, type OwnTextName, type PluralText, type Texts, type Translated } from "./languages.js";
 export type { ReloadResult } from "./commands/loader.js";
@@ -118,6 +118,8 @@ export {
 } from "./structures/auto-mod.js";
 export {
   Channel,
+  type AutoArchive,
+  type CloneChannelOptions,
   type CreateChannelOptions,
   type CreateThreadOptions,
   type DeletedThread,
@@ -127,11 +129,12 @@ export {
   type ForumTagOptions,
   type MessageWaitOptions,
   type PermissionOverwrite,
+  type PurgeOptions,
   type SetPermissionsOptions,
   type ThreadOptions,
   type VoiceStatusChange,
 } from "./structures/channel.js";
-export type { App, EditAppOptions, InstallSettings, InviteLinkOptions } from "./structures/app.js";
+export type { App, EditAppOptions, InstallSettings, InviteLinkOptions, RunningActivity } from "./structures/app.js";
 export { AppEmoji, Emoji, type EditEmojiOptions, type EmojiChange, type EmojiOptions } from "./structures/emoji.js";
 export {
   Guild,
@@ -150,15 +153,20 @@ export { Invite, type DeletedInvite, type InviteOptions, type VanityInvite } fro
 export type { LinkedRoleField, LinkedRoleOptions } from "./structures/linked-role.js";
 export type { ChannelType } from "./structures/channel-type.js";
 export { type MediaWarning, mediaWarnings } from "./structures/media.js";
-export { Member, type BanOptions, type TimeoutOptions } from "./structures/member.js";
+export { Member, type BanOptions, type EditMemberOptions, type TimeoutOptions } from "./structures/member.js";
 export {
   Message,
   type AllowedMentions,
   type ChannelMessageOptions,
   type FetchMessagesOptions,
+  type Mentions,
   type MessageClickOptions,
+  type MessageCollectOptions,
   type MessageOptions,
   type MessageTheme,
+  type MessageType,
+  type ReactionCount,
+  type ReactionWaitOptions,
 } from "./structures/message.js";
 export { Permissions, type PermissionInput, type PermissionName } from "./structures/permissions.js";
 export type { Poll, PollAnswer, PollOptions } from "./structures/poll.js";
@@ -183,7 +191,7 @@ export {
 } from "./structures/shop.js";
 export { type DeletedSound, type EditSoundOptions, Sound, type SoundOptions } from "./structures/sound.js";
 export { Stage, type StageOptions } from "./structures/stage.js";
-export { type EditStickerOptions, type PackSticker, Sticker, type StickerChange, type StickerOptions, type StickerPack } from "./structures/sticker.js";
+export { type EditStickerOptions, type MessageSticker, type PackSticker, Sticker, type StickerChange, type StickerOptions, type StickerPack } from "./structures/sticker.js";
 export type {
   EditOnboardingOptions,
   EditWelcomeScreenOptions,

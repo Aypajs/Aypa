@@ -100,6 +100,8 @@ console.log(bot.messages.map((message) => message.content));
 the text is empty without `messageContent`, as on Discord. A message can also be a [typed command](./typed-commands):
 `await bot.message("!roll 6")`.
 
+`bot.react(message, "👍")` adds a reaction, also `by` someone else.
+
 `bot.event("CHANNEL_PINS_UPDATE", { … })` sends any other event, with the data as in
 [Discord's documentation](https://docs.discord.com/developers/events/gateway-events).
 

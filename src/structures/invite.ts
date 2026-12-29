@@ -75,6 +75,25 @@ export class Invite {
     return ("channel_id" in this.raw ? this.raw.guild_id : this.raw.guild?.id) ?? null;
   }
 
+  /** The name of the server. Null for invites from `inviteCreate` and to group chats. */
+  get guildName(): string | null {
+    return this.#guild?.name ?? null;
+  }
+
+  /** About how many members the server has. Null for invites that are not from `client.fetchInvite()`. */
+  get memberCount(): number | null {
+    return "channel_id" in this.raw ? null : (this.raw.approximate_member_count ?? null);
+  }
+
+  /** About how many members of the server are online. Null for invites that are not from `client.fetchInvite()`. */
+  get onlineCount(): number | null {
+    return "channel_id" in this.raw ? null : (this.raw.approximate_presence_count ?? null);
+  }
+
+  get #guild(): RawInvite["guild"] {
+    return "channel_id" in this.raw ? undefined : this.raw.guild;
+  }
+
   /** The ID of the channel. */
   get channelId(): string | null {
     return "channel_id" in this.raw ? this.raw.channel_id : (this.raw.channel?.id ?? null);

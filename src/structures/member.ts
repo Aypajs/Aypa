@@ -8,7 +8,7 @@ import type { ChannelMessageOptions, Message } from "./message.js";
 import { ALL_PERMISSIONS, permissionBit, type PermissionName, Permissions } from "./permissions.js";
 import type { Presence } from "./presence.js";
 import type { Role } from "./role.js";
-import { User } from "./user.js";
+import { decorationURL, User } from "./user.js";
 import type { VoiceState } from "./voice.js";
 
 /** 28 days, the longest Discord allows. */
@@ -27,6 +27,28 @@ export interface BanOptions {
   /** Shown in the server's audit log. */
   reason?: string;
 }
+
+export interface EditMemberOptions {
+  /** The name in this server. Null removes it. */
+  nickname?: string | null;
+  /** The IDs of all roles they have from now on. To give or take only one, use `addRole()` and `removeRole()`. */
+  roleIds?: readonly string[];
+  /** Stops them from writing and speaking for this long, up to 40320 minutes. Null ends the timeout. */
+  timeoutMinutes?: number | null;
+  /** Mutes them for everyone. They have to be in a voice channel. */
+  muted?: boolean;
+  /** Stops them from hearing others. They have to be in a voice channel. */
+  deafened?: boolean;
+  /** Moves them to this voice channel, or out of it with null. They have to be in a voice channel. */
+  voiceChannelId?: string | null;
+  /** Lets them write, whatever the server's `verificationLevel` says. */
+  bypassesVerification?: boolean;
+  /** Shown in the server's audit log. */
+  reason?: string;
+}
+
+/** Marks members who do not need what the server's verification level says. */
+const BYPASS_FLAG = 1 << 2;
 
 /** A user in a server, with their nickname, roles and permissions there. */
 export class Member {
@@ -71,6 +93,41 @@ export class Member {
     if (!avatar) return this.user.avatarURL;
     const extension = avatar.startsWith("a_") ? "gif" : "png";
     return `https://cdn.discordapp.com/guilds/${this.guildId}/users/${this.id}/avatars/${avatar}.${extension}`;
+  }
+
+  /** The banner shown in the server. Null if they have none here. Their own one is in `user.bannerURL`. */
+  get bannerURL(): string | null {
+    const { banner } = this.raw;
+    return banner ? `https://cdn.discordapp.com/guilds/${this.guildId}/users/${this.id}/banners/${banner}.${banner.startsWith("a_") ? "gif" : "png"}` : null;
+  }
+
+  /** The picture around their avatar. Null if there is none. */
+  get avatarDecorationURL(): string | null {
+    return decorationURL(this.raw.avatar_decoration_data) ?? this.user.avatarDecorationURL;
+  }
+
+  /** Since when they boost the server. Null if they do not. */
+  get boostingSince(): Date | null {
+    return this.raw.premium_since ? new Date(this.raw.premium_since) : null;
+  }
+
+  /** Whether they still have to accept the rules of the server. */
+  get pending(): boolean {
+    return this.raw.pending ?? false;
+  }
+
+  /** Whether they can write, whatever the server's `verificationLevel` says. */
+  get bypassesVerification(): boolean {
+    return (this.raw.flags & BYPASS_FLAG) !== 0;
+  }
+
+  /** Their roles without @everyone, the highest first. Needs the server to be cached. */
+  get roles(): Role[] {
+    const { roles } = this.#cachedGuild();
+    return this.roleIds
+      .map((id) => roles.get(id))
+      .filter((role) => role !== undefined)
+      .sort((a, b) => b.position - a.position || (BigInt(a.id) < BigInt(b.id) ? -1 : 1));
   }
 
   /** The IDs of the member's roles, without @everyone. */
@@ -131,8 +188,8 @@ export class Member {
     const guild = this.#cachedGuild();
     if (this.id === other.id || other.id === guild.ownerId) return false;
     if (this.id === guild.ownerId) return true;
-    const mine = highestRole(guild, this);
-    const theirs = highestRole(guild, other);
+    const [mine] = this.roles;
+    const [theirs] = other.roles;
     if (!mine || !theirs) return mine !== undefined;
     // Of two roles at the same position, the older one is higher.
     return mine.position === theirs.position
@@ -140,13 +197,24 @@ export class Member {
       : mine.position > theirs.position;
   }
 
+  /** Changes several things in one request. Only what you name changes. */
+  async edit(options: EditMemberOptions): Promise<Member> {
+    const { timeoutMinutes: minutes, bypassesVerification: bypass, reason } = options;
+    const body = {
+      nick: options.nickname,
+      roles: options.roleIds,
+      communication_disabled_until: minutes === undefined || minutes === null ? minutes : timeoutEnd(minutes),
+      mute: options.muted,
+      deaf: options.deafened,
+      channel_id: options.voiceChannelId,
+      flags: bypass === undefined ? undefined : bypass ? this.raw.flags | BYPASS_FLAG : this.raw.flags & ~BYPASS_FLAG,
+    };
+    return this.#edit(body, reason);
+  }
+
   /** Stops the member from talking and reacting for a while. */
-  timeout({ minutes, reason }: TimeoutOptions): Promise<Member> {
-    if (!(minutes > 0 && minutes <= MAX_TIMEOUT_MINUTES)) {
-      return Promise.reject(new AypaError(`A timeout has to be between 0 and ${MAX_TIMEOUT_MINUTES} minutes, got ${minutes}`));
-    }
-    const until = new Date(Date.now() + minutes * 60_000).toISOString();
-    return this.#edit({ communication_disabled_until: until }, reason);
+  async timeout({ minutes, reason }: TimeoutOptions): Promise<Member> {
+    return this.#edit({ communication_disabled_until: timeoutEnd(minutes) }, reason);
   }
 
   /** Lets the member write and speak again. */
@@ -247,11 +315,11 @@ export class Member {
   }
 }
 
-function highestRole(guild: Guild, member: Member): Role | undefined {
-  return member.roleIds
-    .map((id) => guild.roles.get(id))
-    .filter((role) => role !== undefined)
-    .sort((a, b) => b.position - a.position || (BigInt(a.id) < BigInt(b.id) ? -1 : 1))[0];
+function timeoutEnd(minutes: number): string {
+  if (!(minutes > 0 && minutes <= MAX_TIMEOUT_MINUTES)) {
+    throw new AypaError(`A timeout has to be between 0 and ${MAX_TIMEOUT_MINUTES} minutes, got ${minutes}`);
+  }
+  return new Date(Date.now() + minutes * 60_000).toISOString();
 }
 
 export async function banUser(client: Client, guildId: string, userId: string, options: BanOptions = {}): Promise<void> {

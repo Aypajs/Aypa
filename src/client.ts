@@ -3,7 +3,7 @@ import type { Server } from "node:http";
 import { Cache, type CacheOptions } from "./cache.js";
 import { ANY_CHANNEL, applyPacket, type DispatchContext } from "./client/dispatch.js";
 import { type ClientEvents, type Emit, NEEDED_INTENTS, type WaitableEvent } from "./client/events.js";
-import { type ErrorReply, Handlers, type InteractionHandler, type Prefix } from "./client/handlers.js";
+import { type ClickHandler, type CollectOptions, type ErrorReply, Handlers, type InteractionHandler, type Prefix } from "./client/handlers.js";
 import { Startup } from "./client/startup.js";
 import { findCommandId, type RawCommand, sameCommands } from "./commands/compare.js";
 import { loadFolder, reloadFiles, type ReloadResult } from "./commands/loader.js";
@@ -11,7 +11,7 @@ import type { CommandOption } from "./commands/options.js";
 import type { CommandInfo, MessageCommand, SlashCommand, UserCommand } from "./commands/registry.js";
 import { emojiSegment } from "./components/emoji.js";
 import { doctorMode } from "./doctor/mode.js";
-import { AypaError, toError } from "./errors.js";
+import { AypaError, DiscordAPIError, toError } from "./errors.js";
 import { type IntentName, Intents, resolveIntents } from "./gateway/intents.js";
 import { MemberRequests, REQUEST_MEMBERS } from "./gateway/members.js";
 import { checkPayload } from "./gateway/payload.js";
@@ -24,9 +24,9 @@ import type { Texts } from "./languages.js";
 import type { Plugin } from "./plugin.js";
 import { isLinked, linkProcess, type ProcessLink } from "./processes/link.js";
 import { Processes } from "./processes/processes.js";
-import { Rest, type RestOptions } from "./rest/rest.js";
+import { type RequestOptions, Rest, type RestOptions } from "./rest/rest.js";
 import { segment } from "./rest/route.js";
-import { type App, appBody, type EditAppOptions, inviteLink, type InviteLinkOptions, readApp } from "./structures/app.js";
+import { type App, appBody, type EditAppOptions, inviteLink, type InviteLinkOptions, readActivity, readApp, type RunningActivity } from "./structures/app.js";
 import { Channel } from "./structures/channel.js";
 import { AppEmoji, emojiCreateBody, type EmojiOptions } from "./structures/emoji.js";
 import { type GuildPreview, readPreview, readRegion, readWidget, type VoiceRegion, type Widget } from "./structures/guild-preview.js";
@@ -71,19 +71,24 @@ import type {
   RawInvite,
   RawStickerPack,
   RawMessage,
+  RawRunningActivity,
   RawSku,
   RawSound,
   RawSubscription,
   RawUser,
   RawVoiceRegion,
+  RawWebhook,
 } from "./types/index.js";
 import { type AppEvent, readAppEvent, type RawAppEvent } from "./interactions/app-events.js";
+import { Webhook } from "./structures/webhook.js";
 import { readStickerPack, type StickerPack } from "./structures/sticker.js";
 import { Scheduler, type StoredTask, type TaskInfo, type TaskOptions } from "./tasks/scheduler.js";
 import { type CommandPermissionsChange, readCommandPermissions } from "./structures/integration.js";
 import { type Simulation, testMode } from "./test-mode.js";
 import { Waiters, type WaitOptions } from "./waiters.js";
 
+/** The most messages Discord returns at once. */
+const MESSAGE_PAGE = 100;
 /** The most members Discord looks up at once. */
 const MEMBER_BATCH = 100;
 /** The type of the command that opens an Activity. */
@@ -704,12 +709,26 @@ export class Client extends EventEmitter<ClientEvents> {
     return new Message(this, await this.rest.get(`/channels/${segment(channelId)}/messages/${segment(messageId)}`));
   }
 
-  /** Newest first. */
-  async fetchMessages(channelId: string, options: FetchMessagesOptions = {}): Promise<Message[]> {
-    const messages = await this.rest.get<RawMessage[]>(`/channels/${segment(channelId)}/messages`, {
-      query: { ...options },
-    });
-    return messages.map((raw) => new Message(this, raw));
+  /** Newest first, 50 unless you set `limit`. More than 100 take several requests. */
+  async fetchMessages(channelId: string, { limit, before, after, around }: FetchMessagesOptions = {}): Promise<Message[]> {
+    const path = `/channels/${segment(channelId)}/messages`;
+    const load = async (query: RequestOptions["query"]) => (await this.rest.get<RawMessage[]>(path, { query })).map((raw) => new Message(this, raw));
+    if (limit === undefined || limit <= MESSAGE_PAGE) return load({ limit, before, after, around });
+    if (around !== undefined || (before !== undefined && after !== undefined)) {
+      throw new AypaError(`Discord only takes a limit above ${MESSAGE_PAGE} with either "before" or "after"`);
+    }
+    const messages: Message[] = [];
+    while (messages.length < limit) {
+      const size = Math.min(limit - messages.length, MESSAGE_PAGE);
+      // After an ID, Discord sends the messages that come right after it, also with the newest first.
+      const page = await load(after === undefined ? { limit: size, before } : { limit: size, after });
+      if (after === undefined) messages.push(...page);
+      else messages.unshift(...page);
+      if (page.length < size) break;
+      if (after === undefined) before = page.at(-1)!.id;
+      else after = page[0]!.id;
+    }
+    return messages;
   }
 
   /** Deletes any number of messages. Discord refuses this for messages older than two weeks. */
@@ -766,6 +785,29 @@ export class Client extends EventEmitter<ClientEvents> {
   async fetchInvite(invite: string): Promise<Invite> {
     const path = `/invites/${segment(inviteCode(invite))}`;
     return new Invite(this, await this.rest.get<RawInvite>(path, { query: { with_counts: true } }));
+  }
+
+  /** A webhook of a server the bot is in, by ID. Needs the `ManageWebhooks` permission. With its URL, use `new Webhook(url)` instead. */
+  async fetchWebhook(webhookId: string): Promise<Webhook> {
+    return new Webhook(await this.rest.get<RawWebhook>(`/webhooks/${segment(webhookId)}`), this);
+  }
+
+  /**
+   * Where one of your app's Activities runs, and who is in it. The ID comes from the Activity itself. Null if it has
+   * ended, or if there never was one.
+   */
+  async fetchActivity(instanceId: string): Promise<RunningActivity | null> {
+    try {
+      return readActivity(await this.rest.get<RawRunningActivity>(`${await this.#application()}/activity-instances/${segment(instanceId)}`));
+    } catch (error) {
+      if (error instanceof DiscordAPIError && error.status === 404) return null;
+      throw error;
+    }
+  }
+
+  /** For `collectClicks()` of messages and replies. @internal */
+  collectClicks(messageId: string, handler: ClickHandler, options: CollectOptions): Promise<ComponentInteraction[]> {
+    return this.#handlers.collect(messageId, handler, options);
   }
 
   /** Reacts with a unicode emoji ("👍") or a custom one ("name:id"). */

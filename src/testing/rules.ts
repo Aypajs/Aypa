@@ -66,6 +66,8 @@ const OPTION: Limits = { name: [1, 32], description: [1, 100], options: [0, 25],
 export const CHANNEL: Limits = {
   "name": [1, 100],
   "topic": [0, 4096],
+  "bitrate": [8000, 384_000],
+  "default_thread_rate_limit_per_user": [0, 21_600],
   "rate_limit_per_user": [0, 21_600],
   "available_tags": [0, 20],
   "available_tags[].name": [0, 50],

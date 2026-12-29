@@ -47,6 +47,8 @@ export interface StoredMessage {
   raw: RawMessage;
   files: SentFile[];
   deleted: boolean;
+  /** Who reacted, and with what. */
+  reacted?: Set<string>;
   /** Who used the command that this answers. */
   userId?: string;
 }

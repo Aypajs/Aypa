@@ -58,6 +58,9 @@ await member.setNickname("New name");
 await member.kick("Broke the rules");
 await member.ban({ deleteMessageDays: 1, reason: "Spam" });
 
+// Several changes in one request
+await member.edit({ nickname: "New name", roleIds: ["ROLE_ID"], timeoutMinutes: 10 });
+
 // By ID, also for users who are not in the server
 await guild.ban("USER_ID", { reason: "Raid" });
 const ban = await guild.fetchBan("USER_ID"); // null if they are not banned
@@ -65,7 +68,8 @@ if (ban) console.log(ban.reason);
 await guild.unban("USER_ID");
 ```
 
-The reason shows up in the server's audit log.
+The reason shows up in the server's audit log. `roleIds` in `edit()` replaces all roles they have, so use
+[`addRole()`](#roles) to give only one.
 
 ### During a raid
 
@@ -121,7 +125,13 @@ const member = await guild.fetchMember("USER_ID");
 
 await member.addRole("ROLE_ID");
 await member.removeRole("ROLE_ID");
+
+const [highest] = member.roles;
+console.log(highest?.name);
 ```
+
+`member.roles` has the highest role first. `member.boostingSince` is a date if they boost the server, and `member.pending` is `true`
+until they accept its rules.
 
 ## Permissions
 

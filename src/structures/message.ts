@@ -1,5 +1,7 @@
 import type { Client } from "../client.js";
-import { emojiSegment } from "../components/emoji.js";
+import type { ClickHandler, CollectOptions } from "../client/handlers.js";
+import type { AddedReaction } from "../client/events.js";
+import { emojiName, emojiSegment, sameEmoji } from "../components/emoji.js";
 import { AypaError } from "../errors.js";
 import type { ComponentInteraction } from "../interactions/component.js";
 import type { FileUpload } from "../rest/rest.js";
@@ -21,6 +23,7 @@ import { type MediaWarning, mediaWarnings } from "./media.js";
 import { Member } from "./member.js";
 import { type Poll, pollBody, type PollOptions, readPoll } from "./poll.js";
 import { createdAt } from "./snowflake.js";
+import { type MessageSticker, stickerURL } from "./sticker.js";
 import { User } from "./user.js";
 import { type VoiceMessage, voiceMessageParts } from "./voice-message.js";
 import type { WaitOptions } from "../waiters.js";
@@ -32,6 +35,78 @@ const REPLY = 19;
 const NO_PREVIEWS_FLAG = 1 << 2;
 const SILENT_FLAG = 1 << 12;
 const VOICE_FLAG = 1 << 13;
+
+/** By Discord's number. */
+const TYPES = {
+  0: "default",
+  1: "recipientAdd",
+  2: "recipientRemove",
+  3: "call",
+  4: "channelName",
+  5: "channelIcon",
+  6: "pin",
+  7: "join",
+  8: "boost",
+  9: "boostLevel1",
+  10: "boostLevel2",
+  11: "boostLevel3",
+  12: "channelFollow",
+  14: "discoveryLost",
+  15: "discoveryBack",
+  16: "discoveryFirstWarning",
+  17: "discoveryLastWarning",
+  18: "threadCreated",
+  19: "reply",
+  20: "slashCommand",
+  21: "threadStart",
+  22: "inviteReminder",
+  23: "menuCommand",
+  24: "autoMod",
+  25: "roleSubscription",
+  26: "productNeeded",
+  27: "stageStart",
+  28: "stageEnd",
+  29: "stageSpeaker",
+  31: "stageTopic",
+  32: "appSubscription",
+  36: "raidAlertsOn",
+  37: "raidAlertsOff",
+  38: "raidReport",
+  39: "raidFalseAlarm",
+  44: "purchase",
+  46: "pollResult",
+} as const;
+/** What people and bots write themselves. */
+const WRITTEN: readonly unknown[] = ["default", "reply", "slashCommand", "menuCommand"] satisfies MessageType[];
+
+/** What kind of message it is. `"slashCommand"` and `"menuCommand"` are answers to commands. */
+export type MessageType = (typeof TYPES)[keyof typeof TYPES];
+
+/** How often people reacted with one emoji. */
+export interface ReactionCount {
+  /** The same format `react()` takes: a unicode emoji ("👍") or a custom one ("name:id"). */
+  emoji: string;
+  /** All reactions, including super reactions. */
+  count: number;
+  /** Only super reactions. */
+  superCount: number;
+  /** Whether the bot is one of them. */
+  mine: boolean;
+}
+
+/** Who and what a message mentions. */
+export interface Mentions {
+  /** Whether it really notified @everyone or @here. */
+  everyone: boolean;
+  /** The users, and the author of the message that this one replies to if they were notified. */
+  users: User[];
+  /** The same with their server profiles. Empty for messages you send or fetch, because Discord leaves them out. */
+  members: Member[];
+  /** The IDs of the roles. */
+  roleIds: string[];
+  /** The IDs of the channels in the text. */
+  channelIds: string[];
+}
 
 /** In Discord's order. The first one means the same as "dark". */
 const THEME_MODES = [undefined, "dark", "light", "darker", "midnight"] as const;
@@ -72,8 +147,10 @@ export interface MessageOptions {
    * rows of buttons. Replaces `content`, `embeds`, `components`, `poll` and `stickerIds`.
    */
   layout?: RawMessageComponent[];
-  /** Files to upload. When editing, these replace the existing attachments. */
+  /** Files to upload. When editing, these replace the existing attachments, unless `keepFiles` has them. */
   files?: readonly FileUpload[];
+  /** Only for edits: the IDs of the `attachments` that stay. All others are removed. */
+  keepFiles?: readonly string[];
   /** Lets people vote. Cannot be added to or changed in a message that was already sent. */
   poll?: PollOptions;
   /** IDs of up to 3 stickers of the same server. */
@@ -99,7 +176,7 @@ export interface ChannelMessageOptions extends MessageOptions {
 }
 
 export interface FetchMessagesOptions {
-  /** From 1 to 100. Default: 50. */
+  /** How many. More than 100 take several requests, and do not work with `around`. Default: 50. */
   limit?: number;
   /** Only messages sent before this message ID. */
   before?: string;
@@ -110,6 +187,18 @@ export interface FetchMessagesOptions {
 }
 
 export interface MessageClickOptions extends WaitOptions<[click: ComponentInteraction]> {
+  /** Only accept clicks from this user. */
+  userId?: string;
+}
+
+export interface ReactionWaitOptions extends WaitOptions<[reaction: AddedReaction]> {
+  /** Only accept reactions from this user. */
+  userId?: string;
+  /** Only accept this unicode emoji ("👍") or custom one ("name:id"). */
+  emoji?: string;
+}
+
+export interface MessageCollectOptions extends CollectOptions {
   /** Only accept clicks from this user. */
   userId?: string;
 }
@@ -195,6 +284,57 @@ export class Message {
     return this.raw.attachments;
   }
 
+  /** What kind of message it is. Null for kinds that Aypa does not know. Discord's number is in `raw.type`. */
+  get type(): MessageType | null {
+    return TYPES[this.raw.type as keyof typeof TYPES] ?? null;
+  }
+
+  /** Whether Discord wrote it, for example because someone joined or boosted the server. */
+  get system(): boolean {
+    return !WRITTEN.includes(this.type);
+  }
+
+  /** Whether it is pinned in its channel. */
+  get pinned(): boolean {
+    return this.raw.pinned;
+  }
+
+  /** The ID of the webhook that sent it. Null for all others, also for a bot's answers to commands. */
+  get webhookId(): string | null {
+    const { webhook_id: id, application_id: appId } = this.raw;
+    return id && id !== appId ? id : null;
+  }
+
+  /**
+   * How often people reacted with each emoji. This is from when Discord sent the message, so fetch it again for the
+   * numbers of now. `fetchReactions()` tells who it was.
+   */
+  get reactions(): ReactionCount[] {
+    return (this.raw.reactions ?? []).map(({ emoji, count, count_details: details, me, me_burst: superMe }) => ({
+      emoji: emojiName(emoji),
+      count,
+      superCount: details?.burst ?? 0,
+      mine: me || (superMe ?? false),
+    }));
+  }
+
+  /** Who and what it mentions. */
+  get mentions(): Mentions {
+    const { mention_everyone: everyone, mentions = [], mention_roles: roleIds = [], guild_id: guildId } = this.raw;
+    return {
+      everyone: everyone ?? false,
+      users: mentions.map((raw) => new User(raw)),
+      members: mentions.flatMap(({ member, ...user }) => (member && guildId ? new Member(this.#client, guildId, { ...member, user }) : [])),
+      roleIds,
+      channelIds: [...new Set([...this.content.matchAll(/<#(\d+)>/g)].map(([, id]) => id!))],
+    };
+  }
+
+  /** The stickers that were sent with it. */
+  get stickers(): MessageSticker[] {
+    return (this.raw.sticker_items ?? []).map((raw) => ({ id: raw.id, name: raw.name, url: stickerURL(raw) }));
+  }
+
   /** What Discord's own scan found in the images and videos. Can also arrive later, with `messageUpdate`. */
   get mediaWarnings(): MediaWarning[] {
     return [...new Set([...this.attachments, ...this.embeds].flatMap(mediaWarnings))];
@@ -252,6 +392,16 @@ export class Message {
   /** Only works on the bot's own messages. */
   edit(message: string | MessageOptions): Promise<Message> {
     return this.#client.editMessage(this.channelId, this.id, message);
+  }
+
+  /**
+   * Hides the previews of links, or shows them again. Also works on messages of others, which needs the
+   * `ManageMessages` permission.
+   */
+  async hidePreviews(hidden = true): Promise<Message> {
+    const flags = this.raw.flags ?? 0;
+    const body = { flags: hidden ? flags | NO_PREVIEWS_FLAG : flags & ~NO_PREVIEWS_FLAG };
+    return new Message(this.#client, await this.#client.rest.patch<RawMessage>(this.#path, { body }));
   }
 
   /** Deletes the message. */
@@ -338,6 +488,35 @@ export class Message {
     });
   }
 
+  /**
+   * Runs a function for every click on a button or menu of this message, for 60 seconds unless you set `seconds`.
+   * Resolves with all clicks once that is over, or once the function calls `stop()`. The clicks do not reach
+   * handlers from `client.component()`.
+   */
+  collectClicks(handler: ClickHandler, { seconds, userId, filter }: MessageCollectOptions = {}): Promise<ComponentInteraction[]> {
+    return this.#client.collectClicks(this.id, handler, {
+      seconds,
+      filter: (click) => (userId === undefined || click.user.id === userId) && (!filter || filter(click)),
+    });
+  }
+
+  /**
+   * Waits for someone to react to this message. Reactions from bots are ignored. Resolves with undefined if nobody
+   * does within `seconds`, 60 by default. Needs the `guildMessageReactions` or `directMessageReactions` intent.
+   */
+  waitForReaction({ seconds, userId, emoji, filter }: ReactionWaitOptions = {}): Promise<AddedReaction | undefined> {
+    return this.#client.waitFor("reactionAdd", {
+      seconds,
+      filter: (reaction) =>
+        reaction.messageId === this.id &&
+        !this.#client.isMe(reaction.userId) &&
+        !reaction.member?.user.bot &&
+        (userId === undefined || reaction.userId === userId) &&
+        (emoji === undefined || sameEmoji(reaction.emoji, emoji)) &&
+        (!filter || filter(reaction)),
+    });
+  }
+
   get #path(): string {
     return `/channels/${this.channelId}/messages/${this.id}`;
   }
@@ -355,7 +534,8 @@ export function messageBody(
   editing = false,
 ): RawMessageBody {
   const options = typeof message === "string" ? { content: message } : message;
-  const { layout, voice, hidePreviews } = options;
+  const { layout, voice, hidePreviews, keepFiles } = options;
+  if (keepFiles && !editing) throw new AypaError("`keepFiles` is only for edits, because a new message has no files yet");
   if ("theme" in options && options.theme) {
     throw new AypaError("Discord only takes a theme in a new message to a channel, not in edits, webhooks, forum posts or answers to commands");
   }
@@ -389,8 +569,14 @@ export function messageBody(
     message_reference: options.replyTo ? { message_id: options.replyTo } : undefined,
     poll: options.poll && pollBody(options.poll),
     sticker_ids: options.stickerIds,
-    attachments: voice ? [voiceMessageParts(voice).attachment as { id: number; filename: string }] : options.files?.map((file, id) => ({ id, filename: file.name })),
+    attachments: voice ? [voiceMessageParts(voice).attachment as { id: number; filename: string }] : attachmentsOf(options.files, keepFiles),
   };
+}
+
+/** Discord removes the files that are not in this list. */
+function attachmentsOf(files: MessageOptions["files"], kept: readonly string[] | undefined): RawMessageBody["attachments"] {
+  if (!files && !kept) return undefined;
+  return [...(kept ?? []).map((id) => ({ id })), ...(files ?? []).map(({ name }, id) => ({ id, filename: name }))];
 }
 
 /** The body for a new message in a channel, which can have more than others. */

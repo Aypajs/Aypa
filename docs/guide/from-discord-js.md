@@ -75,7 +75,7 @@ Discord's and only sends changes.
 | `StringSelectMenuBuilder` | [`select()`](./components) |
 | `ModalBuilder`, `showModal()` | [`showForm()`, or `askForm()`](./forms) to wait for the answers |
 | `message.awaitMessageComponent()` | [`waitForClick()`](./waiting) |
-| `message.createMessageComponentCollector()` | [`client.component()`](./components), also for messages from before a restart |
+| `message.createMessageComponentCollector()` | [`collectClicks()`](./waiting#many-clicks), or [`client.component()`](./components), also for messages from before a restart |
 | `interaction.isChatInputCommand()` and others | Not needed. Every command, button and form has its own function |
 | Commands in `messageCreate` | [`typed: true`](./typed-commands) |
 
@@ -89,6 +89,9 @@ Discord's and only sends changes.
 | `channel.messages.fetch(id)` | `channel.fetchMessage(id)` |
 | `channel.bulkDelete(messages)` | `channel.deleteMessages(ids)` |
 | `message.fetchReference()` | `message.repliedTo` |
+| `message.awaitReactions()` | [`message.waitForReaction()`](./waiting#reactions) |
+| `message.reactions.cache` | `message.reactions` |
+| `message.mentions.users.first()` | `message.mentions.users[0]` |
 | `channel.awaitMessages()` | `channel.waitForMessage()` |
 | `flags: MessageFlags.SuppressNotifications` | `silent: true` |
 | `flags: MessageFlags.SuppressEmbeds` | `hidePreviews: true` |
@@ -112,6 +115,12 @@ Discord's and only sends changes.
 | `guild.bans.fetch(id)` | `guild.fetchBan(id)` |
 | `client.generateInvite()` | [`client.fetchInviteLink()`](./server-setup#a-link-to-add-it) |
 | `guild.requestChannelInfo()` | [`guild.fetchVoiceInfo()`](./voice#channel-status) |
+| `channel.lockPermissions()` | `channel.syncPermissions()` |
+| `channel.clone()` | [`channel.clone()`](./servers#copies-of-a-channel) |
+| `member.roles.highest` | `member.roles[0]` |
+| `guild.premiumTier` | `guild.boostLevel` |
+| `member.premiumSince` | `member.boostingSince` |
+| `client.fetchWebhook(id)` | `client.fetchWebhook(id)` |
 | `channel.permissionOverwrites.set()` | `channel.edit({ permissionOverwrites })` |
 | `guild.scheduledEvents.create()` | [`guild.createScheduledEvent()`](./server-tools#scheduled-events) |
 | `client.application.edit()` | [`client.editApp()`](./server-setup#who-can-add-your-bot) |

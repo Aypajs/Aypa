@@ -119,7 +119,8 @@ await client.syncCommands();
 | `message.addReaction("👍")` | `message.react("👍")` |
 | `client.getMessage(channelID, id)` | `client.fetchMessage(channelId, id)` |
 | `client.getDMChannel()` and `createMessage()` | `client.sendDirectMessage(userId, …)` |
-| `channel.purge({ limit })` | `channel.fetchMessages()` and [`channel.deleteMessages(ids)`](./messages) |
+| `channel.purge({ limit })` | [`channel.purge({ limit })`](./messages#cleaning-up). `limit` counts what is deleted |
+| `message.mentions`, `message.roleMentions` | `message.mentions.users`, `message.mentions.roleIds` |
 
 ### Servers
 
@@ -132,6 +133,8 @@ await client.syncCommands();
 | `member.addRole(id)` | `member.addRole(id)` |
 | `member.permissions.has("banMembers")` | `member.can("BanMembers")` |
 | `channel.editPermission(id, allow, deny, type)` | [`channel.setPermissions(id, { allow, deny })`](./servers#permissions-in-a-channel) |
+| `guild.editMember(id, { … })` | `member.edit({ … })` |
+| `member.premiumSince` | `member.boostingSince` |
 | `guild.getBan(id)` | `guild.fetchBan(id)` |
 | `channel.permissionsOf(member).has("sendMessages")` | `member.can("SendMessages", channel)` |
 | `client.joinVoiceChannel(id)` and `connection.play()` | [`aypa/voice`](./audio), with `player.play()` |

@@ -35,6 +35,10 @@ await channel.delete();
 `type` can be `"text"` (the default), `"voice"`, `"category"`, `"announcement"`, `"stage"`, `"forum"` or
 `"media"`. `channel.type` uses the same names, and has `"dm"`, `"publicThread"` and a few more.
 
+Voice channels have a `bitrate` in kbit/s and a `videoQuality`: `channel.edit({ bitrate: 96, videoQuality: "720p" })`. Forums have
+[more settings](./forums#defaults-of-a-forum). `channel.edit({ type: "announcement" })` turns a text channel into an announcement channel.
+`channel.url` is a link to the channel, and `category.children` has the channels in a category.
+
 To post what is published in an announcement channel in another channel too, also in another server, let
 that channel follow it. The bot needs the `ManageWebhooks` permission there:
 
@@ -94,6 +98,19 @@ const to = client.channels.get("OTHER_CHANNEL_ID")!;
 
 await to.edit({ permissionOverwrites: from.permissionOverwrites });
 ```
+
+`channel.syncPermissions()` gives a channel the same permissions as its category.
+
+### Copies of a channel
+
+```ts
+const channel = client.channels.get("CHANNEL_ID")!;
+
+const copy = await channel.clone({ name: "support-2" });
+```
+
+The copy has the same settings and permissions, but no messages. What you name is different in the copy. The bot can only copy
+permissions that it has itself.
 
 ### Order of channels
 
@@ -175,7 +192,22 @@ const counts = await guild.fetchRoleMemberCounts();
 console.log(counts.get("ROLE_ID"));
 ```
 
+If your bot [remembers members](./remembering#members), `role.members` has them.
+
+Some roles are not made by people: `role.botId` is the bot that a role belongs to, and `role.isBoosterRole` finds the one for boosters.
+
 To give a role to someone, see [Members and moderation](./moderation#roles).
+
+## Boosts and features
+
+```ts
+const guild = client.guilds.get("SERVER_ID")!;
+
+console.log(`Level ${guild.boostLevel} with ${guild.boostCount} boosts`);
+if (guild.community) console.log("This is a Community server");
+```
+
+`guild.features` has everything that Discord turned on for the server. To change settings, see [Server setup](./server-setup).
 
 ## What Aypa remembers
 

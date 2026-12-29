@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { NEEDED_INTENTS, type ClientEvents } from "../client/events.js";
 import type { Client } from "../client.js";
+import { emojiBody } from "../components/emoji.js";
 import { AypaError, toError } from "../errors.js";
 import type { GatewayPayload, GatewayRequests } from "../gateway/payload.js";
 import { Channel } from "../structures/channel.js";
@@ -266,6 +267,17 @@ export class TestBot {
     const sent = { ...copy(raw), ...(!readable && { content: "", attachments: [] }), ...(!direct && { guild_id: this.guildId, member }) };
     await this.event("MESSAGE_CREATE", sent as GatewayEvents["MESSAGE_CREATE"]);
     return new Message(this.client, sent);
+  }
+
+  /** Someone reacts to a message, with a unicode emoji ("👍") or a custom one ("name:id"). */
+  async react(message: Message | TestMessage, emoji: string, { by: person = this.tester, isSuper = false }: { by?: Member; isSuper?: boolean } = {}): Promise<void> {
+    this.#need("reactionAdd");
+    const by = this.member(person.id);
+    const { raw } = this.#discord.react(message.channelId, message.id, emoji, by.id, isSuper);
+    const guild = this.#discord.channels.get(raw.channel_id)?.guild_id ? { guild_id: this.guildId, member: by.raw } : {};
+    const { id = null, name } = emojiBody(emoji)!;
+    const target = { channel_id: raw.channel_id, message_id: raw.id, message_author_id: raw.author.id, ...guild };
+    await this.event("MESSAGE_REACTION_ADD", { ...target, user_id: by.id, emoji: { id, name: name ?? null }, burst: isSuper });
   }
 
   /** Someone uses a command. Resolves once the bot has answered or is waiting for something, such as a click. */
@@ -628,6 +640,7 @@ export class TestBot {
       channel_id: channel.id,
       locale,
       app_permissions: String(this.#appPermissions),
+      attachment_size_limit: 20 * 1024 * 1024,
       entitlements: [],
       context: direct ? 1 : 0,
       authorizing_integration_owners: direct ? {} : { "0": guildId },

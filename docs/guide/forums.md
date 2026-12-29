@@ -14,6 +14,9 @@ const forum = client.channels.get("FORUM_ID")!;
 await forum.createThread({ name: "A question", message: "How do I start?" });
 ```
 
+`autoArchive` sets after how many minutes without activity a thread is hidden: 60, 1440, 4320 or 10080. With `invitable: false`, only
+moderators can add people to a private thread. You can change both later with `edit()`.
+
 You get a `Channel`, so `send()`, `edit()` and `delete()` work as in any other channel.
 
 ## Forum tags
@@ -61,6 +64,24 @@ client.command({
 ```
 
 `post.edit({ pinned: true })` keeps a post at the top of its forum. Each forum has one such post.
+
+## Defaults of a forum
+
+```ts
+const forum = client.channels.get("FORUM_ID")!;
+
+await forum.edit({
+  defaultReaction: "👍",
+  postOrder: "created",
+  postLayout: "gallery",
+  threadSlowmode: 10,
+  threadAutoArchive: 4320,
+});
+```
+
+`postOrder` is `"activity"` or `"created"`, and `postLayout` is `"list"` or `"gallery"`. `threadSlowmode` and `threadAutoArchive` also work
+in text channels. `threadAutoArchive` is only what people see selected when they start a thread, so your bot still has to set
+`autoArchive` itself.
 
 ## Closing and finding threads
 

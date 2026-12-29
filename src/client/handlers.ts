@@ -11,6 +11,7 @@ import { FormInteraction } from "../interactions/form.js";
 import { ownText } from "../languages.js";
 import type { Message } from "../structures/message.js";
 import type { RawInteraction } from "../types/index.js";
+import type { WaitOptions } from "../waiters.js";
 import type { Emit } from "./events.js";
 
 /** Turns an error into a message for the person who used the command, button or form. */
@@ -57,11 +58,25 @@ export interface CommandRun {
 /** Receives an interaction and, for IDs registered with a "*", the part the "*" stands for. */
 export type InteractionHandler<T> = (interaction: T, rest: string) => unknown;
 
+/** Runs for each click. Call `stop` to end the collecting early. */
+export type ClickHandler = (click: ComponentInteraction, stop: () => void) => unknown;
+
+/** For how long, and which clicks. */
+export interface CollectOptions extends WaitOptions<[click: ComponentInteraction]> {}
+
+interface Collector {
+  accepts(click: ComponentInteraction): boolean;
+  run(click: ComponentInteraction): unknown;
+}
+
 /** The bot's commands and the code for its buttons, menus and forms. */
 export class Handlers {
   readonly commands = new Commands();
   readonly #components = new Map<string, InteractionHandler<ComponentInteraction>>();
   readonly #forms = new Map<string, InteractionHandler<FormInteraction>>();
+  /** By message ID. */
+  readonly #collectors = new Map<string, Set<Collector>>();
+  #lastCollector = 0;
   readonly #client: Client;
   readonly #emit: Emit;
   readonly #report: (error: unknown) => void;
@@ -88,6 +103,28 @@ export class Handlers {
 
   form(id: string, handler: InteractionHandler<FormInteraction>): void {
     register(this.#forms, id, handler);
+  }
+
+  async collect(messageId: string, handler: ClickHandler, { seconds, filter }: CollectOptions): Promise<ComponentInteraction[]> {
+    const { waiters } = this.#client;
+    const clicks: ComponentInteraction[] = [];
+    const key = `collect:${++this.#lastCollector}`;
+    const collector: Collector = {
+      accepts: (click) => !filter || filter(click),
+      run: (click) => {
+        clicks.push(click);
+        return handler(click, () => waiters.offer(key));
+      },
+    };
+    const group = this.#collectors.get(messageId) ?? new Set();
+    this.#collectors.set(messageId, group.add(collector));
+    try {
+      await waiters.wait(key, { seconds });
+      return clicks;
+    } finally {
+      group.delete(collector);
+      if (!group.size) this.#collectors.delete(messageId);
+    }
   }
 
   /** Resolves when the handler is done. `onResponse` is called when the person got the first answer. */
@@ -180,7 +217,10 @@ export class Handlers {
         this.#emit("interactionCreate", interaction);
         // Code that is waiting for this click goes before the registered handlers.
         if (this.#client.waiters.claim(`click:${raw.message.id}`, interaction)) return;
-        return this.#run(() => route(this.#components, interaction), interaction);
+        return this.#run(() => {
+          const collector = [...(this.#collectors.get(raw.message.id) ?? [])].find((one) => one.accepts(interaction));
+          return collector ? collector.run(interaction) : route(this.#components, interaction);
+        }, interaction);
       }
       case 4: {
         const interaction = new AutocompleteInteraction(context, raw);

@@ -27,7 +27,8 @@ for (const invite of await guild.fetchInvites()) {
 }
 ```
 
-`client.fetchInvite("https://discord.gg/CODE")` looks up any invite. The `inviteCreate` and
+`client.fetchInvite("https://discord.gg/CODE")` looks up any invite. Then `invite.guildName`, `memberCount` and `onlineCount`
+tell about its server. The `inviteCreate` and
 `inviteDelete` events need the `guildInvites` intent and the `ManageChannels` permission.
 
 ### For certain people
@@ -55,6 +56,9 @@ const stream = await voice.createInvite({ streamerId: "USER_ID" });
 ```
 
 The person has to be streaming in that channel already.
+
+To see who is in an Activity of your own app, ask with the ID that the Activity gets from Discord:
+`client.fetchActivity("INSTANCE_ID")` has the `userIds`, and is `null` once it has ended.
 
 ## Emojis
 

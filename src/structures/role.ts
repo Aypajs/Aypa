@@ -1,6 +1,7 @@
 import type { Client } from "../client.js";
 import { AypaError } from "../errors.js";
 import type { RawRole } from "../types/index.js";
+import type { Member } from "./member.js";
 import { imageData } from "./image.js";
 import { positionsBody } from "./order.js";
 import { type PermissionInput, resolvePermissions } from "./permissions.js";
@@ -100,6 +101,26 @@ export class Role {
   /** Whether the role belongs to a bot or integration, so it cannot be given to members. */
   get managed(): boolean {
     return this.raw.managed;
+  }
+
+  /** The ID of the bot that this role belongs to. Null for others. */
+  get botId(): string | null {
+    return this.raw.tags?.bot_id ?? null;
+  }
+
+  /** Whether this is the role that everyone gets who boosts the server. */
+  get isBoosterRole(): boolean {
+    // Discord sends null for yes, and leaves it out for no.
+    return this.raw.tags !== undefined && "premium_subscriber" in this.raw.tags;
+  }
+
+  /**
+   * Who has it, of the members that the bot remembers. Empty without `cache: { members: true }`. In large servers,
+   * call `guild.loadMembers()` first. `guild.fetchRoleMemberCounts()` tells how many there are without that.
+   */
+  get members(): Member[] {
+    const members = [...(this.#client.guilds.get(this.guildId)?.members.values() ?? [])];
+    return this.id === this.guildId ? members : members.filter(({ roleIds }) => roleIds.includes(this.id));
   }
 
   /** Changes the role. Only what you name changes. */

@@ -257,7 +257,7 @@ run("members, bans, reactions", {}, async ({ c, log, push }) => {
   await push("MESSAGE_REACTION_REMOVE", { ...r, emoji: { id: "12", name: "yes" } });
   assert.equal(log[5][1].emoji, "👍");
   assert.equal(log[5][1].member.id, JOE);
-  assert.deepEqual(log[6][1], { userId: JOE, channelId: CH, messageId: "5", guildId: G, emoji: "yes:12" });
+  assert.deepEqual(log[6][1], { userId: JOE, channelId: CH, messageId: "5", guildId: G, emoji: "yes:12", isSuper: false });
 });
 run("permissions and ranks", {}, async ({ c, push }) => {
   await c.connect();

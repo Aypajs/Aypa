@@ -3,6 +3,10 @@ import { createdAt } from "./snowflake.js";
 
 const CDN = "https://cdn.discordapp.com";
 
+export function decorationURL(decoration: { asset: string } | null | undefined): string | null {
+  return decoration ? `${CDN}/avatar-decoration-presets/${decoration.asset}.png` : null;
+}
+
 /** The short text next to someone's name, which stands for a server they are in. */
 export interface ServerTag {
   /** Up to 4 characters. */
@@ -65,6 +69,11 @@ export class User {
     const index =
       discriminator && discriminator !== "0" ? Number(discriminator) % 5 : Number((BigInt(id) >> 22n) % 6n);
     return `${CDN}/embed/avatars/${index}.png`;
+  }
+
+  /** The picture around their avatar. Null if there is none. */
+  get avatarDecorationURL(): string | null {
+    return decorationURL(this.raw.avatar_decoration_data);
   }
 
   /** Null if there is no banner, and for users who were not fetched with `client.fetchUser()`. */

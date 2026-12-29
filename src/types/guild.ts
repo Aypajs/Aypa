@@ -367,6 +367,17 @@ export interface RawInvite {
   created_at?: string;
 }
 
+/** An Activity that is running. */
+export interface RawRunningActivity {
+  application_id: string;
+  instance_id: string;
+  launch_id: string;
+  /** "gc" for a channel in a server, "pc" for direct messages and group chats. */
+  location: { id: string; kind: string; channel_id: string; guild_id?: string | null };
+  /** User IDs. */
+  users: string[];
+}
+
 /** The app of a bot, as its owner sees it. */
 export interface RawApp {
   id: string;

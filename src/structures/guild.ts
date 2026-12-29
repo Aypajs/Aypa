@@ -66,7 +66,7 @@ const BAN_BATCH = 200;
 const NOBODY_BANNED = 500000;
 /** Discord's error code for a server that never set up its welcome screen. */
 const NO_WELCOME_SCREEN = 10069;
-
+const COMMUNITY = "COMMUNITY";
 
 /** From Discord's least to its most strict setting. */
 const VERIFICATION_LEVELS = ["none", "low", "medium", "high", "highest"] as const;
@@ -136,6 +136,13 @@ export interface EditGuildOptions {
   alertsChannelId?: string | null;
   /** Community servers only: the main language. */
   locale?: Locale;
+  /** Shows everyone how many boosts are missing for the next level. */
+  boostBar?: boolean;
+  /**
+   * Turns Community on or off. Needs the `Administrator` permission. Discord only turns it on for servers with a
+   * `rulesChannelId` and an `updatesChannelId`, which can be in the same call.
+   */
+  community?: boolean;
   /** Shown in the server's audit log. */
   reason?: string;
 }
@@ -267,6 +274,37 @@ export class Guild {
     return banner && `https://cdn.discordapp.com/banners/${id}/${banner}.${banner.startsWith("a_") ? "gif" : "png"}`;
   }
 
+  /** The picture behind invites. Null if there is none. */
+  get inviteBackgroundURL(): string | null {
+    const { id, splash } = this.raw;
+    return splash && `https://cdn.discordapp.com/splashes/${id}/${splash}.png`;
+  }
+
+  /** From 0 to 3. Higher levels allow better sound, larger files and more emojis. */
+  get boostLevel(): number {
+    return this.raw.premium_tier;
+  }
+
+  /** How many boosts the server has. */
+  get boostCount(): number {
+    return this.raw.premium_subscription_count ?? 0;
+  }
+
+  /** What Discord turned on for this server, with [Discord's names](https://docs.discord.com/developers/resources/guild#guild-object-guild-features), such as "ANIMATED_ICON". */
+  get features(): string[] {
+    return this.raw.features;
+  }
+
+  /** Whether it is a Community server, which has a welcome screen, onboarding and stage channels. */
+  get community(): boolean {
+    return this.features.includes(COMMUNITY);
+  }
+
+  /** The server's own invite code, as in `discord.gg/code`. Null if it has none. `fetchVanityInvite()` tells how often it was used. */
+  get vanityCode(): string | null {
+    return this.raw.vanity_url_code;
+  }
+
   /** The main language of the server, such as "en-US". Only Community servers can change it. */
   get locale(): string {
     return this.raw.preferred_locale;
@@ -304,8 +342,16 @@ export class Guild {
 
   /** Changes the server. Only what you name changes. */
   async edit(options: EditGuildOptions): Promise<Guild> {
+    const { community } = options;
+    let features: string[] | undefined;
+    if (community !== undefined) {
+      // Discord replaces the whole list, and this object may be from before the last change.
+      const now = await this.#client.rest.get<RawGuild>(`/guilds/${this.id}`);
+      features = now.features.filter((feature) => feature !== COMMUNITY);
+      if (community) features.push(COMMUNITY);
+    }
     const raw = await this.#client.rest.patch<RawGuild>(`/guilds/${this.id}`, {
-      body: guildBody(options),
+      body: { ...guildBody(options), features },
       reason: options.reason,
     });
     return new Guild(this.#client, raw, this.channels, this.memberCount, this.voiceStates);
@@ -630,6 +676,27 @@ export class Guild {
     await this.#client.rest.delete(`/guilds/${this.id}/integrations/${segment(integrationId)}`, { reason });
   }
 
+  /** Asks Discord for one role, for when `roles` may be out of date. */
+  async fetchRole(roleId: string): Promise<Role> {
+    return new Role(this.#client, this.id, await this.#client.rest.get<RawRole>(`/guilds/${this.id}/roles/${segment(roleId)}`));
+  }
+
+  /** Asks Discord for one emoji. */
+  async fetchEmoji(emojiId: string): Promise<Emoji> {
+    return new Emoji(this.#client, this.id, await this.#client.rest.get<RawEmoji>(`/guilds/${this.id}/emojis/${segment(emojiId)}`));
+  }
+
+  /** Asks Discord for one sticker. */
+  async fetchSticker(stickerId: string): Promise<Sticker> {
+    return new Sticker(this.#client, this.id, await this.#client.rest.get<RawSticker>(`/guilds/${this.id}/stickers/${segment(stickerId)}`));
+  }
+
+  /** Asks Discord for one event, also if it is running or has ended. */
+  async fetchScheduledEvent(eventId: string): Promise<ScheduledEvent> {
+    const raw = await this.#client.rest.get<RawScheduledEvent>(`/guilds/${this.id}/scheduled-events/${segment(eventId)}`, { query: { with_user_count: true } });
+    return new ScheduledEvent(this.#client, raw);
+  }
+
   /** Asks Discord for the emojis, for when `emojis` may be out of date. */
   async fetchEmojis(): Promise<Emoji[]> {
     const emojis = await this.#client.rest.get<RawEmoji[]>(`/guilds/${this.id}/emojis`);
@@ -761,6 +828,7 @@ function guildBody(options: EditGuildOptions): object {
     public_updates_channel_id: options.updatesChannelId,
     safety_alerts_channel_id: options.alertsChannelId,
     preferred_locale: options.locale,
+    premium_progress_bar_enabled: options.boostBar,
   };
 }
 

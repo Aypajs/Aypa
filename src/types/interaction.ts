@@ -83,6 +83,8 @@ interface RawInteractionBase {
   locale: string;
   guild_locale?: string;
   app_permissions: string;
+  /** How large a file can be here, in bytes. */
+  attachment_size_limit?: number;
   /** What the person or the server bought from the bot. */
   entitlements?: RawEntitlement[];
   /** 0 in a server, 1 in the bot's direct messages, 2 in other direct messages and group chats. */

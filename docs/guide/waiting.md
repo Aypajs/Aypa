@@ -98,6 +98,43 @@ command can answer. Set `anyone: true` to accept everyone.
 Answer the click you get, for example with `update()`, or Discord shows the user an error. A click
 that you waited for does not go to your `client.component()` handlers. Other clicks still do.
 
+### Many clicks
+
+`collectClicks()` runs a function for every click, also if several people click at the same time:
+
+```ts
+import { button, row } from "aypa";
+
+client.command({
+  name: "join",
+  description: "Who wants to play?",
+  async run(interaction) {
+    const components = [row(button({ id: "join", label: "Join" }), button({ id: "start", label: "Start" }))];
+    await interaction.reply({ content: "Who wants to play?", components });
+
+    const players = new Set<string>();
+    await interaction.collectClicks(
+      async (click, stop) => {
+        if (click.customId === "start") {
+          await click.deferUpdate();
+          return stop();
+        }
+        players.add(click.user.id);
+        await click.reply({ content: "You are in!", ephemeral: true });
+      },
+      { anyone: true, seconds: 120 },
+    );
+    await interaction.editReply({ content: `${players.size} people play.`, components: [] });
+  },
+});
+```
+
+It ends after `seconds`, 60 by default, or when you call `stop()`. Then you get a list of all clicks. Without `anyone`, only the person
+who used the command counts. `message.collectClicks()` does the same for any message, and accepts everyone unless you set `userId`.
+
+If your function fails, the person gets a short reply and the error goes to [`error`](./errors), as with other buttons. The
+collecting goes on.
+
 An interaction can be edited for 15 minutes. After that, `editReply()` fails.
 
 ## Messages
@@ -122,6 +159,19 @@ Messages from bots never count.
 
 This needs the `guildMessages` intent, and `messageContent` to read what people write. The channel
 has to be [remembered](./servers#what-aypa-remembers), which is not the case in direct messages.
+
+## Reactions
+
+```ts
+const message = await client.sendMessage("CHANNEL_ID", "Ready?");
+await message.react("👍");
+
+const reaction = await message.waitForReaction({ emoji: "👍", seconds: 120 });
+if (reaction) await message.reply(`<@${reaction.userId}> is ready!`);
+```
+
+Leave out `emoji` to accept all of them, and set `userId` to wait for one person. Reactions from bots never count. This needs the
+`guildMessageReactions` intent, or `directMessageReactions` in direct messages.
 
 ## Forms
 

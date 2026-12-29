@@ -87,7 +87,7 @@ export const POST = (request: Request) => client.handleRequest(request);
 - **Hosts that stop after the answer:** the response goes out as soon as the person has a first answer,
   which can be before your handler is done. If your host has a `waitUntil` function, pass it on:
   `client.handleRequest(request, { waitUntil })`.
-- **Waiting needs one running program.** [`pages()`, `confirm()`, `askForm()` and `waitForClick()`](./waiting)
+- **Waiting needs one running program.** [`pages()`, `confirm()`, `askForm()`, `waitForClick()` and `collectClicks()`](./waiting)
   remember what they wait for in memory. If your host starts a new copy for every request, use
   [`client.component()`](./components#handling-presses) and `client.form()` instead.
 

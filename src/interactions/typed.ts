@@ -3,9 +3,8 @@ import type { FileUpload } from "../rest/rest.js";
 import { filesOf, Message } from "../structures/message.js";
 import type { Purchase } from "../structures/shop.js";
 import type { RawCommandInteraction, RawMessage, RawMessageBody } from "../types/index.js";
-import type { ClickOptions, EditOptions, InteractionContext, ReplyOptions } from "./base.js";
+import type { EditOptions, InteractionContext, ReplyOptions } from "./base.js";
 import { CommandInteraction } from "./command.js";
-import type { ComponentInteraction } from "./component.js";
 
 const EPHEMERAL = 1 << 6;
 const MESSAGE = 4;
@@ -58,9 +57,10 @@ export class TypedInteraction extends CommandInteraction {
     return this.wrap(raw);
   }
 
-  override async waitForClick(options?: ClickOptions): Promise<ComponentInteraction | undefined> {
+  /** @internal */
+  protected override async replyToClick(): Promise<string> {
     if (this.responded && !this.replyId) throw new AypaError("There is no reply to click on yet. Use editReply() first");
-    return super.waitForClick(options);
+    return super.replyToClick();
   }
 
   /** Deletes the reply. */
