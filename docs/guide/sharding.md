@@ -10,7 +10,7 @@ a long time:
 | One processor core is busy all the time | Start [several processes](#several-processes) |
 | It needs too much memory | [Remember less](#less-memory) |
 
-In [our measurements](#measurements), a bot in 1,000 servers needed 39 MB for them and could receive about 20,000 messages
+In [our measurements](#measurements), a bot in 1,000 servers needed 41 MB for them and could receive about 20,000 messages
 per second. What your own code does with them usually takes much longer.
 
 ## Several connections
@@ -246,12 +246,12 @@ Node.js 22. Real numbers depend on your servers and computer:
 
 | Setting | Memory for the servers | Processor time per message | Traffic per message |
 | --- | --- | --- | --- |
-| Default | 39 MB | 0.05 ms | 780 bytes |
-| Without emojis, stickers and threads | 31 MB | 0.05 ms | 780 bytes |
+| Default | 41 MB | 0.05 ms | 780 bytes |
+| Without emojis, stickers and threads | 33 MB | 0.05 ms | 780 bytes |
 | `cache: false` | 9 MB | 0.04 ms | 780 bytes |
-| All members | 71 MB | 0.05 ms | 780 bytes |
-| 10 members per server | 46 MB | 0.05 ms | 780 bytes |
-| `compress: true` | 39 MB | 0.13 ms | 90 bytes |
+| All members | 73 MB | 0.05 ms | 780 bytes |
+| 10 members per server | 48 MB | 0.05 ms | 780 bytes |
+| `compress: true` | 41 MB | 0.13 ms | 90 bytes |
 
 The made-up messages here are very similar, so real ones compress less. You can repeat this with `yarn bench` in
 [Aypa's repository](https://github.com/Aypajs/Aypa).
