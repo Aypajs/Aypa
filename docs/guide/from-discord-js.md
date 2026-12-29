@@ -56,6 +56,7 @@ Discord's and only sends changes.
 | `client.once("clientReady", …)` | The code after `await client.connect()` |
 | `REST` and `Routes.applicationCommands()` | `client.syncCommands()` |
 | `ShardingManager` | [Built in](./sharding), and `startProcesses()` for several processes |
+| `guild.shard.send(payload)` | [The same](./sharding#sending-something-over-a-connection) |
 | `shard.broadcastEval()` | [`client.processes.ask()`](./sharding#asking-the-other-processes) |
 | `client.ws.ping` | `client.latency` |
 | `client.user.setPresence()` | `client.setStatus()` |

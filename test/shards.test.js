@@ -236,3 +236,38 @@ run(
     assert.ok(waiting[1].at === times[1]);
   },
 );
+run("guild.shard sends over the connection of its server", { shards: 2 }, async ({ s, c }) => {
+  const { shard } = c.guilds.get(gid(1));
+  assert.equal(shard.id, 1);
+  assert.equal(shard.state, "ready");
+  const d = { guild_id: gid(1), fields: ["status"] };
+  await shard.send({ op: 43, d });
+  const got = (id, op) => by(s, id).got.filter((p) => p.op === op);
+  await until(() => got(1, 43).length === 1);
+  assert.deepEqual(got(1, 43)[0].d, d);
+  assert.equal(got(0, 43).length, 0);
+
+  // A status is only for this connection, and comes back with a new session.
+  await shard.send({ op: 3, d: { since: null, activities: [], status: "idle", afk: false } });
+  await until(() => got(1, 3).length === 1);
+  assert.equal(got(0, 3).length, 0);
+
+  // The connection is gone, so nothing is sent. Afterwards the same object works again.
+  by(s, 1).ws.terminate();
+  await until(() => c.guilds.get(gid(1)).shard.state === "reconnecting");
+  await assert.rejects(shard.send({ op: 43, d }), /not connected to Discord right now/);
+  c.close();
+  assert.throws(() => c.guilds.get(gid(1)).shard, /not connected/);
+});
+run("guild.shard waits for Discord's limit instead of losing the connection", {}, async ({ s, c, log }) => {
+  const { shard } = c.guilds.get(gid(0));
+  let sent = 0;
+  const all = Array.from({ length: 105 }, () => shard.send({ op: 43, d: { guild_id: gid(0), fields: ["status"] } }).then(() => sent++));
+  const lost = Promise.allSettled(all);
+  await until(() => s.conns[0].got.filter((p) => p.op === 43).length === 100);
+  assert.equal(sent, 100);
+  // The rest fails with the connection, and does not wait forever.
+  c.close();
+  assert.equal((await lost).filter(({ status }) => status === "rejected").length, 5);
+  assert.equal(log.length, 0);
+});

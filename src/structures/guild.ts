@@ -1,5 +1,6 @@
 import type { Client } from "../client.js";
 import { AypaError, DiscordAPIError } from "../errors.js";
+import type { GuildShard } from "../gateway/shards.js";
 import { segment } from "../rest/route.js";
 import type { Locale } from "../commands/registry.js";
 import type {
@@ -191,6 +192,11 @@ export class Guild {
   /** Everyone who is online, by user ID. Empty without `cache: { presences: true }`. */
   get presences(): ReadonlyMap<string, Presence> {
     return this.#client.cache.presencesOf(this.id);
+  }
+
+  /** The connection that this server belongs to, to see how it is doing and to send something over it. */
+  get shard(): GuildShard {
+    return this.#client.shardOf(this.id);
   }
 
   /** The ID of the server. */

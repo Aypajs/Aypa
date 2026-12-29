@@ -56,7 +56,7 @@ test("all members, in several parts", async (t) => {
   const { guild, asked, answer } = await start(t);
   const loading = guild.loadMembers();
   await until(() => asked().length);
-  assert.deepEqual(asked()[0], { guild_id: G, query: "", limit: 0, presences: false, nonce: "1" });
+  assert.deepEqual(asked()[0], { guild_id: G, query: "", limit: 0, presences: false, nonce: "aypa-1" });
   answer(asked()[0], [1, 2], 0, 2);
   answer({ guild_id: G, nonce: "other" }, [9]);
   answer(asked()[0], [3], 1, 2);
@@ -99,7 +99,7 @@ test("asks again after Discord's limit", async (t) => {
   const { guild, asked, answer, connection } = await start(t);
   const loading = guild.loadMembers();
   await until(() => asked().length);
-  connection.send(0, { opcode: 8, retry_after: 0.05, meta: { guild_id: G, nonce: "1" } }, 5, "RATE_LIMITED");
+  connection.send(0, { opcode: 8, retry_after: 0.05, meta: { guild_id: G, nonce: "aypa-1" } }, 5, "RATE_LIMITED");
   await until(() => asked().length === 2);
   answer(asked()[1], [1]);
   assert.equal((await loading).length, 1);

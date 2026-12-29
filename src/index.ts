@@ -80,7 +80,8 @@ export { AypaError, CooldownError, DiscordAPIError, GatewayError, RateLimitError
 export type { DisconnectInfo } from "./gateway/gateway.js";
 export { type ImageOptions, imageURL, time, type TimeStyle } from "./format.js";
 export { Intents, type IntentName } from "./gateway/intents.js";
-export type { Connection, ShardOptions } from "./gateway/shards.js";
+export type { GatewayPayload, GatewayRequests } from "./gateway/payload.js";
+export type { Connection, GuildShard, ShardOptions } from "./gateway/shards.js";
 export type { StatusOptions } from "./gateway/status.js";
 export {
   AutocompleteInteraction,

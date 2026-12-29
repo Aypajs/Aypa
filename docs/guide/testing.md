@@ -132,6 +132,8 @@ const [ban] = bot.requestsTo("PUT", "/guilds/*/bans/*");
 console.log(ban?.reason);
 ```
 
+`bot.payloads` has what the bot sent with [`guild.shard.send()`](./sharding#sending-something-over-a-connection).
+
 `*` stands for any ID. `bot.clear()` forgets the messages and requests so far, for example before each test.
 
 The imitation knows messages, channels, threads, roles, members and bans. For anything else, the test fails and names the

@@ -87,6 +87,7 @@ await client.syncCommands();
 | `maxShards: "auto"` | [Automatic](./sharding), and `startProcesses()` for several processes |
 | `messageLimit: 100` | `cache: { messages: 100 }` |
 | `disableEvents` | Leave out the [intent](./events) |
+| `guild.shard.sendWS(op, data)` | [`guild.shard.send({ op, d })`](./sharding#sending-something-over-a-connection) |
 | `rawWS` event | `raw` event |
 
 ### Commands and clicks

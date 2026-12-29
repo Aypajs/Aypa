@@ -14,7 +14,8 @@ import { doctorMode } from "./doctor/mode.js";
 import { AypaError, toError } from "./errors.js";
 import { type IntentName, Intents, resolveIntents } from "./gateway/intents.js";
 import { MemberRequests, REQUEST_MEMBERS } from "./gateway/members.js";
-import { type Connection, type Shard, type ShardOptions, Shards } from "./gateway/shards.js";
+import { checkPayload } from "./gateway/payload.js";
+import { type Connection, type GuildShard, type Shard, type ShardOptions, Shards } from "./gateway/shards.js";
 import { presenceBody, type StatusOptions } from "./gateway/status.js";
 import type { ComponentInteraction } from "./interactions/component.js";
 import type { FormInteraction } from "./interactions/form.js";
@@ -777,6 +778,21 @@ export class Client extends EventEmitter<ClientEvents> {
       members.push(...(await this.#members.load(guildId, { user_ids: ids.slice(i, i + MEMBER_BATCH), presences })));
     }
     return members;
+  }
+
+  /** For `guild.shard`. @internal */
+  shardOf(guildId: string): GuildShard {
+    const simulation = this.#simulation;
+    if (!simulation) return this.#shards.of(guildId);
+    return {
+      id: 0,
+      state: "ready",
+      latency: 0,
+      send: async (payload) => {
+        checkPayload(payload);
+        simulation.send(payload);
+      },
+    };
   }
 
   /** Asks Discord to change the bot's voice channel in a server. @internal */

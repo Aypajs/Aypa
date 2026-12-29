@@ -29,7 +29,8 @@ export class MemberRequests {
   }
 
   load(guildId: string, body: object): Promise<Member[]> {
-    const nonce = String(++this.#count);
+    // Different from what bots use in `guild.shard.send()`.
+    const nonce = `aypa-${++this.#count}`;
     return new Promise((resolve, reject) => {
       const send = async () => {
         try {

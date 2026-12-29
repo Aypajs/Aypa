@@ -2,6 +2,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { NEEDED_INTENTS, type ClientEvents } from "../client/events.js";
 import type { Client } from "../client.js";
 import { AypaError, toError } from "../errors.js";
+import type { GatewayPayload, GatewayRequests } from "../gateway/payload.js";
 import { Channel } from "../structures/channel.js";
 import { type ChannelType, channelTypeNumber } from "../structures/channel-type.js";
 import { Member } from "../structures/member.js";
@@ -130,6 +131,7 @@ export class TestBot {
   readonly client: Client;
   readonly #access: ClientAccess;
   readonly #discord: FakeDiscord;
+  readonly #payloads: GatewayPayload[] = [];
   readonly #jobs = new Set<Job>();
   readonly #current = new AsyncLocalStorage<Job>();
   readonly #errors: Error[] = [];
@@ -404,8 +406,14 @@ export class TestBot {
     return this.requests.filter((request) => request.method === method && matches.test(request.path));
   }
 
+  /** What the bot sent with `guild.shard.send()`, the oldest first. For Discord's answer, use `bot.event()`. Members are answered by themselves. */
+  get payloads(): readonly GatewayPayload[] {
+    return this.#payloads;
+  }
+
   /** Forgets the messages and requests so far, for the next test. The server and its people stay. */
   clear(): void {
+    this.#payloads.length = 0;
     this.#discord.requests.length = 0;
     this.#discord.messages.clear();
     this.#discord.replies.clear();
@@ -524,6 +532,14 @@ export class TestBot {
     const chunk = { guild_id: guildId, members, chunk_index: 0, chunk_count: 1, nonce };
     // Discord answers later, never before the request has ended.
     soon(() => this.#receive("GUILD_MEMBERS_CHUNK", chunk as GatewayEvents["GUILD_MEMBERS_CHUNK"]));
+  }
+
+  /** @internal */
+  send(payload: GatewayPayload): void {
+    this.#payloads.push(copy(payload));
+    if (payload.op !== 8) return;
+    const { guild_id: guildId, user_ids: ids, ...rest } = payload.d as GatewayRequests[8] & { user_ids?: string | string[] };
+    this.sendMembers(guildId, { ...rest, user_ids: typeof ids === "string" ? [ids] : ids });
   }
 
   #receive<T extends keyof GatewayEvents>(t: T, d: GatewayEvents[T]): void {

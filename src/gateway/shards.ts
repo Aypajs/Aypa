@@ -4,6 +4,7 @@ import type { Rest } from "../rest/rest.js";
 import type { GatewayPacket } from "../types/index.js";
 import { type DisconnectInfo, Gateway } from "./gateway.js";
 import { loginLimitError, Logins } from "./logins.js";
+import { checkPayload, type GatewayPayload, UPDATE_PRESENCE } from "./payload.js";
 import type { Presence } from "./status.js";
 
 /**
@@ -29,6 +30,16 @@ export interface Connection {
   latency: number | undefined;
   /** How many of the bot's servers it covers. */
   guildCount: number;
+}
+
+/** The connection that a server belongs to. */
+export interface GuildShard extends Omit<Connection, "guildCount"> {
+  /**
+   * Sends something to Discord over this connection, for what Aypa has no method for. It waits its turn if the bot
+   * sends a lot, and resolves when it was sent. Discord's answer arrives as a `raw` event. Fails while the bot is
+   * not connected, and if Discord would close the connection because of it.
+   */
+  send<Op extends number>(payload: GatewayPayload<Op>): Promise<void>;
 }
 
 export interface ShardHandlers {
@@ -125,9 +136,31 @@ export class Shards {
 
   /** Sends a request about a server over the connection that has it. See `Gateway.request()`. */
   request(guildId: string, op: number, d: unknown): Promise<boolean> {
+    return this.#find(guildId).request(op, d);
+  }
+
+  /** The connection of a server. */
+  of(guildId: string): GuildShard {
+    const { shard, state, latency } = this.#find(guildId);
+    return {
+      id: shard.id,
+      state,
+      latency,
+      send: async (payload) => {
+        checkPayload(payload);
+        // Looked up again, because the bot may have connected anew since.
+        const gateway = this.#find(guildId);
+        // Discord ignores status changes that come too fast and forgets them after a reconnect, which this takes care of.
+        if (payload.op === UPDATE_PRESENCE) return gateway.setPresence(payload.d as Presence);
+        if (!(await gateway.request(payload.op, payload.d))) throw new AypaError("The connection to Discord was lost before this was sent");
+      },
+    };
+  }
+
+  #find(guildId: string): Gateway {
     const gateway = this.#gateways.find(({ shard }) => shardOf(guildId, shard.total) === shard.id);
     if (!gateway) throw new AypaError("The bot is not connected to Discord");
-    return gateway.request(op, d);
+    return gateway;
   }
 
   #create(shard: Shard, run: { connecting: boolean; error?: Error }): Gateway {

@@ -65,6 +65,44 @@ client.on("disconnect", ({ shard, reason, reconnecting }) => {
 });
 ```
 
+## Sending something over a connection
+
+`guild.shard` is the connection that a server belongs to. Its `send()` takes anything that Discord
+[accepts there](https://docs.discord.com/developers/events/gateway-events#send-events), exactly as Discord describes it. This one asks
+since when people are in the voice channels:
+
+```ts
+const guild = client.guilds.get("SERVER_ID")!;
+
+// Start to wait first, so that the answer cannot be missed.
+const answer = client.waitFor("raw", {
+  seconds: 10,
+  filter: (packet) => packet.t === "CHANNEL_INFO" && packet.d.guild_id === guild.id,
+});
+await guild.shard.send({ op: 43, d: { guild_id: guild.id, fields: ["voice_start_time"] } });
+
+const packet = await answer;
+if (packet?.t === "CHANNEL_INFO") console.log(packet.d.channels);
+```
+
+| `op` | What it does | Discord's answer | Easier with |
+| --- | --- | --- | --- |
+| `3` | Changes the bot's status for the servers of this connection | | [`client.setStatus()`](./status), for all servers |
+| `4` | Joins, moves or leaves a voice channel | `VOICE_STATE_UPDATE` | [`channel.joinVoice()`](./voice) |
+| `8` | Asks for members | `GUILD_MEMBERS_CHUNK` | [`guild.loadMembers()`](./servers) |
+| `31` | Asks for the sounds of servers | `SOUNDBOARD_SOUNDS` | |
+| `43` | Asks for the status and start time of voice channels | `CHANNEL_INFO` | |
+
+- It resolves when it was sent, and not when Discord has answered. If Discord wants you to wait longer, it answers with `RATE_LIMITED`.
+- Discord disconnects bots that send more than 120 times in a minute. Aypa makes the rest wait, together with what it sends itself.
+- It fails while the connection is lost, and if Discord would close the connection because of it: for more than 4096 bytes, and for logging
+  in, resuming and heartbeats, which Aypa does.
+- A server only gets answers over its own connection, so use the `shard` of the server that you ask about.
+
+`guild.shard` also has the `id`, `state` and `latency` from the moment when you read it.
+
+## If a connection fails
+
 If one connection fails in a way that cannot be fixed, such as a token that was reset, all of them close and you get an
 `error`.
 

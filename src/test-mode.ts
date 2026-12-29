@@ -1,4 +1,5 @@
 import type { Client } from "./client.js";
+import type { GatewayPayload } from "./gateway/payload.js";
 import type { Method, RequestOptions } from "./rest/rest.js";
 import type { GatewayPacket, RawInteraction } from "./types/index.js";
 
@@ -10,6 +11,8 @@ export interface Simulation {
   track(name: string, run: () => Promise<void>): Promise<void>;
   /** Answers a request for members with an event. */
   sendMembers(guildId: string, body: object): void;
+  /** Takes what the bot sends with `guild.shard.send()`. */
+  send(payload: GatewayPayload): void;
 }
 
 /** How a simulation reaches into its client. */
