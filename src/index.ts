@@ -128,6 +128,7 @@ export {
   type ThreadOptions,
   type VoiceStatusChange,
 } from "./structures/channel.js";
+export type { App, EditAppOptions, InstallSettings } from "./structures/app.js";
 export { AppEmoji, Emoji, type EditEmojiOptions, type EmojiChange, type EmojiOptions } from "./structures/emoji.js";
 export {
   Guild,
@@ -149,9 +150,11 @@ export { Member, type BanOptions, type TimeoutOptions } from "./structures/membe
 export {
   Message,
   type AllowedMentions,
+  type ChannelMessageOptions,
   type FetchMessagesOptions,
   type MessageClickOptions,
   type MessageOptions,
+  type MessageTheme,
 } from "./structures/message.js";
 export { Permissions, type PermissionInput, type PermissionName } from "./structures/permissions.js";
 export type { Poll, PollAnswer, PollOptions } from "./structures/poll.js";
@@ -187,7 +190,8 @@ export type {
   WelcomeScreen,
 } from "./structures/welcome.js";
 export { Template, type TemplateOptions } from "./structures/template.js";
-export { User } from "./structures/user.js";
+export { type ServerTag, User } from "./structures/user.js";
+export type { VoiceMessage } from "./structures/voice-message.js";
 export { VoiceState, type VoiceChange } from "./structures/voice.js";
 export {
   Webhook,

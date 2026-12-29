@@ -12,6 +12,8 @@ export interface RawUser {
   accent_color?: number | null;
   public_flags?: number;
   avatar_decoration_data?: { asset: string; sku_id: string } | null;
+  /** The server whose tag they show. */
+  primary_guild?: { identity_guild_id: string | null; identity_enabled: boolean | null; tag: string | null; badge: string | null } | null;
 }
 
 /** A member as sent alongside a user, for example with a message. */

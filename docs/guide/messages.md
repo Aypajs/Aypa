@@ -23,6 +23,42 @@ To arrange text, images and buttons yourself, use a [layout](./layouts) instead 
 `embeds`. There are also [polls](./polls), and `stickerIds` takes the IDs of up to three stickers of the
 server.
 
+### Without a sound or a preview
+
+```ts
+await client.sendMessage("CHANNEL_ID", { content: "The backup is done.", silent: true });
+await client.sendMessage("CHANNEL_ID", { content: "https://github.com/Aypajs/Aypa", hidePreviews: true });
+```
+
+`silent` sends no notification to people's phones. `hidePreviews` leaves out the box that Discord shows below links. You can
+hide it later too, with `message.edit({ hidePreviews: true })`.
+
+### Voice messages
+
+```ts
+import { readFile } from "node:fs/promises";
+
+await client.sendMessage("CHANNEL_ID", { voice: { data: await readFile("hello.ogg") } });
+```
+
+People see it like one recorded with the microphone button. Use an OGG file with Opus audio. With `ffmpeg`, you make one with
+`ffmpeg -i hello.mp3 -c:a libopus hello.ogg`. `loudness` takes numbers from 0 to 1 for the picture of the sound.
+
+A voice message has no text or embeds. In a server, the bot needs the `SendVoiceMessages` permission.
+
+### Color themes
+
+Share colors for Discord itself, which people can try out and use:
+
+```ts
+await client.sendMessage("CHANNEL_ID", {
+  content: "Our colors for the winter:",
+  theme: { colors: [0x5865f2, 0xeb459e], angle: 45, strength: 60, mode: "dark" },
+});
+```
+
+This works in normal messages, but not in answers to commands or from webhooks. `message.theme` has the theme of a message.
+
 ## Working with a message
 
 ```ts
@@ -72,6 +108,9 @@ const { messages, total } = await guild.searchMessages({
 });
 console.log(`${total} messages, the first one is: ${messages[0]?.content}`);
 ```
+
+Leave messages out with a "-", such as `authorTypes: ["-bot"]`. `replyToUserIds`, `fileNames` and `embedSites` narrow it
+down further, and `wordDistance: 0` finds the words of `content` only as that exact phrase.
 
 You get up to 25 at a time. Use `offset` for the next ones. The bot needs the `ReadMessageHistory` permission, and the **Message Content
 Intent** turned on in the developer portal.

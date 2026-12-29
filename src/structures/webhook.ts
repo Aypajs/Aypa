@@ -98,6 +98,7 @@ export class Webhook {
   /** Sends a message. */
   async send(message: string | WebhookMessageOptions): Promise<WebhookMessage> {
     const options = typeof message === "string" ? { content: message } : message;
+    if (options.voice) throw new AypaError("Webhooks cannot send voice messages. Send it with the bot: channel.send()");
     const raw = await this.#rest.post<RawMessage>(this.#path, {
       body: {
         ...messageBody(options, this.#allowedMentions),

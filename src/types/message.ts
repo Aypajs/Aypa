@@ -95,6 +95,18 @@ export interface RawForwardedMessage {
   type: number;
 }
 
+/** Colors for Discord itself that someone shares. */
+export interface RawSharedTheme {
+  /** Hexadecimal, such as "5865F2". */
+  colors: string[];
+  /** From 0 to 360. */
+  gradient_angle: number;
+  /** From 0 to 100. */
+  base_mix: number;
+  /** 1 for dark, 2 for light, 3 for darker, 4 for midnight. */
+  base_theme?: number | null;
+}
+
 export interface RawMessage {
   id: string;
   channel_id: string;
@@ -132,6 +144,7 @@ export interface RawMessage {
   referenced_message?: RawMessage | null;
   thread?: RawChannel;
   position?: number;
+  shared_client_theme?: RawSharedTheme;
 }
 
 /** The body for sending or editing a message. */
@@ -144,7 +157,9 @@ export interface RawMessageBody {
   message_reference?: { message_id: string; fail_if_not_exists?: boolean };
   sticker_ids?: readonly string[];
   poll?: RawPollBody;
-  attachments?: { id: number; filename: string }[];
+  attachments?: { id: number; filename: string; duration_secs?: number; waveform?: string }[];
+  /** Only in new messages in a channel. */
+  shared_client_theme?: RawSharedTheme;
 }
 
 export interface RawAllowedMentions {

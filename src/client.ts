@@ -25,6 +25,7 @@ import { isLinked, linkProcess, type ProcessLink } from "./processes/link.js";
 import { Processes } from "./processes/processes.js";
 import { Rest, type RestOptions } from "./rest/rest.js";
 import { segment } from "./rest/route.js";
+import { type App, appBody, type EditAppOptions, readApp } from "./structures/app.js";
 import { Channel } from "./structures/channel.js";
 import { AppEmoji, emojiCreateBody, type EmojiOptions } from "./structures/emoji.js";
 import { type GuildPreview, readPreview, readRegion, readWidget, type VoiceRegion, type Widget } from "./structures/guild-preview.js";
@@ -36,6 +37,8 @@ import type { Member } from "./structures/member.js";
 import {
   type AllowedMentions,
   type FetchMessagesOptions,
+  type ChannelMessageOptions,
+  channelMessageBody,
   filesOf,
   Message,
   messageBody,
@@ -54,6 +57,7 @@ import { Template } from "./structures/template.js";
 import { User } from "./structures/user.js";
 import type {
   GatewayPacket,
+  RawApp,
   RawChannel,
   RawCommandPermissions,
   RawEmoji,
@@ -570,6 +574,16 @@ export class Client extends EventEmitter<ClientEvents> {
     return user;
   }
 
+  /** Asks Discord for your app: its settings, and how many servers and people have it. */
+  async fetchApp(): Promise<App> {
+    return readApp(await this.rest.get<RawApp>("/applications/@me"));
+  }
+
+  /** Changes the settings of your app. Only what you name changes. */
+  async editApp(options: EditAppOptions): Promise<App> {
+    return readApp(await this.rest.patch<RawApp>("/applications/@me", { body: appBody(options) }));
+  }
+
   /** The bot's own emojis, which it can use in every server. */
   async fetchEmojis(): Promise<AppEmoji[]> {
     const path = `${await this.#application()}/emojis`;
@@ -644,9 +658,9 @@ export class Client extends EventEmitter<ClientEvents> {
   }
 
   /** Sends a message to a channel. */
-  async sendMessage(channelId: string, message: string | MessageOptions): Promise<Message> {
+  async sendMessage(channelId: string, message: string | ChannelMessageOptions): Promise<Message> {
     const raw = await this.rest.post<RawMessage>(`/channels/${segment(channelId)}/messages`, {
-      body: messageBody(message, this.allowedMentions),
+      body: channelMessageBody(message, this.allowedMentions),
       files: filesOf(message),
     });
     return new Message(this, raw);
@@ -667,7 +681,7 @@ export class Client extends EventEmitter<ClientEvents> {
   }
 
   /** Sends a direct message. Fails if the user does not accept them. */
-  async sendDirectMessage(userId: string, message: string | MessageOptions): Promise<Message> {
+  async sendDirectMessage(userId: string, message: string | ChannelMessageOptions): Promise<Message> {
     const channel = await this.rest.post<RawChannel>("/users/@me/channels", { body: { recipient_id: userId } });
     return this.sendMessage(channel.id, message);
   }

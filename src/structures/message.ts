@@ -22,10 +22,29 @@ import { Member } from "./member.js";
 import { type Poll, pollBody, type PollOptions, readPoll } from "./poll.js";
 import { createdAt } from "./snowflake.js";
 import { User } from "./user.js";
+import { type VoiceMessage, voiceMessageParts } from "./voice-message.js";
 import type { WaitOptions } from "../waiters.js";
 
 /** Marks a message that is made of layout components. */
 const LAYOUT_FLAG = 1 << 15;
+const NO_PREVIEWS_FLAG = 1 << 2;
+const SILENT_FLAG = 1 << 12;
+const VOICE_FLAG = 1 << 13;
+
+/** In Discord's order. The first one means the same as "dark". */
+const THEME_MODES = [undefined, "dark", "light", "darker", "midnight"] as const;
+
+/** Colors for Discord itself, which people can try out and use. */
+export interface MessageTheme {
+  /** 1 to 5 colors, such as `0x5865f2`. */
+  colors: readonly number[];
+  /** The direction of the colors, from 0 to 360. Default: 0. */
+  angle?: number;
+  /** How strong the colors are, from 0 to 100. Default: 50. */
+  strength?: number;
+  /** What the colors are put on. Default: "dark". */
+  mode?: "dark" | "light" | "darker" | "midnight";
+}
 
 /** Which mentions in a message notify people. */
 export interface AllowedMentions {
@@ -59,10 +78,22 @@ export interface MessageOptions {
   stickerIds?: readonly string[];
   /** Who gets notified by mentions in the text. */
   allowedMentions?: AllowedMentions;
-  /** Message flags bitfield. */
+  /** Send it without a notification on phones and computers. Has no effect on edits. Default: false. */
+  silent?: boolean;
+  /** Leave out the previews of links. When editing, false brings them back. Default: false. */
+  hidePreviews?: boolean;
+  /** Send audio that plays in the chat. Has to be the only thing in the message. Not for webhooks and forum posts. */
+  voice?: VoiceMessage;
+  /** Message flags bitfield, for those without their own option. */
   flags?: number;
   /** ID of a message in the same channel to reply to. */
   replyTo?: string;
+}
+
+/** A message that is sent to a channel, and not as the answer to a command. */
+export interface ChannelMessageOptions extends MessageOptions {
+  /** Colors for Discord itself that people can use. Not together with a layout. */
+  theme?: MessageTheme;
 }
 
 export interface FetchMessagesOptions {
@@ -163,6 +194,14 @@ export class Message {
     return this.raw.poll ? readPoll(this.raw.poll) : null;
   }
 
+  /** The colors that were shared with it. Null if there are none. */
+  get theme(): Required<MessageTheme> | null {
+    const { shared_client_theme: raw } = this.raw;
+    if (!raw) return null;
+    const colors = raw.colors.map((color) => Number.parseInt(color, 16));
+    return { colors, angle: raw.gradient_angle, strength: raw.base_mix, mode: THEME_MODES[raw.base_theme ?? 0] ?? "dark" };
+  }
+
   /** The copied message, if this one was forwarded. */
   get forwarded(): RawForwardedMessage | null {
     return this.raw.message_snapshots?.[0]?.message ?? null;
@@ -179,7 +218,7 @@ export class Message {
   }
 
   /** Answers the message. */
-  reply(message: string | MessageOptions): Promise<Message> {
+  reply(message: string | ChannelMessageOptions): Promise<Message> {
     const options = typeof message === "string" ? { content: message } : message;
     return this.#client.sendMessage(this.channelId, { ...options, replyTo: this.id });
   }
@@ -279,7 +318,8 @@ export class Message {
 }
 
 export function filesOf(message: string | MessageOptions): MessageOptions["files"] {
-  return typeof message === "string" ? undefined : message.files;
+  if (typeof message === "string") return undefined;
+  return message.voice ? [voiceMessageParts(message.voice).file] : message.files;
 }
 
 /** Converts Aypa's options to the request body Discord expects. `editing` is for messages that already exist. */
@@ -289,7 +329,16 @@ export function messageBody(
   editing = false,
 ): RawMessageBody {
   const options = typeof message === "string" ? { content: message } : message;
-  const { layout } = options;
+  const { layout, voice, hidePreviews } = options;
+  if ("theme" in options && options.theme) {
+    throw new AypaError("Discord only takes a theme in a new message to a channel, not in edits, webhooks, forum posts or answers to commands");
+  }
+  if (voice) {
+    if (editing) throw new AypaError("Discord cannot turn a message into a voice message. Send a new one");
+    if (layout || options.content || options.embeds?.length || options.components?.length || options.files?.length || options.poll || options.stickerIds?.length) {
+      throw new AypaError("A voice message cannot have anything else in it. Send the rest in another message");
+    }
+  }
   if (layout && (options.content || options.embeds?.length || options.components?.length)) {
     throw new AypaError("A message with a layout cannot have content, embeds or components. Put them in the layout");
   }
@@ -302,16 +351,38 @@ export function messageBody(
   }
   // Discord refuses to turn a message into a layout while it still has these.
   const cleared = layout && editing ? null : undefined;
+  const added = (layout ? LAYOUT_FLAG : 0) | (hidePreviews ? NO_PREVIEWS_FLAG : 0) | (options.silent && !editing ? SILENT_FLAG : 0) | (voice ? VOICE_FLAG : 0);
+  // Without a flag, an edit leaves the previews as they are.
+  const flags = added || (editing && hidePreviews === false) ? (options.flags ?? 0) | added : options.flags;
   return {
     content: layout ? cleared : options.content,
     embeds: layout ? cleared : options.embeds,
     components: layout ?? options.components,
-    flags: layout ? (options.flags ?? 0) | LAYOUT_FLAG : options.flags,
+    flags,
     allowed_mentions: mentionBody({ ...defaults, ...options.allowedMentions }),
     message_reference: options.replyTo ? { message_id: options.replyTo } : undefined,
     poll: options.poll && pollBody(options.poll),
     sticker_ids: options.stickerIds,
-    attachments: options.files?.map((file, id) => ({ id, filename: file.name })),
+    attachments: voice ? [voiceMessageParts(voice).attachment as { id: number; filename: string }] : options.files?.map((file, id) => ({ id, filename: file.name })),
+  };
+}
+
+/** The body for a new message in a channel, which can have more than others. */
+export function channelMessageBody(message: string | ChannelMessageOptions, defaults: AllowedMentions | undefined): RawMessageBody {
+  if (typeof message === "string" || !message.theme) return messageBody(message, defaults);
+  const { theme, ...options } = message;
+  if (options.layout || options.voice) throw new AypaError("A theme cannot be in a message with a layout or a voice message. Send it in another one");
+  const { colors, angle = 0, strength = 50, mode = "dark" } = theme;
+  if (!colors.length || colors.length > 5) throw new AypaError(`A theme has 1 to 5 colors, got ${colors.length}`);
+  if (!THEME_MODES.includes(mode)) throw new AypaError(`Unknown theme mode "${mode}". Use one of: ${THEME_MODES.filter(Boolean).join(", ")}`);
+  return {
+    ...messageBody(options, defaults),
+    shared_client_theme: {
+      colors: colors.map((color) => color.toString(16).padStart(6, "0")),
+      gradient_angle: angle,
+      base_mix: strength,
+      base_theme: THEME_MODES.indexOf(mode),
+    },
   };
 }
 

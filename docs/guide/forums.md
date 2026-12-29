@@ -36,6 +36,9 @@ Include `...forum.availableTags` as above, or the existing tags are removed, als
 
 Only people who can manage threads can use a `moderated` tag. A forum has up to 20 tags.
 
+When people pick several tags to look for posts, they see those with any of them. `forum.edit({ tagFilter: "all" })` changes that to
+posts with all of them.
+
 Posts use the IDs of tags, up to 5:
 
 ```ts

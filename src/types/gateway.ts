@@ -130,6 +130,9 @@ export interface GatewayEvents {
     code: string;
     created_at: string;
     inviter?: RawUser;
+    target_type?: number;
+    target_user?: RawUser;
+    target_application?: { id?: string; name?: string };
     max_age: number;
     max_uses: number;
     temporary: boolean;

@@ -4,7 +4,7 @@ import { segment } from "../rest/route.js";
 import type { RawMember } from "../types/index.js";
 import type { Channel } from "./channel.js";
 import type { Guild } from "./guild.js";
-import type { Message, MessageOptions } from "./message.js";
+import type { ChannelMessageOptions, Message } from "./message.js";
 import { ALL_PERMISSIONS, permissionBit, type PermissionName, Permissions } from "./permissions.js";
 import type { Presence } from "./presence.js";
 import type { Role } from "./role.js";
@@ -180,7 +180,7 @@ export class Member {
   }
 
   /** Sends a direct message. Fails if the user does not accept them. */
-  send(message: string | MessageOptions): Promise<Message> {
+  send(message: string | ChannelMessageOptions): Promise<Message> {
     return this.#client.sendDirectMessage(this.id, message);
   }
 

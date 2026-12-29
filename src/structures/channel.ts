@@ -8,7 +8,7 @@ import { type ChannelType, channelTypeName, channelTypeNumber } from "./channel-
 import type { Guild } from "./guild.js";
 import { Invite, inviteBody, type InviteOptions } from "./invite.js";
 import { Member } from "./member.js";
-import { type FetchMessagesOptions, filesOf, Message, messageBody, type MessageOptions } from "./message.js";
+import { type ChannelMessageOptions, type FetchMessagesOptions, filesOf, Message, messageBody, type MessageOptions } from "./message.js";
 import { positionsBody } from "./order.js";
 import { type PermissionInput, resolvePermissions } from "./permissions.js";
 import { search, type SearchThreadsOptions, searchThreadsQuery } from "./search.js";
@@ -87,6 +87,8 @@ export interface EditChannelOptions {
    * include the ones from `channel.availableTags` that you want to keep.
    */
   availableTags?: readonly ForumTagOptions[];
+  /** Forum channels only: whether people who pick several tags see posts with all of them, or with any. */
+  tagFilter?: "all" | "any";
   /** Forum posts only: the IDs of the post's tags, up to 5. Replaces the existing ones. */
   tagIds?: readonly string[];
   /** Forum posts only: keep the post at the top. A forum has one pinned post. */
@@ -261,6 +263,12 @@ export class Channel {
     return this.raw.applied_tags ?? [];
   }
 
+  /** Forum channels: whether people who pick several tags see posts with all of them, or with any. Null if nobody chose. */
+  get tagFilter(): "all" | "any" | null {
+    const { default_tag_setting: setting } = this.raw;
+    return setting ? (setting === "match_all" ? "all" : "any") : null;
+  }
+
   /** Forum channels: the tags people can put on posts. */
   get availableTags(): ForumTag[] {
     return (this.raw.available_tags ?? []).map(({ id, name, moderated, emoji_id, emoji_name }) => ({
@@ -355,7 +363,7 @@ export class Channel {
   }
 
   /** Sends a message here. */
-  send(message: string | MessageOptions): Promise<Message> {
+  send(message: string | ChannelMessageOptions): Promise<Message> {
     return this.#client.sendMessage(this.id, message);
   }
 
@@ -401,6 +409,7 @@ export class Channel {
   /** Starts a thread without a message, or a post in a forum channel. */
   async createThread(options: CreateThreadOptions): Promise<Channel> {
     const { message } = options;
+    if (typeof message === "object" && message.voice) throw new AypaError("A forum post cannot start with a voice message. Send it into the post after that");
     const raw = await this.#client.rest.post<RawChannel & { message?: RawMessage }>(`/channels/${this.id}/threads`, {
       body: {
         ...threadBody(options),
@@ -601,6 +610,7 @@ export function channelBody(options: EditChannelOptions & { type?: ChannelType }
     user_limit: options.userLimit,
     rtc_region: options.voiceRegion,
     available_tags: options.availableTags?.map(tagBody),
+    default_tag_setting: options.tagFilter && (options.tagFilter === "all" ? "match_all" : "match_some"),
     applied_tags: options.tagIds,
     archived: options.archived,
     locked: options.locked,

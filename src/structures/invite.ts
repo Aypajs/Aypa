@@ -1,4 +1,5 @@
 import type { Client } from "../client.js";
+import { AypaError } from "../errors.js";
 import { segment } from "../rest/route.js";
 import type { GatewayEvents, RawInvite } from "../types/index.js";
 import { User } from "./user.js";
@@ -16,6 +17,10 @@ export interface InviteOptions {
   userIds?: readonly string[];
   /** Roles that people get when they join with the invite. Needs the `ManageRoles` permission. */
   roleIds?: readonly string[];
+  /** For voice channels: the ID of an app whose Activity starts. */
+  activityId?: string;
+  /** For voice channels: the ID of a user whose stream opens. They have to be streaming there. */
+  streamerId?: string;
   /** Shown in the server's audit log. */
   reason?: string;
 }
@@ -80,6 +85,16 @@ export class Invite {
     return this.raw.inviter ? new User(this.raw.inviter) : null;
   }
 
+  /** The ID of the app whose Activity starts. Null for other invites. */
+  get activityId(): string | null {
+    return this.raw.target_application?.id ?? null;
+  }
+
+  /** Whose stream opens. Null for other invites. */
+  get streamer(): User | null {
+    return this.raw.target_user ? new User(this.raw.target_user) : null;
+  }
+
   /** How often it was used. Null for invites from `client.fetchInvite()`, because Discord leaves it out. */
   get uses(): number | null {
     return this.raw.uses ?? null;
@@ -125,8 +140,12 @@ export class Invite {
   }
 }
 
-export function inviteBody({ hours, maxUses, temporary, unique, userIds, roleIds }: InviteOptions): object {
+export function inviteBody({ hours, maxUses, temporary, unique, userIds, roleIds, activityId, streamerId }: InviteOptions): object {
+  if (activityId !== undefined && streamerId !== undefined) throw new AypaError("An invite opens either an Activity or a stream, not both");
   return {
+    target_type: streamerId !== undefined ? 1 : activityId !== undefined ? 2 : undefined,
+    target_user_id: streamerId,
+    target_application_id: activityId,
     max_age: hours === undefined ? undefined : Math.round(hours * 3600),
     max_uses: maxUses,
     temporary,

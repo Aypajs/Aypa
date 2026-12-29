@@ -43,6 +43,19 @@ await invite.removeUsers(["USER_ID"]);
 With `userIds`, only these people can use the invite. With `roleIds`, everyone who joins with it gets the
 roles, which needs the `ManageRoles` permission.
 
+### To an Activity or a stream
+
+In a voice channel, an invite can open an [Activity](https://discord.com/developers/docs/activities/overview) or show someone's stream:
+
+```ts
+const voice = client.channels.get("VOICE_CHANNEL_ID")!;
+
+const game = await voice.createInvite({ activityId: "ACTIVITY_APP_ID" });
+const stream = await voice.createInvite({ streamerId: "USER_ID" });
+```
+
+The person has to be streaming in that channel already.
+
 ## Emojis
 
 ```ts
@@ -140,6 +153,16 @@ const moved = await quiz.changeDate(second!, { startsAt: new Date(second!.getTim
 
 All other dates stay as they are. `nextDates()` lists the dates of the rule, and `changedDates` those that were moved or canceled.
 `moved.undo()` makes a date like the others again. This is new in Discord, so it may still change.
+
+People can say that they are interested in one date only:
+
+```ts
+const guild = client.guilds.get("SERVER_ID")!;
+const [event] = await guild.fetchScheduledEvents();
+const [next] = event!.nextDates();
+
+console.log(await event!.fetchUserCount(next), await event!.fetchUsers({ date: next }));
+```
 
 ### Look at events and change them
 

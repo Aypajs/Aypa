@@ -3,6 +3,16 @@ import { createdAt } from "./snowflake.js";
 
 const CDN = "https://cdn.discordapp.com";
 
+/** The short text next to someone's name, which stands for a server they are in. */
+export interface ServerTag {
+  /** Up to 4 characters. */
+  text: string;
+  /** The ID of the server. */
+  guildId: string;
+  /** The small picture before the text. */
+  badgeURL: string | null;
+}
+
 /** A Discord user or bot. */
 export class User {
   constructor(
@@ -29,6 +39,13 @@ export class User {
   get tag(): string {
     const { username, discriminator } = this.raw;
     return discriminator && discriminator !== "0" ? `${username}#${discriminator}` : username;
+  }
+
+  /** The tag of a server that they show next to their name. Null if they show none. */
+  get serverTag(): ServerTag | null {
+    const { identity_enabled: shown, identity_guild_id: guildId, tag, badge } = this.raw.primary_guild ?? {};
+    if (!shown || !guildId || !tag) return null;
+    return { text: tag, guildId, badgeURL: badge ? `${CDN}/guild-tag-badges/${guildId}/${badge}.png` : null };
   }
 
   /** Whether this is a bot. */

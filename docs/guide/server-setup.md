@@ -117,3 +117,23 @@ await guild.editBotProfile({ nickname: "Chess bot", banner: await readFile("bann
 
 `client.editProfile()` also takes `username` and `banner`, and `guild.editBotProfile()` takes `avatar`
 and `bio`. Discord only allows a few changes per hour, so do not do this on every start.
+
+## Who can add your bot
+
+```ts
+const app = await client.fetchApp();
+console.log(`${app.name} is in about ${app.guildCount} servers and has ${app.userCount} people`);
+
+await client.editApp({
+  description: "Runs the chess club",
+  tags: ["chess", "games"],
+  installs: { server: { permissions: ["SendMessages", "ManageRoles"] }, user: {} },
+});
+```
+
+These are the settings from the [developer portal](https://discord.com/developers/applications). `installs` says who can add
+the bot and what it gets then: `server` is for servers, and `user` for people who add it to their account. It replaces both, so leave
+one out to turn it off.
+
+`editApp()` also takes the `icon`, the address behind the "Add App" button as `installURL`, and the addresses for
+[bots on a website](./web).

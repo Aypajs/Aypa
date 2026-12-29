@@ -72,4 +72,5 @@ export interface RawChannel {
   default_reaction_emoji?: { emoji_id: string | null; emoji_name: string | null } | null;
   default_sort_order?: number | null;
   default_forum_layout?: number;
+  default_tag_setting?: "match_all" | "match_some" | null;
 }

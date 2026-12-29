@@ -11,6 +11,8 @@ type Content = "image" | "sound" | "video" | "file" | "sticker" | "embed" | "lin
 export interface SearchMessagesOptions {
   /** Words that the message contains. */
   content?: string;
+  /** How far apart the words of `content` can be, from 0 to 100. 0 finds exactly that phrase. */
+  wordDistance?: number;
   /** Only messages in these channels. */
   channelIds?: readonly string[];
   /** Only messages from these people. */
@@ -23,12 +25,22 @@ export interface SearchMessagesOptions {
   mentionIds?: readonly string[];
   /** Only messages that mention one of these roles. */
   mentionedRoleIds?: readonly string[];
+  /** Only replies to these people. */
+  replyToUserIds?: readonly string[];
+  /** Only replies to these messages. */
+  replyToMessageIds?: readonly string[];
   /** Only messages that are pinned, or only those that are not. */
   pinned?: boolean;
   /** Websites that it links to: `["github.com"]`. */
   linkHosts?: readonly string[];
   /** Endings of its files: `["pdf"]`. */
   fileExtensions?: readonly string[];
+  /** Names of its files: `["rules.pdf"]`. */
+  fileNames?: readonly string[];
+  /** Which kinds of embeds it has. */
+  embedTypes?: readonly ("image" | "video" | "gif" | "sound" | "article")[];
+  /** Which sites its embeds come from: `["YouTube"]`. */
+  embedSites?: readonly string[];
   /** Also search in age-restricted channels. Default: false. */
   nsfw?: boolean;
   /** Only messages from before this message ID. */
@@ -102,15 +114,21 @@ export function searchQuery(options: SearchMessagesOptions) {
   const { sort = "newest" } = options;
   return {
     content: options.content,
+    slop: options.wordDistance,
     channel_id: options.channelIds,
     author_id: options.authorIds,
     author_type: options.authorTypes,
     has: options.has,
     mentions: options.mentionIds,
     mentions_role_id: options.mentionedRoleIds,
+    replied_to_user_id: options.replyToUserIds,
+    replied_to_message_id: options.replyToMessageIds,
     pinned: options.pinned,
     link_hostname: options.linkHosts,
     attachment_extension: options.fileExtensions,
+    attachment_filename: options.fileNames,
+    embed_type: options.embedTypes,
+    embed_provider: options.embedSites,
     include_nsfw: options.nsfw,
     max_id: options.before,
     min_id: options.after,

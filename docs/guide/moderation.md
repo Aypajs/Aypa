@@ -222,3 +222,12 @@ client.on("memberAdd", async (member) => {
 
 client.on("memberRemove", ({ user }) => console.log(`${user.tag} left`));
 ```
+
+People can show the tag of one server next to their name. `user.serverTag` has it, for example to give a role to those who show
+yours:
+
+```ts
+client.on("memberUpdate", async (member) => {
+  if (member.user.serverTag?.guildId === member.guildId && !member.roleIds.includes("ROLE_ID")) await member.addRole("ROLE_ID");
+});
+```

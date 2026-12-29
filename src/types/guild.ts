@@ -351,6 +351,10 @@ export interface RawInvite {
   guild?: { id: string; name: string; icon: string | null };
   channel?: { id: string; type: number; name?: string | null } | null;
   inviter?: RawUser;
+  /** 1 for a stream, 2 for an Activity. */
+  target_type?: number;
+  target_user?: RawUser;
+  target_application?: { id?: string; name?: string };
   expires_at?: string | null;
   approximate_member_count?: number;
   approximate_presence_count?: number;
@@ -361,6 +365,31 @@ export interface RawInvite {
   max_age?: number;
   temporary?: boolean;
   created_at?: string;
+}
+
+/** The app of a bot, as its owner sees it. */
+export interface RawApp {
+  id: string;
+  name: string;
+  icon: string | null;
+  description: string;
+  cover_image?: string;
+  tags?: string[];
+  flags?: number;
+  bot_public?: boolean;
+  owner?: RawUser;
+  approximate_guild_count?: number;
+  approximate_user_install_count?: number;
+  custom_install_url?: string | null;
+  /** "0" is for servers, and "1" for people. */
+  integration_types_config?: Record<string, { oauth2_install_params?: { scopes: string[]; permissions: string } } | null>;
+  terms_of_service_url?: string;
+  privacy_policy_url?: string;
+  interactions_endpoint_url?: string | null;
+  event_webhooks_url?: string | null;
+  /** 1 is off, 2 is on, and 3 was turned off by Discord. */
+  event_webhooks_status?: number;
+  event_webhooks_types?: string[];
 }
 
 export interface RawStageInstance {

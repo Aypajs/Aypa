@@ -3,6 +3,7 @@ import { AypaError } from "../errors.js";
 import type { RawEventDate, RawRecurrenceRule, RawScheduledEvent, RawUser } from "../types/index.js";
 import { imageData } from "./image.js";
 import { datesOf, type EventRepeat, isOnRule, movedRule, readRepeat, repeatRule, wholeSecond } from "./repeat.js";
+import { createdAt, idAt } from "./snowflake.js";
 import { User } from "./user.js";
 
 const STATUSES = ["scheduled", "active", "completed", "canceled"] as const;
@@ -65,6 +66,11 @@ export class EventDate {
   /** The ID of the change. */
   get id(): string {
     return this.raw.event_exception_id;
+  }
+
+  /** When it would start without the change. */
+  get date(): Date {
+    return createdAt(this.id);
   }
 
   /** When it starts instead. Null if that is as always. */
@@ -211,15 +217,23 @@ export class ScheduledEvent {
     return this.#exception(date, { is_canceled: true });
   }
 
-  /** How many people signed up right now. For many events at once, use `userCount` after `guild.fetchScheduledEvents()`. */
-  async fetchUserCount(): Promise<number> {
-    const { guild_scheduled_event_count: count } = await this.#client.rest.get<{ guild_scheduled_event_count: number }>(`${this.#path}/users/counts`);
-    return count;
+  /**
+   * How many people signed up right now. For a repeating event, also for a single date: `event.fetchUserCount(event.nextDates()[0])`.
+   * For many events at once, use `userCount` after `guild.fetchScheduledEvents()`.
+   */
+  async fetchUserCount(date?: Date): Promise<number> {
+    const id = date && this.#dateId(date);
+    const counts = await this.#client.rest.get<{ guild_scheduled_event_count: number; guild_scheduled_event_exception_counts?: Record<string, number> }>(
+      `${this.#path}/users/counts`,
+      { query: { guild_scheduled_event_exception_ids: id } },
+    );
+    return id ? (counts.guild_scheduled_event_exception_counts?.[id] ?? 0) : counts.guild_scheduled_event_count;
   }
 
-  /** The people who signed up, up to 100 at a time in order of user ID. */
-  async fetchUsers(options: { limit?: number; after?: string } = {}): Promise<User[]> {
-    const users = await this.#client.rest.get<{ user: RawUser }[]>(`${this.#path}/users`, { query: { ...options } });
+  /** The people who signed up, up to 100 at a time in order of user ID. With `date`, those for one date of a repeating event. */
+  async fetchUsers({ date, ...query }: { limit?: number; after?: string; date?: Date } = {}): Promise<User[]> {
+    const path = date ? `${this.#path}/${this.#dateId(date)}/users` : `${this.#path}/users`;
+    const users = await this.#client.rest.get<{ user: RawUser }[]>(path, { query });
     return users.map(({ user }) => new User(user));
   }
 
@@ -227,10 +241,20 @@ export class ScheduledEvent {
     return `/guilds/${this.guildId}/scheduled-events/${this.id}`;
   }
 
-  async #exception(date: Date, body: object): Promise<EventDate> {
+  /** Discord's ID for one date is the time when it starts. */
+  #dateId(date: Date): string {
+    this.#check(date);
+    return idAt(wholeSecond(date));
+  }
+
+  #check(date: Date): void {
     const rule = this.raw.recurrence_rule;
-    if (!rule) throw new AypaError("This event does not repeat. Use edit() or end()");
+    if (!rule) throw new AypaError("This event does not repeat, so it has no other dates");
     if (!isOnRule(rule, date)) throw new AypaError(`The event does not take place at ${Number.isNaN(date.getTime()) ? "an invalid date" : date.toISOString()}. Use one of event.nextDates()`);
+  }
+
+  async #exception(date: Date, body: object): Promise<EventDate> {
+    this.#check(date);
     const raw = await this.#client.rest.post<RawEventDate>(`${this.#path}/exceptions`, { body: { original_scheduled_start_time: wholeSecond(date).toISOString(), ...body } });
     return new EventDate(this.#client, this.guildId, raw);
   }
