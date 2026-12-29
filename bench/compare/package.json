@@ -1,0 +1,12 @@
+{
+  "name": "aypa-compare",
+  "private": true,
+  "type": "module",
+  "description": "Measures Aypa and other packages for Discord bots in the same way",
+  "dependencies": {
+    "discord.js": "14.29.0",
+    "eris": "0.18.0",
+    "oceanic.js": "1.16.0",
+    "seyfert": "6.2.1"
+  }
+}

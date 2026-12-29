@@ -1,0 +1,39 @@
+name: Benchmark
+
+on:
+  push:
+    branches: ["v*"]
+    paths: ["bench/compare/**", "bench/discord.js", ".github/workflows/benchmark.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: benchmark-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compare:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        node: ["22", "24"]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+      - run: yarn install --frozen-lockfile
+      - run: yarn install --frozen-lockfile
+        working-directory: bench/compare
+      - run: yarn bench:compare
+        env:
+          OUTPUT: results.json
+      - uses: actions/upload-artifact@v7
+        with:
+          name: results-${{ matrix.os }}-node${{ matrix.node }}
+          path: results.json

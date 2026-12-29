@@ -1,6 +1,6 @@
 {
   "name": "aypa",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "description": "A fast, lightweight and fully typed Discord API library for Node.js",
   "type": "module",
   "main": "./dist/index.js",
@@ -55,6 +55,7 @@
     "test": "node --run build && node --test \"test/*.test.js\"",
     "test:types": "node --run build && node test/types/docs.mjs && tsc -p test/types",
     "test:bots": "node --run build && node test/bots/examples.mjs && node test/bots/starters.mjs",
+    "bench:compare": "node --run build && node bench/compare/index.js",
     "bench": "node --run build && node bench/index.js"
   },
   "repository": {

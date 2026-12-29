@@ -18,9 +18,9 @@ const world = list(guilds, () => {
   const own = list(channels, (i) => ({ id: id(), type: 0, name: `channel-${i}`, position: i, topic: null, nsfw: false, parent_id: null, permission_overwrites: overwrites, last_message_id: id(), rate_limit_per_user: 0, flags: 0 }));
   add("GUILD_CREATE", {
     id: guild, name: `Server ${guild}`, owner_id: id(), icon: "i".repeat(32), features: ["COMMUNITY", "NEWS"], member_count: members, large: true, joined_at: "2024-01-01T00:00:00.000000+00:00",
-    roles: list(roles, (i) => ({ id: i ? id() : guild, name: `role ${i}`, color: 0, permissions: "1071698660929", position: i, hoist: false, managed: false, mentionable: false, flags: 0 })),
+    roles: list(roles, (i) => ({ id: i ? id() : guild, name: `role ${i}`, color: 0, permissions: "1071698660929", position: i, hoist: false, managed: false, mentionable: false, flags: 0, icon: null, unicode_emoji: null, colors: { primary_color: 0, secondary_color: null, tertiary_color: null } })),
     emojis: list(emojis, (i) => ({ id: id(), name: `emoji_${i}`, roles: [], require_colons: true, managed: false, animated: false, available: true })),
-    stickers: [], channels: own, presences: [], voice_states: [], stage_instances: [], guild_scheduled_events: [], soundboard_sounds: [],
+    stickers: [], unavailable: false, version: 1, verification_level: 0, default_message_notifications: 0, explicit_content_filter: 0, mfa_level: 0, nsfw_level: 0, premium_tier: 0, premium_subscription_count: 0, system_channel_flags: 0, preferred_locale: "en-US", afk_timeout: 300, afk_channel_id: null, system_channel_id: null, rules_channel_id: null, public_updates_channel_id: null, description: null, banner: null, splash: null, discovery_splash: null, vanity_url_code: null, application_id: null, premium_progress_bar_enabled: false, channels: own, presences: [], voice_states: [], stage_instances: [], guild_scheduled_events: [], soundboard_sounds: [],
     threads: list(threads, (i) => ({ id: id(), type: 11, name: `thread ${i}`, parent_id: own[0].id, owner_id: id(), message_count: 5, member_count: 2, thread_metadata: { archived: false, auto_archive_duration: 4320, archive_timestamp: "2024-01-01T00:00:00.000000+00:00", locked: false } })),
     members: list(members, member),
   });
@@ -33,7 +33,13 @@ for (let i = 0; i < events; i++) {
   add("MESSAGE_CREATE", { id: id(), channel_id: channel, guild_id: guild, content: `message ${i}: hello there, how are you?`, author, member: rest, timestamp: new Date().toISOString(), edited_timestamp: null, tts: false, mention_everyone: false, mentions: [], mention_roles: [], attachments: [], embeds: [], components: [], pinned: false, type: 0, flags: 0 });
 }
 
-const server = http.createServer((_, response) => {
+let sent = 0;
+const server = http.createServer((request, response) => {
+  request.resume();
+  response.setHeader("content-type", "application/json");
+  const post = /channels\/(\d+)\/messages/.exec(request.url);
+  if (post) return response.end(JSON.stringify({ id: String(9000000000000000000n + BigInt(++sent)), channel_id: post[1], content: "ok", author: { id: "1", username: "Bot", discriminator: "0", avatar: null, bot: true }, timestamp: new Date().toISOString(), edited_timestamp: null, tts: false, mention_everyone: false, mentions: [], mention_roles: [], attachments: [], embeds: [], components: [], pinned: false, type: 0, flags: 0 }));
+  if (/users\/@me|applications/.test(request.url)) return response.end(JSON.stringify({ id: "1", username: "Bot", name: "Bot", discriminator: "0", avatar: null, flags: 0 }));
   const url = `ws://127.0.0.1:${server.address().port}`;
   response.end(JSON.stringify({ url, shards: 1, session_start_limit: { total: 1000, remaining: 999, reset_after: 0, max_concurrency: 1 } }));
 });
@@ -61,7 +67,7 @@ new WebSocketServer({ server, perMessageDeflate: false }).on("connection", (sock
     if (op === 1) await send('{"op":11}');
     if (op !== 2) return;
     const me = { id: "1", username: "Bot", discriminator: "0", avatar: null };
-    await send(JSON.stringify({ t: "READY", s: 1, op: 0, d: { user: me, guilds: world.map(({ guild }) => ({ id: guild, unavailable: true })), session_id: "s", resume_gateway_url: "ws://127.0.0.1" } }));
+    await send(JSON.stringify({ t: "READY", s: 1, op: 0, d: { user: me, application: { id: "1", flags: 0 }, v: 10, private_channels: [], presences: [], relationships: [], user_settings: {}, session_type: "normal", shard: [0, 1], guilds: world.map(({ guild }) => ({ id: guild, unavailable: true })), session_id: "s", resume_gateway_url: `ws://127.0.0.1:${server.address().port}` } }));
     for (const packet of packets.slice(0, start)) await send(packet);
   });
   process.on("message", async () => {
@@ -70,4 +76,4 @@ new WebSocketServer({ server, perMessageDeflate: false }).on("connection", (sock
     process.send({ bytes });
   });
 });
-server.listen(0, "127.0.0.1", () => process.send({ url: `http://127.0.0.1:${server.address().port}` }));
+server.listen(0, "127.0.0.1", () => process.send({ channels: world.map(({ channel }) => channel), url: `http://127.0.0.1:${server.address().port}` }));
