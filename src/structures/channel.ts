@@ -666,7 +666,9 @@ export class Channel {
     // Discord gives threads the ID of their message. For posts, it is in the post itself.
     const isPost = parent.type === "forum" || parent.type === "media";
     try {
-      return await this.#client.fetchMessage(isPost ? this.id : parentId, this.id);
+      const message = await this.#client.fetchMessage(isPost ? this.id : parentId, this.id);
+      // Without a message, Discord writes a notice about the thread there, with the same ID.
+      return message.type === "threadCreated" ? null : message;
     } catch (error) {
       if (error instanceof DiscordAPIError && error.code === UNKNOWN_MESSAGE) return null;
       throw error;

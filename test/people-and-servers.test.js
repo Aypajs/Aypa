@@ -73,6 +73,12 @@ test("the first message of a thread and of a post", async (t) => {
   assert.equal(await thread.fetchFirstMessage(), null);
   const alone = await channel.createThread({ name: "alone" });
   assert.equal(await alone.fetchFirstMessage(), null);
+  // Discord only writes a notice about it, which has the same ID.
+  const notice = await channel.fetchMessage(alone.id);
+  assert.deepEqual([notice.type, notice.content], ["threadCreated", "alone"]);
+  assert.equal(bot.messages.length, 0);
+  const hidden = await channel.createThread({ name: "private", private: true });
+  assert.equal(await hidden.fetchFirstMessage(), null);
 
   const forum = await guild.createChannel({ name: "help", type: "forum" });
   const post = await forum.createThread({ name: "q", message: { content: "why?", files: [{ name: "a.txt", data: "a" }] } });

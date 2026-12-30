@@ -15,7 +15,7 @@ import { Webhook } from "../structures/webhook.js";
 import type { ClientAccess } from "../test-mode.js";
 import type { GatewayEvents, GatewayPacket, RawCommandOption, RawInteraction, RawMessage, RawResolved, RawSelect, RawSubmittedField } from "../types/index.js";
 import type { Method } from "../rest/rest.js";
-import { copy, FakeDiscord, pattern, PIN_NOTICE, type TestAnswer, type TestRequest } from "./discord.js";
+import { copy, FakeDiscord, NOTICES, pattern, type TestAnswer, type TestRequest } from "./discord.js";
 import { checkCommand, Refusal } from "./rules.js";
 import { type SentFile, selectsOf, type StoredMessage, TestMessage, TestReply } from "./messages.js";
 
@@ -417,11 +417,11 @@ export class TestBot {
 
   /**
    * All messages the bot sent, the oldest first. Includes replies and those of webhooks, and leaves out deleted ones and
-   * the notices that Discord writes when the bot pins something.
+   * the notices that Discord writes when the bot pins something or starts a thread.
    */
   get messages(): TestMessage[] {
     return [...this.#discord.messages.values()]
-      .filter(({ raw, deleted }) => (raw.author.id === this.#discord.botUser.id || this.#discord.webhooks.has(raw.author.id)) && raw.type !== PIN_NOTICE && !deleted)
+      .filter(({ raw, deleted }) => (raw.author.id === this.#discord.botUser.id || this.#discord.webhooks.has(raw.author.id)) && !NOTICES.includes(raw.type) && !deleted)
       .map((message) => new TestMessage(message))
       .filter(({ raw }) => !this.#isThinking(raw));
   }

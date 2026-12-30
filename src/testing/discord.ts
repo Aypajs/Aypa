@@ -23,7 +23,11 @@ const NO_PREVIEWS = 1 << 2;
 /** The flag of a file that is hidden until someone clicks on it. */
 const SPOILER = 1 << 3;
 /** The type of the message that Discord writes when something was pinned. */
-export const PIN_NOTICE = 6;
+const PIN_NOTICE = 6;
+/** The same for a new thread that belongs to no message. */
+const THREAD_NOTICE = 18;
+/** What Discord writes by itself after something the bot did. */
+export const NOTICES = [PIN_NOTICE, THREAD_NOTICE];
 const NOT_DELETABLE = [1, 2, 3, 4, 5, 21];
 
 /** A request your bot made. */
@@ -916,8 +920,9 @@ export class FakeDiscord {
     return channel;
   }
 
-  #thread(parentId: string, body: { name: string; type?: number; message?: RawMessageBody; auto_archive_duration?: number; rate_limit_per_user?: number; invitable?: boolean }, id = this.id(), files: SentFile[] = []): RawChannel {
+  #thread(parentId: string, body: { name: string; type?: number; message?: RawMessageBody; auto_archive_duration?: number; rate_limit_per_user?: number; invitable?: boolean }, messageId?: string, files: SentFile[] = []): RawChannel {
     const { name, type = 11, message } = body;
+    const id = messageId ?? this.id();
     const parent = this.#channel(parentId);
     const isForum = FORUM_TYPES.includes(parent.type);
     this.#need([isForum ? "SendMessages" : type === 12 ? "CreatePrivateThreads" : "CreatePublicThreads"], parent);
@@ -934,6 +939,9 @@ export class FakeDiscord {
     const thread = this.addChannel({ rate_limit_per_user: body.rate_limit_per_user ?? parent.default_thread_rate_limit_per_user ?? 0, id, name, type, parent_id: parentId, owner_id: this.botUser.id, thread_metadata: metadata, member_count: 1, message_count: 0 });
     // Discord gives the first message the ID of its post.
     if (message) this.#create(id, message, files, false, id);
+    else if (!messageId && type !== 12) {
+      this.addMessage({ id, channel_id: parentId, author: this.botUser, content: name, type: THREAD_NOTICE, message_reference: { type: 0, channel_id: id, guild_id: this.guild.id } });
+    }
     return this.#cacheChannel(thread);
   }
 

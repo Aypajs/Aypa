@@ -140,7 +140,7 @@ bot.endActivity(reply.activityId!);
 Give `url` to your bot if it uses `new Webhook(url)`. `reply.activityId` is the Activity that a command opened, and
 `bot.addActivity({ members: [bot.tester] })` starts one without a command. `bot.messages` has the messages of webhooks too.
 
-As on Discord, pinning a message adds a notice to the channel. You see it with `channel.fetchMessages()`, but not in `bot.messages`.
+As on Discord, pinning a message or starting a thread without one adds a notice to the channel. You see it with `channel.fetchMessages()`, but not in `bot.messages`.
 
 ## What the bot asked Discord to do
 
