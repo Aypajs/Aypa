@@ -25,6 +25,7 @@ option has its own page:
 | `errorReply` | What people see when a [handler fails](./guide/errors#errors-in-your-handlers) |
 | `texts` | The bot's [languages](./guide/languages#what-aypa-itself-says), for the texts that Aypa itself shows |
 | `prefix` | What [typed commands](./guide/typed-commands) start with |
+| `checks` | [Checks](./guide/command-rules#for-every-command) for every command |
 | `rest` | `baseURL`, `timeout` (15 s), `retries` (3) and `maxWait` (60 s), in milliseconds |
 
 | Member | Purpose |
@@ -37,6 +38,7 @@ option has its own page:
 | `processes` | The [processes](./guide/sharding#several-processes) of the bot: `id`, `count`, `first`, `answer()`, `ask()`, `askGuild()`, `restart()` |
 | `guilds`, `channels` | The bot's [servers and channels](./guide/servers), by ID |
 | `command(command)` | Registers a [command](./guide/commands) |
+| `commandGroup({ name, description })` | Describes [subcommands](./guide/commands#subcommands) that start with the same word |
 | `load(...folders)` | Loads [commands and events from folders](./guide/folders) |
 | `reload()` | Loads [changed files](./guide/reloading) again |
 | `commands` | The registered commands, with their [category](./guide/command-rules#categories) |
@@ -75,9 +77,9 @@ option has its own page:
 ## Message
 
 `id`, `channelId`, `channel`, `guildId`, `guild`, `content`, `author`, `member`, `embeds`,
-`attachments`, `mediaWarnings`, `poll`, `forwarded`, `createdAt`, `editedAt`, `raw`, `reply()`, `edit()`, `delete()`,
+`cleanText`, `usedBy`, `attachments`, `mediaWarnings`, `poll`, `forwarded`, `createdAt`, `editedAt`, `raw`, `reply()`, `edit()`, `delete()`,
 `forward()`, `react()`, `removeReaction()`, `clearReactions()`, `fetchReactions()`, `pin()`, `unpin()`, `startThread()`,
-`waitForClick()`, `fetchVoters()`, `endPoll()`, `publish()`
+`waitForClick()`, `collectClicks()`, `waitForReaction()`, `collectReactions()`, `fetchVoters()`, `endPoll()`, `publish()`
 
 ## Guild
 
@@ -92,20 +94,22 @@ option has its own page:
 `createAutoModRule()`, `fetchAutoModRules()`, `fetchActiveThreads()`, `pause()`, `countInactiveMembers()`,
 `removeInactiveMembers()`, `fetchRoleMemberCounts()`, `editBotProfile()`, `fetchWelcomeScreen()`,
 `editWelcomeScreen()`, `fetchOnboarding()`, `editOnboarding()`, `searchMessages()`, `fetchJoinRequests()`, `fetchTemplates()`, `createTemplate()`,
-`fetchMemberPermissions()`, `fetchRolePermissions()`, `systemChannelId`, `rulesChannelId`, `afkChannelId`
+`fetchMemberPermissions()`, `fetchRolePermissions()`, `fetchAutoModRule()`, `fetchSound()`,
+`systemChannelId`, `systemMessages`, `rulesChannelId`, `updatesChannelId`, `alertsChannelId`, `afkChannelId`, `afkMinutes`,
+`mediaFilter`, `notifications`, `boostBar`, `moderatorsNeed2FA`
 
 ## Channel
 
 `id`, `name`, `type`, `topic`, `position`, `nsfw`, `slowmode`, `isThread`, `parentId`, `guildId`, `guild`,
 `messages`, `addFollower()`, `voiceStates`, `raw`, `send()`, `fetchMessage()`, `fetchMessages()`, `fetchPins()`,
-`deleteMessages()`, `createThread()`, `edit()`, `moveAbove()`, `moveBelow()`, `delete()`, `waitForMessage()`, `createInvite()`,
+`deleteMessages()`, `createThread()`, `edit()`, `moveAbove()`, `moveBelow()`, `delete()`, `waitForMessage()`, `collectMessages()`, `createInvite()`,
 `fetchInvites()`, `createWebhook()`, `fetchWebhooks()`, `sendTyping()`, `fetchMemberPermissions()`, `fetchRolePermissions()`
 
 [Voice and stage channels](./guide/voice) add `userLimit`, `voiceRegion`, `joinVoice()`, `leaveVoice()`, `playSound()`,
 `setVoiceStatus()`, `startStage()` and `fetchStage()`.
 
 [Threads and forums](./guide/forums) add `ownerId`, `archived`, `archivedAt`, `locked`, `pinned`,
-`tagIds`, `availableTags`, `fetchArchivedThreads()`, `searchThreads()`, `joinThread()`, `leaveThread()`,
+`tagIds`, `availableTags`, `fetchArchivedThreads()`, `fetchJoinedThreads()`, `fetchFirstMessage()`, `searchThreads()`, `joinThread()`, `leaveThread()`,
 `addThreadMember()`, `removeThreadMember()` and `fetchThreadMembers()`.
 
 ## Member
@@ -118,13 +122,15 @@ option has its own page:
 
 `userId`, `guildId`, `status`, `devices`, `activities`, `raw`
 
-An activity has `type`, `name`, `details`, `state`, `url`, `startedAt` and `endsAt`.
+An activity has `type`, `name`, `details`, `state`, `url`, `startedAt`, `endsAt`, `largeImage`, `smallImage` and `party`.
 
 ## Helpers
 
 | Function | Purpose |
 | --- | --- |
 | `time(date, style)` | Shows a [time](./guide/messages#times) in everyone's own time zone |
+| `bold()`, `italic()`, `underline()`, `strikethrough()`, `spoiler()`, `quote()`, `code()`, `codeBlock()`, `link()` | Change how [text](./guide/messages#bold-text-code-and-links) looks |
+| `escapeText(text)` | Makes text from people [safe](./guide/messages#bold-text-code-and-links) to show |
 | `imageURL(url, { size, format })` | Changes the size or format of a [picture](./guide/messages#pictures) |
 
 ## Role
@@ -196,7 +202,7 @@ The last three have `id`, `startsAt`, `endsAt`, `canceled`, `raw` and `undo()`.
 
 ## User
 
-`id`, `username`, `displayName`, `tag`, `bot`, `avatarURL`, `bannerURL`, `createdAt`, `raw`. Put a user in a string
+`id`, `username`, `displayName`, `tag`, `bot`, `avatarURL`, `bannerURL`, `accentColor`, `badges`, `nameplate`, `createdAt`, `raw`. Put a user in a string
 to mention them.
 
 ## Template

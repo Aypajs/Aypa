@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Client } from "../dist/index.js";
+import { button, Client, row } from "../dist/index.js";
 import { testBot } from "../dist/testing/index.js";
 
 const start = async (t, intents = ["guilds", "guildMessages", "messageContent", "guildMessageReactions"]) => {
@@ -74,9 +74,14 @@ test("an error in the function reaches the bot, and collecting goes on", async (
 test("clicks have idle as well", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const { bot, channel } = await start(t);
-  const message = await channel.send({ content: "x", components: [[{ type: "button", id: "a", label: "A" }]] }).catch(() => null) ?? await channel.send("x");
-  const all = message.collectClicks(() => {}, { idle: 3 });
-  t.mock.timers.tick(3000);
-  await bot.settle();
-  assert.deepEqual(await all, []);
+  const message = await channel.send({ content: "x", components: [row(button({ id: "a", label: "A" }))] });
+  let done = false;
+  const all = message.collectClicks((click) => click.deferUpdate(), { idle: 3 }).finally(() => (done = true));
+  const rest = async (ms) => (t.mock.timers.tick(ms), await bot.settle());
+  await rest(2000);
+  await bot.click("A");
+  await rest(2000);
+  assert.equal(done, false);
+  await rest(1000);
+  assert.deepEqual((await all).map(({ customId }) => customId), ["a"]);
 });

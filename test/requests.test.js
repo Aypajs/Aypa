@@ -40,9 +40,11 @@ test("the length of what is sent is right, for every method", async (t) => {
   const { requests, rest } = await start(t, (_, response) => response.writeHead(204).end());
   await rest.post("/a", { body: { text: "ä😀" } });
   await rest.delete("/b", { body: { text: "ä" } });
-  await rest.delete("/c");
-  assert.deepEqual(requests.map(({ body }) => body), ['{"text":"ä😀"}', '{"text":"ä"}', ""]);
-  assert.deepEqual(requests.map(({ headers }) => headers["content-length"]), ["17", "13", undefined].map((length, i) => length ?? requests[i].headers["content-length"]));
+  await rest.put("/c");
+  await rest.post("/d");
+  await rest.delete("/e");
+  assert.deepEqual(requests.map(({ body }) => body), ['{"text":"ä😀"}', '{"text":"ä"}', "", "", ""]);
+  assert.deepEqual(requests.map(({ headers }) => headers["content-length"]), ["17", "13", "0", "0", undefined]);
   assert.ok(requests.every(({ headers }) => !headers["transfer-encoding"]));
 });
 
@@ -88,6 +90,10 @@ test("only uses fetch() for files, and if the bot has its own", async (t) => {
   globalThis.fetch = async (url) => (seen.push(url), new Response('{"own":true}'));
   assert.deepEqual(await rest.get("/y"), { own: true });
   assert.deepEqual(seen, [`${baseURL}/y`]);
+  // This is how many bots go through a proxy.
+  const undiciFetch = async () => new Response('{"proxy":true}');
+  globalThis.fetch = (url, init) => undiciFetch(url, { ...init, dispatcher: "proxy" });
+  assert.deepEqual(await rest.get("/z"), { proxy: true });
   assert.equal(requests.length, 2);
 });
 

@@ -116,8 +116,11 @@ run(
   (q, send) => send(200, {}),
   async (s) => {
     const r = mk(s);
+    // Opening the connections takes time, and would make the first ones look late.
+    await Promise.all(Array.from({ length: 50 }, (_, i) => r.get("/warm" + i)));
+    await new Promise((f) => setTimeout(f, 1100));
     await Promise.all(Array.from({ length: 120 }, (_, i) => r.get("/x" + i)));
-    const a = s.requests.map((x) => x.at);
+    const a = s.requests.slice(50).map((x) => x.at);
     for (let i = 50; i < a.length; i++) assert.ok(a[i] - a[i - 50] > 700, "burst at " + i);
   },
 );

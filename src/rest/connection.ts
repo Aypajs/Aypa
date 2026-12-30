@@ -88,7 +88,8 @@ function isCustom(): boolean {
   if (checked?.fetch !== fetch || checked.older !== older || checked.newer !== newer) {
     // Someone's own settings may be in only one of the two. Node.js 26 has a wrapper around the newer one in the older.
     const custom = [newer, older === newer || older?.constructor.name === "Dispatcher1Wrapper" ? undefined : older].some((one) => one && !isDefault(one));
-    checked = { fetch, older, newer, custom: custom || !/undici/i.test(Function.prototype.toString.call(fetch)) };
+    // The one of Node.js loads this, which no other code can. If that ever changes, requests only get slower.
+    checked = { fetch, older, newer, custom: custom || !Function.prototype.toString.call(fetch).includes("internal/deps/undici/undici") };
   }
   return checked.custom;
 }
