@@ -17,6 +17,36 @@ export interface ServerTag {
   badgeURL: string | null;
 }
 
+/** By Discord's number. */
+const BADGES = {
+  0: "staff",
+  1: "partner",
+  2: "hypeSquadEvents",
+  3: "bugHunter",
+  6: "bravery",
+  7: "brilliance",
+  8: "balance",
+  9: "earlySupporter",
+  14: "goldBugHunter",
+  16: "verifiedBot",
+  17: "earlyBotDeveloper",
+  18: "moderatorAlumni",
+} as const;
+
+/**
+ * What someone's profile shows next to the name: "staff" and "partner" for Discord's own people and partners, "bravery",
+ * "brilliance" and "balance" for the houses of HypeSquad, "earlySupporter" for those who had Nitro early.
+ */
+export type UserBadge = (typeof BADGES)[keyof typeof BADGES];
+
+/** The background behind someone's name in lists. */
+export interface Nameplate {
+  /** Discord's name for the color, such as "berry" or "cobalt". */
+  color: string;
+  /** Where Discord keeps the picture, such as "nameplates/nameplates/twilight/". It does not say how to get a full address. */
+  path: string;
+}
+
 /** A Discord user or bot. */
 export class User {
   constructor(
@@ -74,6 +104,23 @@ export class User {
   /** The picture around their avatar. Null if there is none. */
   get avatarDecorationURL(): string | null {
     return decorationURL(this.raw.avatar_decoration_data);
+  }
+
+  /** The badges of their profile. Discord does not tell bots who has Nitro or boosts a server. */
+  get badges(): UserBadge[] {
+    const flags = this.raw.public_flags ?? 0;
+    return Object.entries(BADGES).filter(([bit]) => flags & (1 << Number(bit))).map(([, name]) => name);
+  }
+
+  /** The color of their profile, such as `0x439cfb`. Null if they chose none, and for users who were not fetched with `client.fetchUser()`. */
+  get accentColor(): number | null {
+    return this.raw.accent_color ?? null;
+  }
+
+  /** The background behind their name in lists. Null if there is none. */
+  get nameplate(): Nameplate | null {
+    const { palette, asset } = this.raw.collectibles?.nameplate ?? {};
+    return palette && asset ? { color: palette, path: asset } : null;
   }
 
   /** Null if there is no banner, and for users who were not fetched with `client.fetchUser()`. */

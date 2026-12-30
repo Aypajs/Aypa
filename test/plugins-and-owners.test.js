@@ -93,10 +93,10 @@ run("files", async ({ c, use, start, errs }) => {
   try {
     await c.load(path.join(d, "commands"), path.join(d, "events"));
     assert.deepEqual(c.commands, [
-      { type: "slash", name: "ping", description: "P", category: "general", ownerOnly: false, typed: false },
-      { type: "slash", name: "a", description: "A", category: null, ownerOnly: false, typed: false },
-      { type: "user", name: "Who", description: null, category: null, ownerOnly: false, typed: false },
-      { type: "slash", name: "old", description: "O", category: null, ownerOnly: false, typed: false },
+      { type: "slash", name: "ping", description: "P", category: "general", ownerOnly: false, typed: false, aliases: [] },
+      { type: "slash", name: "a", description: "A", category: null, ownerOnly: false, typed: false, aliases: [] },
+      { type: "user", name: "Who", description: null, category: null, ownerOnly: false, typed: false, aliases: [] },
+      { type: "slash", name: "old", description: "O", category: null, ownerOnly: false, typed: false, aliases: [] },
     ]);
     await start();
     assert.equal(globalThis.seen, c);

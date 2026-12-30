@@ -136,6 +136,18 @@ export interface RawMessage {
   /** 0 for a normal message, 19 for a reply. */
   type: number;
   application_id?: string;
+  /** For answers to commands, clicks and forms. */
+  interaction_metadata?: {
+    id: string;
+    /** 2 for a command, 3 for a button or menu, 5 for a form. */
+    type: number;
+    user?: RawUser;
+    authorizing_integration_owners: Record<string, string>;
+    /** The ID of the first answer, for the ones after it. */
+    original_response_message_id?: string;
+    target_user?: RawUser;
+    target_message_id?: string;
+  };
   flags?: number;
   message_reference?: RawMessageReference;
   /** Set on forwarded messages. */
@@ -158,7 +170,7 @@ export interface RawMessageBody {
   sticker_ids?: readonly string[];
   poll?: RawPollBody;
   /** New files have the number of the file, and the ones to keep have their ID. */
-  attachments?: { id: number | string; filename?: string; duration_secs?: number; waveform?: string }[];
+  attachments?: { id: number | string; filename?: string; description?: string; is_spoiler?: boolean; duration_secs?: number; waveform?: string }[];
   /** Only in new messages in a channel. */
   shared_client_theme?: RawSharedTheme;
 }

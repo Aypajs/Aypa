@@ -54,6 +54,22 @@ For `choices`, people write the name. There are no suggestions while they type, 
 
 Subcommands work as well: `!tag add hello`.
 
+## Other names
+
+```ts
+client.command({
+  name: "play",
+  description: "Play a song",
+  typed: true,
+  aliases: ["p"],
+  options: { song: { type: "string", description: "Which song", required: true } },
+  run: (interaction, { song }) => interaction.reply(`Playing ${song}`),
+});
+```
+
+Now `!p` does the same as `!play`. Discord has no such names for slash commands, so there it stays `/play`. The
+[translations](./commands#translations) of the name can be typed as well.
+
 ## A prefix for each server
 
 `prefix` can be a function. It gets the message, and returns the prefix, or `null` for none:

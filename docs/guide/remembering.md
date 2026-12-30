@@ -145,6 +145,8 @@ client.on("presenceUpdate", (presence) => {
 });
 ```
 
+An activity also has its pictures, `largeImage` and `smallImage` with a `url` and `text`, and the `party`: its `size` and the `max`.
+
 `status` is `"online"`, `"idle"`, `"dnd"` or `"offline"`, and `devices` tells where they are online. People
 who are offline are not remembered, so their `member.presence` is `null`.
 

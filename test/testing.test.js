@@ -294,8 +294,8 @@ test("errors reach the test, and messages for people do not", async (t) => {
     client.command({ name: "no", description: "d", cooldown: 9, run() { throw new UserError("Not today"); } });
     client.command({ name: "long", description: "d", run: (i) => i.reply("x".repeat(2001)) });
     client.command({ name: "empty", description: "d", run: (i) => i.reply(" ") });
-    client.command({ name: "invites", description: "d", async run(i) { await i.reply(String((await i.guild.fetchInvites()).length)); } });
-    client.command({ name: "quiet", description: "d", run: (i) => i.guild.fetchInvites().catch(() => {}) });
+    client.command({ name: "invites", description: "d", async run(i) { await i.reply(String((await i.guild.fetchIntegrations()).length)); } });
+    client.command({ name: "quiet", description: "d", run: (i) => i.guild.fetchIntegrations().catch(() => {}) });
     client.command({ name: "send", description: "d", run: (i) => i.client.sendMessage("123456789012345678", "hi") });
     client.command({ name: "slow", description: "d", run: () => new Promise((resolve) => setTimeout(resolve, 400)) });
     client.command({ name: "think", description: "d", run: (i) => i.defer() });
@@ -307,12 +307,12 @@ test("errors reach the test, and messages for people do not", async (t) => {
   assert.match((await bot.command("no")).content, /You can use this again/);
   await assert.rejects(bot.command("long"), (e) => e instanceof DiscordAPIError && e.code === 50035);
   await assert.rejects(bot.command("empty"), /empty message/);
-  await assert.rejects(bot.command("invites"), /bot\.answer\("GET", "\/guilds\/\d+\/invites"/);
+  await assert.rejects(bot.command("invites"), /bot\.answer\("GET", "\/guilds\/\d+\/integrations"/);
   await assert.rejects(bot.command("quiet"), /no answer for GET/);
-  bot.answer("GET", "/guilds/*/invites", [{ code: "a" }, { code: "b" }]);
+  bot.answer("GET", "/guilds/*/integrations", [{ id: "1", name: "a", type: "twitch", account: {} }, { id: "2", name: "b", type: "twitch", account: {} }]);
   assert.equal((await bot.command("invites")).content, "2");
-  bot.refuse("GET", "/guilds/*/invites");
-  await assert.rejects(bot.command("invites"), (e) => e.code === 50013 && e.status === 403 && e.route === "/guilds/:id/invites");
+  bot.refuse("GET", "/guilds/*/integrations");
+  await assert.rejects(bot.command("invites"), (e) => e.code === 50013 && e.status === 403 && e.route === "/guilds/:id/integrations");
   await assert.rejects(bot.command("send"), /Unknown Channel/);
   bot.addChannel({ id: "123456789012345678" });
   await bot.command("send");

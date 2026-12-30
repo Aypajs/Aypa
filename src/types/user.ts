@@ -12,6 +12,8 @@ export interface RawUser {
   accent_color?: number | null;
   public_flags?: number;
   avatar_decoration_data?: { asset: string; sku_id: string } | null;
+  /** The background of their name in lists. The asset is a path. */
+  collectibles?: { nameplate?: { sku_id?: string | null; asset: string; label: string; palette: string } | null } | null;
   /** The server whose tag they show. */
   primary_guild?: { identity_guild_id: string | null; identity_enabled: boolean | null; tag: string | null; badge: string | null } | null;
 }

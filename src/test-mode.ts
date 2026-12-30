@@ -24,4 +24,4 @@ export interface ClientAccess {
 }
 
 /** Set once "aypa/testing" is imported. From then on, nothing reaches Discord. */
-export const testMode: { simulate?: (client: Client, access: ClientAccess) => Simulation } = {};
+export const testMode: { simulate?: (client: Client, access: ClientAccess) => Simulation; ownerOfWebhook?: (path: string) => Pick<Simulation, "request"> | undefined } = {};

@@ -72,11 +72,35 @@ const COMMUNITY = "COMMUNITY";
 const VERIFICATION_LEVELS = ["none", "low", "medium", "high", "highest"] as const;
 const MEDIA_FILTERS = ["off", "membersWithoutRoles", "everyone"] as const;
 const NOTIFICATIONS = ["all", "mentions"] as const;
+/** The bits that turn each of these off. */
+const SYSTEM_MESSAGES = { joins: 1, boosts: 2, tips: 4, waveButtons: 8, subscriptions: 16, subscriptionButtons: 32 } as const;
 /** The longest Discord pauses invites or direct messages. */
 const MAX_PAUSE_HOURS = 24;
 
 /** What people need before they can write: "low" an email address, "medium" an account older than 5 minutes, "high" 10 minutes in the server, "highest" a phone number. */
 export type VerificationLevel = (typeof VERIFICATION_LEVELS)[number];
+
+/** Whose images and videos Discord scans for explicit content. */
+export type MediaFilter = (typeof MEDIA_FILTERS)[number];
+
+/** What members get notifications for, unless they change it: all messages, or only mentions. */
+export type GuildNotifications = (typeof NOTIFICATIONS)[number];
+
+/** Which messages Discord writes by itself in the `systemChannelId`. */
+export interface SystemMessages {
+  /** When someone joins. */
+  joins: boolean;
+  /** When someone boosts the server. */
+  boosts: boolean;
+  /** Tips for setting up the server. */
+  tips: boolean;
+  /** The button below messages about new members, to wave to them. */
+  waveButtons: boolean;
+  /** When someone buys or renews a role. */
+  subscriptions: boolean;
+  /** The button below messages about bought roles. */
+  subscriptionButtons: boolean;
+}
 
 export interface PauseOptions {
   /** How many hours nobody can join with an invite, up to 24. 0 ends the pause. */
@@ -112,6 +136,8 @@ export interface EditGuildOptions {
   description?: string | null;
   /** Where Discord posts join and boost messages. Null turns them off. */
   systemChannelId?: string | null;
+  /** Which of these messages Discord posts there: `{ boosts: false }`. What you leave out stays as it is. */
+  systemMessages?: Partial<SystemMessages>;
   /** A PNG, JPEG or GIF image. Null removes it. */
   icon?: Uint8Array | null;
   /** Shown above the channels. A PNG, JPEG or GIF image. Needs a server with enough boosts. */
@@ -121,9 +147,9 @@ export interface EditGuildOptions {
   /** What new members need before they can write. */
   verificationLevel?: VerificationLevel;
   /** Whose images and videos Discord scans for explicit content. */
-  mediaFilter?: (typeof MEDIA_FILTERS)[number];
+  mediaFilter?: MediaFilter;
   /** What members get notifications for, unless they change it. */
-  notifications?: (typeof NOTIFICATIONS)[number];
+  notifications?: GuildNotifications;
   /** The voice channel for people who are away. Null for none. */
   afkChannelId?: string | null;
   /** After how many minutes people count as away. */
@@ -247,6 +273,22 @@ export class Guild {
     return this.raw.system_channel_id;
   }
 
+  /** Which messages Discord writes there by itself. */
+  get systemMessages(): SystemMessages {
+    const off = this.raw.system_channel_flags;
+    return Object.fromEntries(Object.entries(SYSTEM_MESSAGES).map(([name, bit]) => [name, !(off & bit)])) as unknown as SystemMessages;
+  }
+
+  /** Where moderators of a Community server get news from Discord. */
+  get updatesChannelId(): string | null {
+    return this.raw.public_updates_channel_id;
+  }
+
+  /** Where moderators of a Community server get warnings about raids. */
+  get alertsChannelId(): string | null {
+    return this.raw.safety_alerts_channel_id;
+  }
+
   /** Where a Community server has its rules. */
   get rulesChannelId(): string | null {
     return this.raw.rules_channel_id;
@@ -255,6 +297,11 @@ export class Guild {
   /** The voice channel for people who are away. */
   get afkChannelId(): string | null {
     return this.raw.afk_channel_id;
+  }
+
+  /** After how many minutes people count as away. */
+  get afkMinutes(): number {
+    return this.raw.afk_timeout / 60;
   }
 
   /** The description of the server. */
@@ -320,6 +367,26 @@ export class Guild {
     return VERIFICATION_LEVELS[this.raw.verification_level] ?? "highest";
   }
 
+  /** Whose images and videos Discord scans for explicit content. */
+  get mediaFilter(): MediaFilter {
+    return MEDIA_FILTERS[this.raw.explicit_content_filter] ?? "everyone";
+  }
+
+  /** What members get notifications for, unless they change it. */
+  get notifications(): GuildNotifications {
+    return NOTIFICATIONS[this.raw.default_message_notifications] ?? "mentions";
+  }
+
+  /** Whether everyone sees how many boosts are missing for the next level. */
+  get boostBar(): boolean {
+    return this.raw.premium_progress_bar_enabled;
+  }
+
+  /** Whether moderators need two-factor authentication for what they do. Only the owner can change it. */
+  get moderatorsNeed2FA(): boolean {
+    return this.raw.mfa_level === 1;
+  }
+
   /** When invites work again. Null if they are not paused. */
   get invitesPausedUntil(): Date | null {
     return future(this.raw.incidents_data?.invites_disabled_until);
@@ -342,16 +409,17 @@ export class Guild {
 
   /** Changes the server. Only what you name changes. */
   async edit(options: EditGuildOptions): Promise<Guild> {
-    const { community } = options;
+    const { community, systemMessages } = options;
     let features: string[] | undefined;
-    if (community !== undefined) {
-      // Discord replaces the whole list, and this object may be from before the last change.
+    let flags: number | undefined;
+    if (community !== undefined || systemMessages) {
+      // Discord replaces all of them together, and this object may be from before the last change.
       const now = await this.#client.rest.get<RawGuild>(`/guilds/${this.id}`);
-      features = now.features.filter((feature) => feature !== COMMUNITY);
-      if (community) features.push(COMMUNITY);
+      if (community !== undefined) features = [...now.features.filter((feature) => feature !== COMMUNITY), ...(community ? [COMMUNITY] : [])];
+      if (systemMessages) flags = systemFlags(now.system_channel_flags, systemMessages);
     }
     const raw = await this.#client.rest.patch<RawGuild>(`/guilds/${this.id}`, {
-      body: { ...guildBody(options), features },
+      body: { ...guildBody(options), features, system_channel_flags: flags },
       reason: options.reason,
     });
     return new Guild(this.#client, raw, this.channels, this.memberCount, this.voiceStates);
@@ -644,6 +712,11 @@ export class Guild {
     return rules.map((raw) => new AutoModRule(this.#client, raw));
   }
 
+  /** Asks Discord for one AutoMod rule. Needs the `ManageGuild` permission. */
+  async fetchAutoModRule(ruleId: string): Promise<AutoModRule> {
+    return new AutoModRule(this.#client, await this.#client.rest.get<RawAutoModRule>(`/guilds/${this.id}/auto-moderation/rules/${segment(ruleId)}`));
+  }
+
   /** Needs the `ManageGuild` permission, and `ModerateMembers` for rules with a timeout. */
   async createAutoModRule(options: AutoModRuleOptions): Promise<AutoModRule> {
     const raw = await this.#client.rest.post<RawAutoModRule>(`/guilds/${this.id}/auto-moderation/rules`, {
@@ -733,6 +806,11 @@ export class Guild {
     return items.map((raw) => new Sound(this.#client, raw));
   }
 
+  /** Asks Discord for one sound of the server. */
+  async fetchSound(soundId: string): Promise<Sound> {
+    return new Sound(this.#client, await this.#client.rest.get<RawSound>(`/guilds/${this.id}/soundboard-sounds/${segment(soundId)}`));
+  }
+
   /** Needs the `CreateGuildExpressions` permission. */
   async createSound(options: SoundOptions): Promise<Sound> {
     const raw = await this.#client.rest.post<RawSound>(`/guilds/${this.id}/soundboard-sounds`, {
@@ -808,6 +886,15 @@ interface RawWidgetSettings {
 
 function readWidgetSettings({ enabled, channel_id }: RawWidgetSettings): WidgetSettings {
   return { enabled, channelId: channel_id };
+}
+
+function systemFlags(flags: number, changes: Partial<SystemMessages>): number {
+  for (const [name, on] of Object.entries(changes)) {
+    if (!Object.hasOwn(SYSTEM_MESSAGES, name)) throw new AypaError(`Unknown system message "${name}". Use one of: ${Object.keys(SYSTEM_MESSAGES).join(", ")}`);
+    const bit = SYSTEM_MESSAGES[name as keyof SystemMessages];
+    if (on !== undefined) flags = on ? flags & ~bit : flags | bit;
+  }
+  return flags;
 }
 
 function guildBody(options: EditGuildOptions): object {

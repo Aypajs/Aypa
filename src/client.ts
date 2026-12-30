@@ -3,12 +3,12 @@ import type { Server } from "node:http";
 import { Cache, type CacheOptions } from "./cache.js";
 import { ANY_CHANNEL, applyPacket, type DispatchContext } from "./client/dispatch.js";
 import { type ClientEvents, type Emit, NEEDED_INTENTS, type WaitableEvent } from "./client/events.js";
-import { type ClickHandler, type CollectOptions, type ErrorReply, Handlers, type InteractionHandler, type Prefix } from "./client/handlers.js";
+import { type ClickHandler, type CollectHandler, type CollectingOptions, type CollectOptions, type ErrorReply, Handlers, type InteractionHandler, type Prefix } from "./client/handlers.js";
 import { Startup } from "./client/startup.js";
 import { findCommandId, type RawCommand, sameCommands } from "./commands/compare.js";
 import { loadFolder, reloadFiles, type ReloadResult } from "./commands/loader.js";
 import type { CommandOption } from "./commands/options.js";
-import type { CommandInfo, MessageCommand, SlashCommand, UserCommand } from "./commands/registry.js";
+import type { CommandCheck, CommandGroup, CommandInfo, MessageCommand, SlashCommand, UserCommand } from "./commands/registry.js";
 import { emojiSegment } from "./components/emoji.js";
 import { doctorMode } from "./doctor/mode.js";
 import { AypaError, DiscordAPIError, toError } from "./errors.js";
@@ -135,6 +135,11 @@ export interface ClientOptions {
    * such intent. Can be a function, for example for a different one in each server.
    */
   prefix?: Prefix;
+  /**
+   * Run one after another before every command, also typed ones, for example to leave out people that the bot ignores. A
+   * command only runs if all of them return true, and its own `checks` after them. Buttons and forms do not have them.
+   */
+  checks?: readonly CommandCheck[];
   /** How requests to Discord are made. */
   rest?: RestOptions;
 }
@@ -246,7 +251,7 @@ export class Client extends EventEmitter<ClientEvents> {
       emit("ready");
       this.#link?.ready();
     });
-    this.#handlers = new Handlers(this, emit, (error) => this.#report(error), options.errorReply, options.prefix);
+    this.#handlers = new Handlers(this, emit, (error) => this.#report(error), (work) => (this.#simulation ? this.#simulation.track("Something that collects", work) : work()), options);
     this.#hasPrefix = options.prefix !== undefined;
     this.#hasCache = options.cache !== false;
     this.#tasks = new Scheduler(this, (_, run) => void run().catch((error: unknown) => this.#report(error)));
@@ -403,11 +408,15 @@ export class Client extends EventEmitter<ClientEvents> {
     event: K,
     options: WaitOptions<ClientEvents[K]> = {},
   ): Promise<ClientEvents[K][0] | undefined> {
+    this.#needIntentFor(event);
+    return this.waiters.wait<ClientEvents[K]>(`event:${event}`, options);
+  }
+
+  #needIntentFor(event: WaitableEvent): void {
     const needed = NEEDED_INTENTS[event];
     if (needed && !needed.some((name) => this.hasIntent(name))) {
       throw new AypaError(`Discord only sends ${event} with the ${needed.join(" or ")} intent`);
     }
-    return this.waiters.wait<ClientEvents[K]>(`event:${event}`, options);
   }
 
   /**
@@ -447,6 +456,15 @@ export class Client extends EventEmitter<ClientEvents> {
   command(command: UserCommand | MessageCommand): this;
   command(command: SlashCommand<{}> | UserCommand | MessageCommand): this {
     this.#handlers.commands.add(command);
+    return this;
+  }
+
+  /**
+   * Describes commands that start with the same word: `{ name: "tag", description: "Saved texts" }` for `/tag add` and
+   * `/tag remove`. Without it, Discord shows `/tag` there.
+   */
+  commandGroup(group: CommandGroup): this {
+    this.#handlers.commands.addGroup(group);
     return this;
   }
 
@@ -825,7 +843,13 @@ export class Client extends EventEmitter<ClientEvents> {
 
   /** For `collectClicks()` of messages and replies. @internal */
   collectClicks(messageId: string, handler: ClickHandler, options: CollectOptions): Promise<ComponentInteraction[]> {
-    return this.#handlers.collect(messageId, handler, options);
+    return this.#handlers.collect(`click:${messageId}`, handler, options);
+  }
+
+  /** For `collectMessages()` and `collectReactions()`. @internal */
+  async collectEvent<K extends WaitableEvent>(event: K, handler: CollectHandler<ClientEvents[K][0]>, options: CollectingOptions<ClientEvents[K][0]>): Promise<ClientEvents[K][0][]> {
+    this.#needIntentFor(event);
+    return this.#handlers.collect(`event:${event}`, handler, options);
   }
 
   /** Reacts with a unicode emoji ("👍") or a custom one ("name:id"). */
@@ -913,7 +937,9 @@ export class Client extends EventEmitter<ClientEvents> {
   /** Emits an event, sending anything a handler throws to "error" so it cannot break the connection. */
   #emit<K extends Exclude<keyof ClientEvents, "error">>(event: K, ...args: ClientEvents[K]): void {
     // Before the listeners, so that one that starts to wait gets the next event and not this one again.
-    this.waiters.offer(`event:${event}`, ...args);
+    const source = `event:${event}`;
+    this.waiters.offer(source, ...args);
+    this.#handlers.collected(source, args[0]);
     try {
       (this.emit as (event: K, ...args: ClientEvents[K]) => boolean).call(this, event, ...args);
     } catch (error) {

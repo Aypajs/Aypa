@@ -1,4 +1,4 @@
-import type { Client } from "../client.js";
+import type { Client, ClientOptions } from "../client.js";
 import { Commands } from "../commands/registry.js";
 import { checkAccess, findTyped, readOptions, typedInteraction } from "../commands/typed.js";
 import { AypaError, DiscordAPIError, toError, UserError } from "../errors.js";
@@ -11,7 +11,7 @@ import { FormInteraction } from "../interactions/form.js";
 import { ownText } from "../languages.js";
 import type { Message } from "../structures/message.js";
 import type { RawInteraction } from "../types/index.js";
-import type { WaitOptions } from "../waiters.js";
+import { DEFAULT_SECONDS, type WaitOptions } from "../waiters.js";
 import type { Emit } from "./events.js";
 
 /** Turns an error into a message for the person who used the command, button or form. */
@@ -58,23 +58,35 @@ export interface CommandRun {
 /** Receives an interaction and, for IDs registered with a "*", the part the "*" stands for. */
 export type InteractionHandler<T> = (interaction: T, rest: string) => unknown;
 
+/** Runs for each thing that is collected. Call `stop` to end the collecting early. */
+export type CollectHandler<T> = (item: T, stop: () => void) => unknown;
+
 /** Runs for each click. Call `stop` to end the collecting early. */
 export type ClickHandler = (click: ComponentInteraction, stop: () => void) => unknown;
 
+/** For how long, and which ones. */
+export interface CollectingOptions<T> extends WaitOptions<[item: T]> {
+  /** End earlier if nothing new came for this many seconds. */
+  idle?: number;
+}
+
 /** For how long, and which clicks. */
-export interface CollectOptions extends WaitOptions<[click: ComponentInteraction]> {}
+export interface CollectOptions extends WaitOptions<[click: ComponentInteraction]> {
+  /** End earlier if nobody clicked for this many seconds. */
+  idle?: number;
+}
 
 interface Collector {
-  accepts(click: ComponentInteraction): boolean;
-  run(click: ComponentInteraction): unknown;
+  accepts(item: unknown): boolean;
+  run(item: unknown): unknown;
 }
 
 /** The bot's commands and the code for its buttons, menus and forms. */
 export class Handlers {
-  readonly commands = new Commands();
+  readonly commands: Commands;
   readonly #components = new Map<string, InteractionHandler<ComponentInteraction>>();
   readonly #forms = new Map<string, InteractionHandler<FormInteraction>>();
-  /** By message ID. */
+  /** By what they collect: `click:` with a message ID, or `event:` with a name. */
   readonly #collectors = new Map<string, Set<Collector>>();
   #lastCollector = 0;
   readonly #client: Client;
@@ -82,19 +94,24 @@ export class Handlers {
   readonly #report: (error: unknown) => void;
   readonly #errorReply: ErrorReply;
   readonly #prefix: Prefix | undefined;
+  /** Tests have to wait for what the collectors do. */
+  readonly #track: (work: () => Promise<void>) => unknown;
 
-  constructor(client: Client, emit: Emit, report: (error: unknown) => void, errorReply: ErrorReply = defaultErrorReply, prefix?: Prefix) {
+  constructor(client: Client, emit: Emit, report: (error: unknown) => void, track: (work: () => Promise<void>) => unknown, options: Pick<ClientOptions, "errorReply" | "prefix" | "checks">) {
+    const { errorReply = defaultErrorReply, prefix, checks } = options;
     if (prefix === "") throw new AypaError('"prefix" cannot be empty, because every message would be a command');
     this.#client = client;
     this.#emit = emit;
     this.#report = report;
     this.#errorReply = errorReply;
     this.#prefix = prefix;
+    this.#track = track;
+    this.commands = new Commands(checks);
   }
 
   /** Everything by name, for reloading. */
   get registrations(): readonly Map<string, unknown>[] {
-    return [this.commands.registered, this.#components, this.#forms];
+    return [this.commands.registered, this.#components, this.#forms, this.commands.groups];
   }
 
   component(id: string, handler: InteractionHandler<ComponentInteraction>): void {
@@ -105,25 +122,47 @@ export class Handlers {
     register(this.#forms, id, handler);
   }
 
-  async collect(messageId: string, handler: ClickHandler, { seconds, filter }: CollectOptions): Promise<ComponentInteraction[]> {
+  async collect<T>(source: string, handler: CollectHandler<T>, { seconds, idle, filter }: CollectingOptions<T>): Promise<T[]> {
+    if (idle !== undefined && !(idle > 0)) throw new AypaError(`"idle" has to be above 0, got ${idle}`);
     const { waiters } = this.#client;
-    const clicks: ComponentInteraction[] = [];
+    const items: T[] = [];
     const key = `collect:${++this.#lastCollector}`;
+    const stop = () => waiters.offer(key);
+    const end = waiters.wait(key, { seconds });
+    let timer: NodeJS.Timeout | undefined;
+    const restart = () => {
+      clearTimeout(timer);
+      if (idle !== undefined && idle < (seconds ?? DEFAULT_SECONDS)) timer = setTimeout(stop, idle * 1000);
+    };
+    restart();
     const collector: Collector = {
-      accepts: (click) => !filter || filter(click),
-      run: (click) => {
-        clicks.push(click);
-        return handler(click, () => waiters.offer(key));
+      accepts: (item) => !filter || filter(item as T),
+      run: (item) => {
+        items.push(item as T);
+        restart();
+        return handler(item as T, stop);
       },
     };
-    const group = this.#collectors.get(messageId) ?? new Set();
-    this.#collectors.set(messageId, group.add(collector));
+    const group = this.#collectors.get(source) ?? new Set();
+    this.#collectors.set(source, group.add(collector));
     try {
-      await waiters.wait(key, { seconds });
-      return clicks;
+      await end;
+      return items;
     } finally {
+      clearTimeout(timer);
       group.delete(collector);
-      if (!group.size) this.#collectors.delete(messageId);
+      if (!group.size) this.#collectors.delete(source);
+    }
+  }
+
+  /** Hands an event to everyone who collects it. */
+  collected(source: string, item: unknown): void {
+    for (const collector of this.#collectors.get(source) ?? []) {
+      const run = async () => {
+        if (collector.accepts(item)) await collector.run(item);
+      };
+      const work = () => run().catch(this.#report);
+      void this.#track(work);
     }
   }
 
@@ -218,7 +257,7 @@ export class Handlers {
         // Code that is waiting for this click goes before the registered handlers.
         if (this.#client.waiters.claim(`click:${raw.message.id}`, interaction)) return;
         return this.#run(() => {
-          const collector = [...(this.#collectors.get(raw.message.id) ?? [])].find((one) => one.accepts(interaction));
+          const collector = [...(this.#collectors.get(`click:${raw.message.id}`) ?? [])].find((one) => one.accepts(interaction));
           return collector ? collector.run(interaction) : route(this.#components, interaction);
         }, interaction);
       }

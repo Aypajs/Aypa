@@ -27,10 +27,14 @@ await guild.edit({
 | `mediaFilter` | Whose images Discord scans: `"off"`, `"membersWithoutRoles"` or `"everyone"` |
 | `notifications` | What members are notified about by default: `"all"` or `"mentions"` |
 | `systemChannelId` | Where Discord posts who joined |
+| `systemMessages` | Which messages it posts there by itself, such as `{ boosts: false, tips: false }`. Also `joins`, `waveButtons`, `subscriptions` and `subscriptionButtons`. What you leave out stays as it is |
 | `afkChannelId`, `afkMinutes` | Where people go who are away in a voice channel, and after how long: 1, 5, 15, 30 or 60 |
 | `rulesChannelId`, `updatesChannelId`, `alertsChannelId`, `locale` | Community servers only |
 | `boostBar` | Shows everyone how many boosts are missing for the next level |
 | `community` | Turns Community on or off |
+
+`guild` has all of them too, to read them: `guild.notifications` or `guild.systemMessages.boosts`. `guild.moderatorsNeed2FA` can only be
+changed by the owner, in Discord.
 
 ### Community
 

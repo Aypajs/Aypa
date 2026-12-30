@@ -28,6 +28,11 @@ export interface ClickOptions extends WaitOptions<[click: ComponentInteraction]>
   anyone?: boolean;
 }
 
+export interface ClickCollectOptions extends ClickOptions {
+  /** End earlier if nobody clicked for this many seconds. */
+  idle?: number;
+}
+
 /** What Discord returns for a first response, if asked to. */
 interface CallbackResult {
   interaction?: { response_message_id?: string };
@@ -218,9 +223,10 @@ export abstract class ReplyableInteraction<Raw extends RawInteraction = RawInter
    * Resolves with all clicks once that is over, or once the function calls `stop()`. The clicks do not reach
    * handlers from `client.component()`.
    */
-  async collectClicks(handler: ClickHandler, { seconds, anyone = false, filter }: ClickOptions = {}): Promise<ComponentInteraction[]> {
+  async collectClicks(handler: ClickHandler, { seconds, idle, anyone = false, filter }: ClickCollectOptions = {}): Promise<ComponentInteraction[]> {
     return this.context.client.collectClicks(await this.replyToClick(), handler, {
       seconds,
+      idle,
       filter: (click) => (anyone || click.user.id === this.user.id) && (!filter || filter(click)),
     });
   }

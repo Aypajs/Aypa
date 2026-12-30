@@ -134,6 +134,12 @@ client.command({
 });
 ```
 
+Discord shows `/tag` as the description of both together. Write your own with `commandGroup()`:
+
+```ts
+client.commandGroup({ name: "tag", description: "Texts that you saved" });
+```
+
 ## Right-click commands
 
 These appear under **Apps** when you right-click a user or a message:

@@ -6,6 +6,10 @@ export interface SentFile {
   name: string;
   /** The content of the file. */
   data: Uint8Array | Blob | string;
+  /** What is in the picture, for people who cannot see it. */
+  description?: string;
+  /** Whether it is hidden until someone clicks on it. */
+  spoiler?: boolean;
 }
 
 /** A button, or an action in an overflow menu. */
@@ -62,6 +66,7 @@ export interface StoredReply {
   form?: TestForm;
   followUps: StoredMessage[];
   choices?: { name: string; value: string | number }[];
+  activityId?: string;
 }
 
 type AnyPart = Record<string, unknown> & { type?: number };
@@ -215,6 +220,11 @@ export class TestReply {
   /** The form that opened. */
   get form(): TestForm | undefined {
     return this.#stored.form;
+  }
+
+  /** The ID of the Activity that opened, as for `client.fetchActivity()`. */
+  get activityId(): string | undefined {
+    return this.#stored.activityId;
   }
 
   /** The messages sent with `followUp()`. */

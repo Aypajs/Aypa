@@ -105,7 +105,25 @@ that does not return `true`. A refused command does not start its cooldown.
 
 Discord expects an answer within 3 seconds, and that includes your checks.
 
-The order is `ownerOnly`, `botPermissions`, `checks`, and then the cooldown.
+### For every command
+
+Give checks to the client, for example so that some people cannot use any command:
+
+```ts
+import { Client } from "aypa";
+import { storage } from "aypa/storage";
+
+const blocked = storage("blocked", { reason: "" });
+
+const client = new Client(process.env.BOT_TOKEN, {
+  intents: ["guilds"],
+  checks: [({ user }) => !blocked.has(user.id) || "You cannot use this bot."],
+});
+```
+
+They also count for [typed commands](./typed-commands), but not for buttons and forms.
+
+The order is `ownerOnly`, `botPermissions`, the `checks` of the client, those of the command, and then the cooldown.
 
 ## Telling people what went wrong
 

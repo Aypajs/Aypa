@@ -7,6 +7,7 @@ import type { Client } from "../client.js";
 import { AypaError } from "../errors.js";
 import { testMode } from "../test-mode.js";
 import { TestBot, type TestBotOptions } from "./bot.js";
+import { ownerOfWebhook } from "./discord.js";
 
 export type {
   Actor,
@@ -24,6 +25,8 @@ export type {
 } from "./bot.js";
 export type { TestAnswer, TestRequest } from "./discord.js";
 export type { SentFile, TestButton, TestForm, TestMenu, TestMessage, TestReply } from "./messages.js";
+
+testMode.ownerOfWebhook = ownerOfWebhook;
 
 const bots = new WeakMap<Client, TestBot>();
 

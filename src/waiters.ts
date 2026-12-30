@@ -1,6 +1,6 @@
 import { AypaError } from "./errors.js";
 
-const DEFAULT_SECONDS = 60;
+export const DEFAULT_SECONDS = 60;
 /** The longest a Node.js timer can run, which is about 24 days. */
 const MAX_SECONDS = 2 ** 31 / 1000 - 1;
 

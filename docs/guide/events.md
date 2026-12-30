@@ -27,6 +27,8 @@ client.on("messageCreate", async (message) => {
 | `guildAdd` | `Guild` | The bot was added to a server | |
 | `guildUpdate` | `Guild`, old `Guild` | A server's settings changed | |
 | `guildRemove` | `{ id, guild }` | The bot was removed from a server | |
+| `guildUnavailable` | `{ id, guild }` | Discord has a problem with a server, so nothing works there for a while. The bot is still in it | |
+| `guildAvailable` | `Guild` | That problem is over | |
 | `channelCreate`, `channelDelete` | `Channel` | A channel was created or deleted | |
 | `channelUpdate` | `Channel`, old `Channel` | A channel was changed | |
 | `threadCreate` | `Channel` | A [thread](./forums) or forum post was started | |

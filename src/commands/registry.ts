@@ -73,6 +73,8 @@ export interface SlashCommand<O extends Record<string, CommandOption>> extends C
    * `@YourBot roll 6`. Everyone sees the answers, and forms do not work. Default: false.
    */
   typed?: boolean;
+  /** Other names for people who type it, such as `["p"]` for `!p`. Only with `typed: true`. Discord has none for slash commands. */
+  aliases?: readonly string[];
   /** Options by name. Discord shows required ones first. */
   options?: O & Record<string, CommandOption>;
   /** What happens when someone uses it. */
@@ -119,6 +121,18 @@ export interface CommandInfo {
   ownerOnly: boolean;
   /** Whether people can also type it as a normal message. */
   typed: boolean;
+  /** Its other names for people who type it. */
+  aliases: readonly string[];
+}
+
+/** What subcommands with the same first word have in common: `"tag"` for `"tag add"` and `"tag remove"`. */
+export interface CommandGroup {
+  /** The first word of the commands, or the first two. */
+  name: string;
+  /** What Discord shows for all of them together, up to 100 characters. */
+  description: string;
+  /** The description in other languages, such as `{ de: "…" }`. */
+  descriptionTranslations?: Translations;
 }
 
 const TYPE_NUMBERS = { slash: 1, user: 2, message: 3 } as const;
@@ -134,8 +148,16 @@ interface CommandBody extends Partial<OptionBody> {
 export class Commands {
   /** By type and name. */
   readonly registered = new Map<string, StoredCommand>();
+  /** By name. */
+  readonly groups = new Map<string, CommandGroup>();
+  /** For all commands. */
+  readonly #checks: readonly CommandCheck[];
   /** When each cooldown ends, by type and name of the command and then by who has to wait. The first ones end first. */
   readonly #cooldowns = new Map<string, Map<string, { end: number; uses: number }>>();
+
+  constructor(checks: readonly CommandCheck[] = []) {
+    this.#checks = checks;
+  }
 
   list(): CommandInfo[] {
     return [...this.registered.values()].map((command) => ({
@@ -145,6 +167,7 @@ export class Commands {
       category: command.category ?? null,
       ownerOnly: command.ownerOnly ?? false,
       typed: "typed" in command && command.typed === true,
+      aliases: ("aliases" in command && command.aliases) || [],
     }));
   }
 
@@ -195,7 +218,32 @@ export class Commands {
         }
       }
     }
+    if ("aliases" in command && command.aliases?.length && !command.typed) throw new AypaError(`"${command.name}" needs "typed: true" for its aliases`);
+    const own = "typed" in command && command.typed ? namesOf(command) : { names: [], aliases: [] };
+    for (const [i, alias] of own.aliases.entries()) {
+      if (!/^\S+( \S+){0,2}$/.test(alias) || alias !== alias.toLowerCase()) throw new AypaError(`The alias "${alias}" has to be one to three lowercase words`);
+      if (own.names.includes(alias) || own.aliases.indexOf(alias) !== i) throw new AypaError(`"${command.name}" has the name "${alias}" twice`);
+    }
+    for (const other of this.typed()) {
+      const { names, aliases } = namesOf(other);
+      const taken = own.aliases.find((alias) => names.includes(alias) || aliases.includes(alias)) ?? own.names.find((name) => aliases.includes(name));
+      if (taken) throw new AypaError(`"${command.name}" and "${other.name}" cannot both be typed as "${taken}"`);
+    }
     this.registered.set(key, command);
+  }
+
+  addGroup(group: CommandGroup): void {
+    const { name, description } = group;
+    if (!/^\S+( \S+)?$/.test(name)) throw new AypaError(`"${name}" has to be the first word of some commands, or the first two`);
+    if (!description || description.length > 100) throw new AypaError(`The description of "${name}" has to be 1 to 100 characters long`);
+    if (this.groups.has(name)) throw new AypaError(`The command group "${name}" is already registered`);
+    this.groups.set(name, group);
+  }
+
+  /** What Discord shows for a group. It needs a text also if there is none. */
+  #describe(name: string): Pick<OptionBody, "description" | "description_localizations"> {
+    const { description = `/${name}`, descriptionTranslations } = this.groups.get(name) ?? {};
+    return { description, description_localizations: descriptionTranslations };
   }
 
   /** Runs the handler for an interaction, if there is one. */
@@ -208,7 +256,7 @@ export class Commands {
       throw new UserError(ownText(interaction.client.texts, interaction, "aypa.ownerOnly"));
     }
     if (command.botPermissions) checkBot(command.botPermissions, interaction);
-    for (const check of command.checks ?? []) {
+    for (const check of [...this.#checks, ...(command.checks ?? [])]) {
       const result = await check(interaction);
       if (result !== true) throw new UserError(result || ownText(interaction.client.texts, interaction, "aypa.denied"));
     }
@@ -249,6 +297,10 @@ export class Commands {
 
   /** The command list in the format Discord expects, with subcommands grouped together. */
   body(global = true): CommandBody[] {
+    for (const name of this.groups.keys()) {
+      const used = [...this.registered.values()].some((command) => (command.type ?? "slash") === "slash" && command.name.startsWith(`${name} `));
+      if (!used) throw new AypaError(`There is no command that starts with "${name} ", so the group "${name}" has nothing to describe`);
+    }
     const roots = new Map<string, CommandBody>();
     for (const command of this.registered.values()) {
       const settings = settingsBody(command);
@@ -273,13 +325,13 @@ export class Commands {
       }
       const [rootName, ...rest] = path as [string, ...string[]];
       let root = roots.get(rootName);
-      if (!root) roots.set(rootName, (root = { type: 1, name: rootName, description: `/${rootName}`, options: [], ...settings }));
+      if (!root) roots.set(rootName, (root = { type: 1, name: rootName, ...this.#describe(rootName), options: [], ...settings }));
       translate(root, command, 0);
       let siblings = root.options!;
       const name = rest.pop()!;
       if (rest[0]) {
         let group = siblings.find((o) => o.name === rest[0]);
-        if (!group) siblings.push((group = { type: 2, name: rest[0], description: `/${rootName} ${rest[0]}`, options: [] }));
+        if (!group) siblings.push((group = { type: 2, name: rest[0], ...this.#describe(`${rootName} ${rest[0]}`), options: [] }));
         translate(group, command, 1);
         siblings = group.options!;
       }
@@ -289,6 +341,11 @@ export class Commands {
     }
     return [...roots.values()];
   }
+}
+
+/** What people can type for a command. */
+function namesOf({ name, nameTranslations = {}, aliases = [] }: Pick<SlashCommand<{}>, "name" | "nameTranslations" | "aliases">): { names: string[]; aliases: readonly string[] } {
+  return { names: [name, ...Object.values(nameTranslations)], aliases };
 }
 
 /** Adds the translations of one part of a subcommand's name. Several commands share the first parts. */

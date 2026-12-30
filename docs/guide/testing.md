@@ -123,6 +123,25 @@ console.log(bot.member(ben.id).roleIds);
 They appear without an event. Give an `id` if your bot looks for a certain one. `bot.member(id)` shows someone as they
 are now, and `bot.hasMember(id)` tells whether they are still in the server.
 
+## Webhooks and Activities
+
+```ts
+import { testBot } from "aypa/testing";
+
+const bot = await testBot(client);
+
+const { url } = bot.addWebhook({ name: "Log" });
+
+const reply = await bot.command("play");
+console.log(await client.fetchActivity(reply.activityId!));
+bot.endActivity(reply.activityId!);
+```
+
+Give `url` to your bot if it uses `new Webhook(url)`. `reply.activityId` is the Activity that a command opened, and
+`bot.addActivity({ members: [bot.tester] })` starts one without a command. `bot.messages` has the messages of webhooks too.
+
+As on Discord, pinning a message adds a notice to the channel. You see it with `channel.fetchMessages()`, but not in `bot.messages`.
+
 ## What the bot asked Discord to do
 
 ```ts
@@ -138,7 +157,7 @@ console.log(ban?.reason);
 
 `*` stands for any ID. `bot.clear()` forgets the messages and requests so far, for example before each test.
 
-The imitation knows messages, channels, threads, roles, members and bans. For anything else, the test fails and names the
+The imitation knows messages, channels, threads, roles, members, bans, webhooks, invites and Activities. For anything else, the test fails and names the
 request. Say what Discord should answer:
 
 ```ts
@@ -146,7 +165,7 @@ import { testBot } from "aypa/testing";
 
 const bot = await testBot(client);
 
-bot.answer("GET", "/guilds/*/invites", [{ code: "abc", uses: 3 }]);
+bot.answer("GET", "/guilds/*/preview", { id: "1", name: "My server", approximate_member_count: 30 });
 ```
 
 ## When something goes wrong

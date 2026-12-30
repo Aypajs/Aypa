@@ -7,6 +7,8 @@ const GUILD_TIMEOUT = 5_000;
 export class Startup {
   /** Every server the bot is in. */
   readonly #guildIds = new Set<string>();
+  /** The ones with an outage. */
+  readonly #down = new Set<string>();
   /** Set while the connections open. */
   #starting: object | undefined;
   /** Set between Discord's READY and the arrival of the last server. */
@@ -69,6 +71,19 @@ export class Startup {
 
   remove(guildId: string): void {
     this.#guildIds.delete(guildId);
+    this.#down.delete(guildId);
+  }
+
+  /** Notes that a server has an outage. Returns whether that is news, and not just a server that is still loading. */
+  goDown(guildId: string): boolean {
+    const news = !this.#down.has(guildId) && !this.#loading?.ids.has(guildId);
+    this.#down.add(guildId);
+    return news;
+  }
+
+  /** Returns whether the server had an outage until now. */
+  comeBack(guildId: string): boolean {
+    return this.#down.delete(guildId);
   }
 
   /** Waits for the servers that Discord sends right after the login, then reports that the bot is ready. */

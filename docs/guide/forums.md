@@ -83,6 +83,17 @@ await forum.edit({
 in text channels. `threadAutoArchive` is only what people see selected when they start a thread, so your bot still has to set
 `autoArchive` itself.
 
+## The first message
+
+```ts
+const post = client.channels.get("THREAD_ID")!;
+
+const question = await post.fetchFirstMessage();
+console.log(question?.content ?? "It was deleted.");
+```
+
+For a post, this is what it started with. For another thread, it is the message that the thread belongs to, or `null` if there is none.
+
 ## Closing and finding threads
 
 ```ts
@@ -104,7 +115,8 @@ const older = await forum.fetchArchivedThreads({ before: old.at(-1)?.archivedAt 
 console.log(older.map((thread) => thread.name));
 ```
 
-Use `private: true` for private threads. If your bot runs without the
+Use `private: true` for private threads. That needs the `ManageThreads` permission. Without it, `channel.fetchJoinedThreads()` has
+those that the bot is in. If your bot runs without the
 [cache](./remembering), `guild.fetchActiveThreads()` lists the active ones.
 
 ### Search

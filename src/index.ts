@@ -21,11 +21,12 @@ export type {
   ScheduledEventUser,
   ThreadMembersChange,
   Typing,
+  UnavailableGuild,
   VoiceEffect,
   VoiceStartChange,
   WaitableEvent,
 } from "./client/events.js";
-export type { ClickHandler, CollectOptions, CommandRun, ErrorReply, InteractionHandler, Prefix } from "./client/handlers.js";
+export type { ClickHandler, CollectHandler, CollectingOptions, CollectOptions, CommandRun, ErrorReply, InteractionHandler, Prefix } from "./client/handlers.js";
 export { command, component, event, type EventOptions, form, type Setup, task } from "./commands/folder.js";
 export { languages, type LanguageSource, type LanguageTexts, type OwnTextName, type PluralText, type Texts, type Translated } from "./languages.js";
 export type { ReloadResult } from "./commands/loader.js";
@@ -43,7 +44,7 @@ export type {
   OtherOption,
   StringOption,
 } from "./commands/options.js";
-export type { CommandCheck, CommandInfo, Cooldown, Locale, MessageCommand, SlashCommand, Translations, UserCommand } from "./commands/registry.js";
+export type { CommandCheck, CommandGroup, CommandInfo, Cooldown, Locale, MessageCommand, SlashCommand, Translations, UserCommand } from "./commands/registry.js";
 export { button, type ButtonOptions } from "./components/button.js";
 export {
   collapsible,
@@ -78,7 +79,22 @@ export { row } from "./components/row.js";
 export { select, type SelectOption, type SelectOptions } from "./components/select.js";
 export { AypaError, CooldownError, DiscordAPIError, GatewayError, RateLimitError, UserError } from "./errors.js";
 export type { DisconnectInfo } from "./gateway/gateway.js";
-export { type ImageOptions, imageURL, time, type TimeStyle } from "./format.js";
+export {
+  bold,
+  code,
+  codeBlock,
+  escapeText,
+  type ImageOptions,
+  imageURL,
+  italic,
+  link,
+  quote,
+  spoiler,
+  strikethrough,
+  time,
+  type TimeStyle,
+  underline,
+} from "./format.js";
 export { Intents, type IntentName } from "./gateway/intents.js";
 export type { GatewayPayload, GatewayRequests } from "./gateway/payload.js";
 export type { Connection, GuildShard, ShardOptions } from "./gateway/shards.js";
@@ -91,6 +107,7 @@ export {
   FormInteraction,
   type AskOptions,
   type Choice,
+  type ClickCollectOptions,
   type ClickOptions,
   type ConfirmOptions,
   type EditOptions,
@@ -101,7 +118,7 @@ export {
   type SubmittedForm,
 } from "./interactions/index.js";
 export type { AppInstall, RawAppEvent } from "./interactions/app-events.js";
-export type { FileUpload, Method, RequestOptions, Rest, RestOptions } from "./rest/rest.js";
+export type { FileDetails, FileUpload, LocalFile, Method, RequestOptions, Rest, RestOptions } from "./rest/rest.js";
 export {
   AuditLogActions,
   AuditLogEntry,
@@ -127,6 +144,7 @@ export {
   type FetchArchivedThreadsOptions,
   type ForumTag,
   type ForumTagOptions,
+  type MessagesCollectOptions,
   type MessageWaitOptions,
   type PermissionOverwrite,
   type PurgeOptions,
@@ -142,7 +160,10 @@ export {
   type EditGuildOptions,
   type InactiveMemberOptions,
   type PauseOptions,
+  type GuildNotifications,
+  type MediaFilter,
   type RawGuildInfo,
+  type SystemMessages,
   type VerificationLevel,
   type VoiceInfo,
 } from "./structures/guild.js";
@@ -166,11 +187,12 @@ export {
   type MessageTheme,
   type MessageType,
   type ReactionCount,
+  type ReactionCollectOptions,
   type ReactionWaitOptions,
 } from "./structures/message.js";
 export { Permissions, type PermissionInput, type PermissionName } from "./structures/permissions.js";
 export type { Poll, PollAnswer, PollOptions } from "./structures/poll.js";
-export { type Activity, type OnlineStatus, Presence } from "./structures/presence.js";
+export { type Activity, type ActivityImage, type OnlineStatus, Presence } from "./structures/presence.js";
 export { Role, type RoleOptions } from "./structures/role.js";
 export {
   EventDate,
@@ -202,7 +224,7 @@ export type {
   WelcomeScreen,
 } from "./structures/welcome.js";
 export { Template, type TemplateOptions } from "./structures/template.js";
-export { type ServerTag, User } from "./structures/user.js";
+export { type Nameplate, type ServerTag, User, type UserBadge } from "./structures/user.js";
 export type { VoiceMessage } from "./structures/voice-message.js";
 export { VoiceState, type VoiceChange } from "./structures/voice.js";
 export {

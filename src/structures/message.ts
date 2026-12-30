@@ -1,10 +1,10 @@
 import type { Client } from "../client.js";
-import type { ClickHandler, CollectOptions } from "../client/handlers.js";
+import type { ClickHandler, CollectHandler, CollectOptions } from "../client/handlers.js";
 import type { AddedReaction } from "../client/events.js";
 import { emojiName, emojiSegment, sameEmoji } from "../components/emoji.js";
 import { AypaError } from "../errors.js";
 import type { ComponentInteraction } from "../interactions/component.js";
-import type { FileUpload } from "../rest/rest.js";
+import { type FileUpload, fileName, type LocalFile } from "../rest/rest.js";
 import { segment } from "../rest/route.js";
 import type {
   RawAllowedMentions,
@@ -147,8 +147,8 @@ export interface MessageOptions {
    * rows of buttons. Replaces `content`, `embeds`, `components`, `poll` and `stickerIds`.
    */
   layout?: RawMessageComponent[];
-  /** Files to upload. When editing, these replace the existing attachments, unless `keepFiles` has them. */
-  files?: readonly FileUpload[];
+  /** Files to upload, with their content or their path. When editing, these replace the existing attachments, unless `keepFiles` has them. */
+  files?: readonly (FileUpload | LocalFile)[];
   /** Only for edits: the IDs of the `attachments` that stay. All others are removed. */
   keepFiles?: readonly string[];
   /** Lets people vote. Cannot be added to or changed in a message that was already sent. */
@@ -196,6 +196,11 @@ export interface ReactionWaitOptions extends WaitOptions<[reaction: AddedReactio
   userId?: string;
   /** Only accept this unicode emoji ("👍") or custom one ("name:id"). */
   emoji?: string;
+}
+
+export interface ReactionCollectOptions extends ReactionWaitOptions {
+  /** End earlier if nobody reacted for this many seconds. */
+  idle?: number;
 }
 
 export interface MessageCollectOptions extends CollectOptions {
@@ -257,6 +262,21 @@ export class Message {
   /** Empty for most messages unless the `messageContent` intent is enabled. */
   get content(): string {
     return this.raw.content;
+  }
+
+  /**
+   * The text as people see it, with names in place of IDs: "@Anna" and not "<@123>". For logs, and to compare what
+   * people wrote. IDs that the bot does not know stay as they are.
+   */
+  get cleanText(): string {
+    const { mentions = [] } = this.raw;
+    return this.content.replace(/<(?:(@[!&]?|#)(\d+)|(?:a?(:\w+:)|(\/[^:<>]+):)\d+)>/g, (all, kind: string | undefined, id: string, emoji: string | undefined, command: string | undefined) => {
+      if (!kind) return emoji ?? command!;
+      if (kind === "#") return named("#", this.#client.channels.get(id)?.name) ?? all;
+      if (kind === "@&") return named("@", this.guild?.roles.get(id)?.name) ?? all;
+      const user = mentions.find((one) => one.id === id);
+      return named("@", user?.member?.nick ?? user?.global_name ?? user?.username) ?? all;
+    });
   }
 
   /** Who sent it. */
@@ -366,6 +386,12 @@ export class Message {
   /** The ID of the message that this one replies to. Null if this is no reply. */
   get repliedToId(): string | null {
     return this.raw.type === REPLY ? (this.raw.message_reference?.message_id ?? null) : null;
+  }
+
+  /** Who used the command, button or form that this message answers. Null if it is no such answer. */
+  get usedBy(): User | null {
+    const { user } = this.raw.interaction_metadata ?? {};
+    return user ? new User(user) : null;
   }
 
   /** The copied message, if this one was forwarded. */
@@ -493,9 +519,10 @@ export class Message {
    * Resolves with all clicks once that is over, or once the function calls `stop()`. The clicks do not reach
    * handlers from `client.component()`.
    */
-  collectClicks(handler: ClickHandler, { seconds, userId, filter }: MessageCollectOptions = {}): Promise<ComponentInteraction[]> {
+  collectClicks(handler: ClickHandler, { seconds, idle, userId, filter }: MessageCollectOptions = {}): Promise<ComponentInteraction[]> {
     return this.#client.collectClicks(this.id, handler, {
       seconds,
+      idle,
       filter: (click) => (userId === undefined || click.user.id === userId) && (!filter || filter(click)),
     });
   }
@@ -504,22 +531,37 @@ export class Message {
    * Waits for someone to react to this message. Reactions from bots are ignored. Resolves with undefined if nobody
    * does within `seconds`, 60 by default. Needs the `guildMessageReactions` or `directMessageReactions` intent.
    */
-  waitForReaction({ seconds, userId, emoji, filter }: ReactionWaitOptions = {}): Promise<AddedReaction | undefined> {
-    return this.#client.waitFor("reactionAdd", {
-      seconds,
-      filter: (reaction) =>
-        reaction.messageId === this.id &&
-        !this.#client.isMe(reaction.userId) &&
-        !reaction.member?.user.bot &&
-        (userId === undefined || reaction.userId === userId) &&
-        (emoji === undefined || sameEmoji(reaction.emoji, emoji)) &&
-        (!filter || filter(reaction)),
-    });
+  waitForReaction({ seconds, ...options }: ReactionWaitOptions = {}): Promise<AddedReaction | undefined> {
+    return this.#client.waitFor("reactionAdd", { seconds, filter: this.#reactions(options) });
+  }
+
+  /**
+   * Runs a function for every reaction to this message, for 60 seconds unless you set `seconds`. Reactions from bots
+   * are ignored. Resolves with all of them once that is over, or once the function calls `stop()`. Needs the
+   * `guildMessageReactions` or `directMessageReactions` intent.
+   */
+  collectReactions(handler: CollectHandler<AddedReaction>, { seconds, idle, ...options }: ReactionCollectOptions = {}): Promise<AddedReaction[]> {
+    return this.#client.collectEvent("reactionAdd", handler, { seconds, idle, filter: this.#reactions(options) });
+  }
+
+  /** Decides which reactions to this message count. */
+  #reactions({ userId, emoji, filter }: ReactionWaitOptions): (reaction: AddedReaction) => boolean {
+    return (reaction) =>
+      reaction.messageId === this.id &&
+      !this.#client.isMe(reaction.userId) &&
+      !reaction.member?.user.bot &&
+      (userId === undefined || reaction.userId === userId) &&
+      (emoji === undefined || sameEmoji(reaction.emoji, emoji)) &&
+      (!filter || filter(reaction));
   }
 
   get #path(): string {
     return `/channels/${this.channelId}/messages/${this.id}`;
   }
+}
+
+function named(sign: string, name: string | null | undefined): string | undefined {
+  return name ? sign + name : undefined;
 }
 
 export function filesOf(message: string | MessageOptions): MessageOptions["files"] {
@@ -576,7 +618,7 @@ export function messageBody(
 /** Discord removes the files that are not in this list. */
 function attachmentsOf(files: MessageOptions["files"], kept: readonly string[] | undefined): RawMessageBody["attachments"] {
   if (!files && !kept) return undefined;
-  return [...(kept ?? []).map((id) => ({ id })), ...(files ?? []).map(({ name }, id) => ({ id, filename: name }))];
+  return [...(kept ?? []).map((id) => ({ id })), ...(files ?? []).map((file, id) => ({ id, filename: fileName(file), description: file.description, is_spoiler: file.spoiler }))];
 }
 
 /** The body for a new message in a channel, which can have more than others. */

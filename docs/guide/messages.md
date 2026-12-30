@@ -17,7 +17,17 @@ await client.sendMessage("CHANNEL_ID", {
 });
 ```
 
-`data` can be a string, a `Buffer` or a `Blob`.
+`data` can be a string, a `Buffer` or a `Blob`. For a file on your computer, give its `path` instead. Then even a big one does not have
+to fit in memory:
+
+```ts
+await client.sendMessage("CHANNEL_ID", {
+  files: [{ path: "pictures/cat.png", description: "A cat asleep on a keyboard", spoiler: true }],
+});
+```
+
+`description` tells people who cannot see a picture what is in it. `spoiler` hides the file until someone clicks on it. The file gets
+the name it has on your computer, unless you set `name`.
 
 To arrange text, images and buttons yourself, use a [layout](./layouts) instead of `content` and
 `embeds`. There are also [polls](./polls), and `stickerIds` takes the IDs of up to three stickers of the
@@ -83,6 +93,8 @@ If you only have the IDs, the client has the same actions: `editMessage`, `delet
 | `message.reactions` | Each emoji with its `count`, how many of these are super reactions (`superCount`), and whether the bot is one of them (`mine`) |
 | `message.mentions` | The `users`, `members`, `roleIds` and `channelIds` in it, and whether it notified `everyone` |
 | `message.attachments` | The files |
+| `message.cleanText` | The text as people see it: `@Anna` and not `<@123>`. For logs, and to compare what people wrote |
+| `message.usedBy` | Who used the command that the message answers. `null` for other messages |
 | `message.stickers` | The stickers, with a link to each picture |
 | `message.pinned` | Whether it is pinned |
 | `message.webhookId` | Which webhook sent it. `null` for people and bots |
@@ -232,6 +244,31 @@ await client.sendDirectMessage("USER_ID", "Your order is ready");
 ```
 
 This fails with a [`DiscordAPIError`](./errors) if the user does not accept messages from the bot.
+
+## Bold text, code and links
+
+```ts
+import { bold, code, codeBlock, link } from "aypa";
+
+await client.sendMessage("CHANNEL_ID", {
+  content: [
+    `${bold("Version 2 is here!")} Install it with ${code("yarn add aypa")}.`,
+    codeBlock("console.log('Hello!');", "js"),
+    link("Read what is new", "https://aypajs.github.io/Aypa/"),
+  ].join("\n"),
+});
+```
+
+There are also `italic()`, `underline()`, `strikethrough()`, `spoiler()` and `quote()`.
+
+Use `escapeText()` for text that people wrote, such as names and answers. It shows signs like `*` and `_` as they are, so nobody
+can make the rest of your message bold or put in a wrong link:
+
+```ts
+import { escapeText } from "aypa";
+
+client.on("memberAdd", (member) => client.sendMessage("CHANNEL_ID", `Welcome, ${escapeText(member.displayName)}!`));
+```
 
 ## Times
 

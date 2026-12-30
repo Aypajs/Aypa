@@ -1,6 +1,7 @@
 import type { Client } from "../client.js";
+import type { CollectHandler } from "../client/handlers.js";
 import { emojiBody, emojiName } from "../components/emoji.js";
-import { AypaError } from "../errors.js";
+import { AypaError, DiscordAPIError } from "../errors.js";
 import { segment } from "../rest/route.js";
 import type { RawChannel, RawInvite, RawMember, RawMessage, RawStageInstance, RawThreadMember, RawWebhook } from "../types/index.js";
 import type { WaitOptions } from "../waiters.js";
@@ -15,6 +16,9 @@ import { search, type SearchThreadsOptions, searchThreadsQuery } from "./search.
 import { Stage, stageBody, type StageOptions } from "./stage.js";
 import type { VoiceState } from "./voice.js";
 import { type CreateWebhookOptions, Webhook, webhookBody } from "./webhook.js";
+
+/** Discord's error code for a message that does not exist. */
+const UNKNOWN_MESSAGE = 10008;
 
 /** Allows or denies permissions in one channel, for one role or member. */
 export interface PermissionOverwrite {
@@ -186,6 +190,11 @@ export interface CreateThreadOptions extends ThreadOptions {
 export interface MessageWaitOptions extends WaitOptions<[message: Message]> {
   /** Only accept messages from this user. */
   userId?: string;
+}
+
+export interface MessagesCollectOptions extends MessageWaitOptions {
+  /** End earlier if nobody wrote for this many seconds. */
+  idle?: number;
 }
 
 /** The text below the name of a voice channel changed. */
@@ -590,15 +599,22 @@ export class Channel {
    * Waits for someone to write in this channel. Messages from bots are ignored. Resolves with
    * undefined if nobody does within `seconds`, 60 by default.
    */
-  waitForMessage({ seconds, userId, filter }: MessageWaitOptions = {}): Promise<Message | undefined> {
-    return this.#client.waitFor("messageCreate", {
-      seconds,
-      filter: (message) =>
-        message.channelId === this.id &&
-        !message.author.bot &&
-        (userId === undefined || message.author.id === userId) &&
-        (!filter || filter(message)),
-    });
+  waitForMessage({ seconds, ...options }: MessageWaitOptions = {}): Promise<Message | undefined> {
+    return this.#client.waitFor("messageCreate", { seconds, filter: this.#messages(options) });
+  }
+
+  /**
+   * Runs a function for every message that someone writes in this channel, for 60 seconds unless you set `seconds`.
+   * Messages from bots are ignored. Resolves with all of them once that is over, or once the function calls `stop()`.
+   */
+  collectMessages(handler: CollectHandler<Message>, { seconds, idle, ...options }: MessagesCollectOptions = {}): Promise<Message[]> {
+    return this.#client.collectEvent("messageCreate", handler, { seconds, idle, filter: this.#messages(options) });
+  }
+
+  /** Decides which messages in this channel count. */
+  #messages({ userId, filter }: MessageWaitOptions): (message: Message) => boolean {
+    return (message) =>
+      message.channelId === this.id && !message.author.bot && (userId === undefined || message.author.id === userId) && (!filter || filter(message));
   }
 
   /** Starts a thread without a message, or a post in a forum channel. */
@@ -628,6 +644,33 @@ export class Channel {
       query: { limit: options.limit, before: options.before?.toISOString() },
     });
     return threads.map((raw) => new Channel(this.#client, raw));
+  }
+
+  /**
+   * The archived private threads of this channel that the bot is in, the newest first. Needs no `ManageThreads`
+   * permission. For more, pass the ID of the last one as `before`.
+   */
+  async fetchJoinedThreads({ limit, before }: { limit?: number; before?: string } = {}): Promise<Channel[]> {
+    const { threads } = await this.#client.rest.get<{ threads: RawChannel[] }>(`/channels/${this.id}/users/@me/threads/archived/private`, { query: { limit, before } });
+    return threads.map((raw) => new Channel(this.#client, raw));
+  }
+
+  /**
+   * The message that this thread started from, or the first message of a forum post. Null if it was deleted, and for
+   * threads that were started without a message.
+   */
+  async fetchFirstMessage(): Promise<Message | null> {
+    const { parentId } = this;
+    if (!this.isThread || !parentId) throw new AypaError("Only threads and forum posts have a first message");
+    const parent = this.#client.channels.get(parentId) ?? (await this.#client.fetchChannel(parentId));
+    // Discord gives threads the ID of their message. For posts, it is in the post itself.
+    const isPost = parent.type === "forum" || parent.type === "media";
+    try {
+      return await this.#client.fetchMessage(isPost ? this.id : parentId, this.id);
+    } catch (error) {
+      if (error instanceof DiscordAPIError && error.code === UNKNOWN_MESSAGE) return null;
+      throw error;
+    }
   }
 
   /**

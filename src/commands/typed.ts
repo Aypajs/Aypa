@@ -25,7 +25,7 @@ const EXTENSIONS: Record<string, RegExp> = {
 /** What every typed command has in common, with the types of its options left out. */
 export type TypedCommand = Pick<
   SlashCommand<Record<string, CommandOption>>,
-  "name" | "nameTranslations" | "options" | "guildOnly" | "nsfw" | "defaultMemberPermissions"
+  "name" | "nameTranslations" | "aliases" | "options" | "guildOnly" | "nsfw" | "defaultMemberPermissions"
 >;
 
 /** A command that was found in a message. */
@@ -41,7 +41,7 @@ export function findTyped(text: string, commands: readonly TypedCommand[]): Type
     const typed = new RegExp(`^\\S+(?:\\s+\\S+){${words - 1}}`).exec(text)?.[0];
     if (typed === undefined) continue;
     const name = typed.toLowerCase().split(/\s+/).join(" ");
-    const command = commands.find((command) => command.name === name || Object.values(command.nameTranslations ?? {}).includes(name));
+    const command = commands.find((command) => command.name === name || Object.values(command.nameTranslations ?? {}).includes(name) || command.aliases?.includes(name));
     if (command) return { command, rest: text.slice(typed.length).trim() };
   }
   return undefined;

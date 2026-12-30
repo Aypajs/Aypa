@@ -1,14 +1,15 @@
+import { readFile } from "node:fs/promises";
 import type { Client } from "../client.js";
 import { emojiBody, emojiName, sameEmoji } from "../components/emoji.js";
 import { AypaError, DiscordAPIError } from "../errors.js";
-import type { Method, RequestOptions } from "../rest/rest.js";
+import { type FileUpload, fileName, type LocalFile, type Method, type RequestOptions } from "../rest/rest.js";
 import { parseRoute } from "../rest/route.js";
 import { ALL_PERMISSIONS, type PermissionInput, type PermissionName, Permissions, resolvePermissions } from "../structures/permissions.js";
 import { datesOf, isOnRule, wholeSecond } from "../structures/repeat.js";
 import { createdAt, idAt } from "../structures/snowflake.js";
-import type { RawChannel, RawEventDate, RawGuild, RawMember, RawMessage, RawMessageBody, RawModal, RawRole, RawScheduledEvent, RawUser } from "../types/index.js";
+import type { RawChannel, RawEventDate, RawGuild, RawInvite, RawMember, RawMessage, RawMessageBody, RawModal, RawRole, RawRunningActivity, RawScheduledEvent, RawUser, RawWebhook } from "../types/index.js";
 import type { SentFile, StoredMessage, StoredReply } from "./messages.js";
-import { BAN, BULK_BAN, BULK_DELETE, CHANNEL, checkCommand, checkForm, checkLimits, checkMessage, checkTimeout, EVENT, invalid, MEMBER, Refusal, refuse, ROLE } from "./rules.js";
+import { BAN, BULK_BAN, BULK_DELETE, CHANNEL, checkCommand, checkForm, checkLimits, checkMessage, checkTimeout, EVENT, INVITE, invalid, MEMBER, Refusal, refuse, ROLE, WEBHOOK } from "./rules.js";
 
 const DISCORD_EPOCH = 1_420_070_400_000n;
 const EPHEMERAL = 64;
@@ -19,6 +20,8 @@ const HOUR = 3_600_000;
 const FORUM_TYPES = [15, 16];
 /** Only the flag for the previews of links can be changed on messages of others. */
 const NO_PREVIEWS = 1 << 2;
+/** The type of the message that Discord writes when something was pinned. */
+export const PIN_NOTICE = 6;
 const NOT_DELETABLE = [1, 2, 3, 4, 5, 21];
 
 /** A request your bot made. */
@@ -40,6 +43,14 @@ export type TestAnswer = unknown | ((request: TestRequest) => unknown);
 
 type Route = (request: TestRequest, ids: string[], files: SentFile[]) => unknown;
 
+/** Webhooks of all tests by ID and token, because a `Webhook` made from a URL knows no client. */
+const webhookOwners = new Map<string, FakeDiscord>();
+
+/** The imitation that a webhook from a URL belongs to. */
+export function ownerOfWebhook(path: string): FakeDiscord | undefined {
+  return webhookOwners.get(path.split("/").slice(2, 4).join("/"));
+}
+
 /** An imitation of Discord: one server, its people, and the requests bots make the most. */
 export class FakeDiscord {
   readonly #client: Client;
@@ -59,6 +70,9 @@ export class FakeDiscord {
   readonly voiceStatus = new Map<string, string | null>();
   readonly replies = new Map<string, StoredReply>();
   readonly events = new Map<string, RawScheduledEvent>();
+  readonly webhooks = new Map<string, RawWebhook>();
+  readonly #invites = new Map<string, RawInvite>();
+  readonly activities = new Map<string, RawRunningActivity>();
   readonly #bans = new Map<string, { user: RawUser; reason: string | null }>();
   readonly #commands = new Map<string, object[]>();
   readonly #answers: { method: Method; path: RegExp; answer: TestAnswer }[] = [];
@@ -265,7 +279,7 @@ export class FakeDiscord {
       const body = options.body instanceof FormData ? options.body : copy(options.body);
       const request: TestRequest = { method, path: clean, body, query, reason: options.reason };
       this.requests.push(request);
-      const result = await this.#respond(request, [...(options.files ?? [])]);
+      const result = await this.#respond(request, await Promise.all((options.files ?? []).map(sentFile)));
       return copy(result);
     } catch (error) {
       // Discord's own errors get the real method and route, which refuse() and the routes do not know.
@@ -305,10 +319,53 @@ export class FakeDiscord {
       ["GET", "/applications/*/guilds/*/commands", (_, [, guildId = ""]) => this.#commands.get(guildId) ?? []],
       ["PUT", "/applications/*/guilds/*/commands", ({ body }, [, guildId = ""]) => this.#publish(guildId, body)],
       ["POST", "/interactions/*/*/callback", ({ body, query }, [, token = ""], files) => this.#respondTo(token, body, files, query)],
-      ["POST", "/webhooks/*/*", ({ body }, [, token = ""], files) => this.#followUp(token, body, files)],
-      ["GET", "/webhooks/*/*/messages/*", (_, [, token = "", id = ""]) => this.#webhookMessage(token, id).raw],
-      ["PATCH", "/webhooks/*/*/messages/*", ({ body }, [, token = "", id = ""], files) => this.#editReply(token, id, body, files)],
-      ["DELETE", "/webhooks/*/*/messages/*", (_, [, token = "", id = ""]) => void (this.#webhookMessage(token, id).deleted = true)],
+      ["POST", "/webhooks/*/*", ({ body, query }, [webhookId = "", token = ""], files) =>
+        this.#ownWebhook(webhookId, token) ? this.#post(this.webhooks.get(webhookId)!, body, files, query) : this.#followUp(token, body, files)],
+      ["GET", "/webhooks/*/*/messages/*", ({ query }, [webhookId = "", token = "", id = ""]) => this.#sentBy(webhookId, token, id, query).raw],
+      ["PATCH", "/webhooks/*/*/messages/*", ({ body, query }, [webhookId = "", token = "", id = ""], files) =>
+        this.#ownWebhook(webhookId, token) ? this.#edit(this.#sentBy(webhookId, token, id, query), body, files, true) : this.#editReply(token, id, body, files)],
+      ["DELETE", "/webhooks/*/*/messages/*", ({ query }, [webhookId = "", token = "", id = ""]) => void (this.#sentBy(webhookId, token, id, query).deleted = true)],
+      ["POST", "/channels/*/webhooks", ({ body }, [id = ""]) => {
+        this.#need(["ManageWebhooks"], this.#channel(id));
+        checkLimits(body, WEBHOOK);
+        return this.addWebhook(id, body.name);
+      }],
+      ["GET", "/channels/*/webhooks", (_, [id = ""]) => {
+        this.#need(["ManageWebhooks"], this.#channel(id));
+        return [...this.webhooks.values()].filter(({ channel_id }) => channel_id === id);
+      }],
+      ["GET", "/guilds/*/webhooks", () => {
+        this.#need(["ManageWebhooks"]);
+        return [...this.webhooks.values()];
+      }],
+      ["GET", "/webhooks/*", (_, [id = ""]) => this.#manageWebhook(id)],
+      ["PATCH", "/webhooks/*", ({ body }, [id = ""]) => this.#changeWebhook(this.#manageWebhook(id), body)],
+      ["DELETE", "/webhooks/*", (_, [id = ""]) => void this.webhooks.delete(this.#manageWebhook(id).id)],
+      // Whoever has the token needs no permission.
+      ["PATCH", "/webhooks/*/*", ({ body }, [id = "", token = ""]) => this.#changeWebhook(this.#withToken(id, token), body)],
+      ["DELETE", "/webhooks/*/*", (_, [id = "", token = ""]) => void this.webhooks.delete(this.#withToken(id, token).id)],
+
+      ["POST", "/channels/*/invites", ({ body }, [id = ""]) => this.#addInvite(id, body)],
+      ["GET", "/channels/*/invites", (_, [id = ""]) => {
+        this.#need(["ManageChannels"], this.#channel(id));
+        return this.#listInvites().filter(({ channel }) => channel?.id === id);
+      }],
+      ["GET", "/guilds/*/invites", () => {
+        this.#need(["ManageGuild"]);
+        return this.#listInvites();
+      }],
+      ["GET", "/invites/*", ({ query }, [code = ""]) => {
+        // Only those who manage the server see how often it was used.
+        const { uses, max_uses, max_age, temporary, created_at, ...invite } = this.#invite(code);
+        return { ...invite, ...(String(query.with_counts) === "true" && { approximate_member_count: this.members.size, approximate_presence_count: this.members.size }) };
+      }],
+      ["DELETE", "/invites/*", (_, [code = ""]) => {
+        const invite = this.#manageInvite(code);
+        this.#invites.delete(code);
+        return invite;
+      }],
+      ["POST", "/invites/*/target-users/*", (_, [code = ""]) => void this.#manageInvite(code)],
+      ["GET", "/applications/*/activity-instances/*", (_, [, id = ""]) => this.activities.get(id) ?? this.#fail("Activity Instance", 10110)],
 
       ["GET", "/users/@me", () => this.botUser],
       ["PATCH", "/users/@me", ({ body }) => Object.assign(this.botUser, body)],
@@ -356,7 +413,7 @@ export class FakeDiscord {
         this.react(id, messageId, emoji, this.botUser.id);
       }],
       ["POST", "/channels/*/messages/*/threads", ({ body }, [id = "", messageId = ""]) => this.#thread(id, body, this.#message(id, messageId).raw.id)],
-      ["POST", "/channels/*/threads", ({ body }, [id = ""]) => this.#thread(id, body)],
+      ["POST", "/channels/*/threads", ({ body }, [id = ""], files) => this.#thread(id, body, undefined, files)],
       ["PUT", "/channels/*/thread-members/*", (_, [id = ""]) => void this.#channel(id)],
 
       ["GET", "/guilds/*", () => this.fullGuild()],
@@ -489,6 +546,7 @@ export class FakeDiscord {
       reply.thinking = true;
     } else if (type === 7) this.#edit(reply.message!, data, files);
     else if (type === 8) reply.choices = data.choices;
+    else if (type === 12) reply.activityId = this.addActivity(this.#replyChannels.get(reply)!, [reply.userId]);
     else if (type === 9) {
       const { custom_id: id, title, components } = data as RawModal;
       checkForm(data);
@@ -536,14 +594,130 @@ export class FakeDiscord {
     return this.#edit(message, body, files);
   }
 
+  // Webhooks, invites and Activities
+
+  addWebhook(channelId: string, name: string): RawWebhook {
+    const token = `test-${this.id()}`;
+    const webhook: RawWebhook = { id: this.id(), type: 1, guild_id: this.guild.id, channel_id: channelId, user: this.botUser, name, avatar: null, token, application_id: this.botUser.id };
+    this.webhooks.set(webhook.id, webhook);
+    webhookOwners.set(`${webhook.id}/${token}`, this);
+    return webhook;
+  }
+
+  /** The others are the bot's own answers to commands. */
+  #ownWebhook(id: string, token: string): boolean {
+    return id !== this.botUser.id && this.#withToken(id, token) !== undefined;
+  }
+
+  #withToken(id: string, token: string): RawWebhook {
+    const webhook = this.webhooks.get(id) ?? this.#fail("Webhook", 10015);
+    if (webhook.token !== token) refuse(50027, "Invalid Webhook Token", 401);
+    return webhook;
+  }
+
+  #manageWebhook(id: string): RawWebhook {
+    const webhook = this.webhooks.get(id) ?? this.#fail("Webhook", 10015);
+    this.#need(["ManageWebhooks"], this.#channel(webhook.channel_id!));
+    return webhook;
+  }
+
+  #changeWebhook(webhook: RawWebhook, body: Partial<RawWebhook>): RawWebhook {
+    checkLimits(body, WEBHOOK);
+    if (body.channel_id) this.#need(["ManageWebhooks"], this.#channel(body.channel_id));
+    return Object.assign(webhook, body);
+  }
+
+  #post(webhook: RawWebhook, body: RawMessageBody & { username?: string; thread_name?: string }, files: SentFile[], { thread_id: threadId }: TestRequest["query"]): RawMessage {
+    const { username, thread_name: title } = body;
+    checkLimits(body, { username: [1, 80], thread_name: [1, 100] });
+    const parent = this.#channel(webhook.channel_id!);
+    const isForum = FORUM_TYPES.includes(parent.type);
+    if (isForum && !title && !threadId) refuse(220001, "Webhooks posted to forum channels must have a thread_name or thread_id");
+    if (title && !isForum) refuse(220003, "Webhooks can only create threads in forum channels");
+    checkMessage(body, files, true);
+    let channelId = parent.id;
+    if (threadId) {
+      const thread = this.#channel(String(threadId));
+      if (thread.parent_id !== parent.id) this.#fail("Channel", 10003);
+      channelId = thread.id;
+    }
+    const id = this.id();
+    if (title) channelId = this.#cacheChannel(this.addChannel({ id, name: title, type: 11, parent_id: parent.id, owner_id: webhook.id, thread_metadata: { archived: false, auto_archive_duration: 1440, archive_timestamp: new Date().toISOString(), locked: false } })).id;
+    const { raw } = this.#create(channelId, body, files, false, id);
+    raw.author = { id: webhook.id, username: username ?? webhook.name ?? "", discriminator: "0000", global_name: null, avatar: webhook.avatar, bot: true };
+    raw.webhook_id = webhook.id;
+    return raw;
+  }
+
+  /** A message of a webhook, or an answer of the bot. Those in threads are only found with the ID of the thread. */
+  #sentBy(webhookId: string, token: string, id: string, { thread_id: threadId }: TestRequest["query"]): StoredMessage {
+    if (!this.#ownWebhook(webhookId, token)) return this.#webhookMessage(token, id);
+    const message = this.messages.get(id);
+    const channelId = threadId ? String(threadId) : this.webhooks.get(webhookId)!.channel_id;
+    return message && !message.deleted && message.raw.webhook_id === webhookId && message.raw.channel_id === channelId ? message : this.#fail("Message", 10008);
+  }
+
+  #addInvite(channelId: string, body: { max_age?: number; max_uses?: number; temporary?: boolean; unique?: boolean; target_type?: number; target_user_id?: string; target_application_id?: string }): RawInvite {
+    const { id, type, name = null } = this.#channel(channelId);
+    this.#need(["CreateInstantInvite"], this.#channel(channelId));
+    checkLimits(body, INVITE);
+    const { max_age = 86_400, max_uses = 0, temporary = false, target_type, target_user_id: userId, target_application_id: appId } = body;
+    const same = this.#listInvites().find((one) => one.channel?.id === id && one.max_age === max_age && one.max_uses === max_uses && one.temporary === temporary && one.target_type === target_type);
+    if (same && !body.unique && target_type === undefined) return same;
+    const now = Date.now();
+    const invite: RawInvite = {
+      code: `test${this.id().slice(-8)}`,
+      guild: { id: this.guild.id, name: this.guild.name, icon: this.guild.icon },
+      channel: { id, type, name },
+      inviter: this.botUser,
+      ...(target_type !== undefined && { target_type }),
+      ...(userId && { target_user: this.users.get(userId) ?? this.#fail("User", 10013) }),
+      ...(appId && { target_application: { id: appId } }),
+      uses: 0,
+      max_uses,
+      max_age,
+      temporary,
+      created_at: new Date(now).toISOString(),
+      expires_at: max_age ? new Date(now + max_age * 1000).toISOString() : null,
+    };
+    this.#invites.set(invite.code, invite);
+    return invite;
+  }
+
+  /** Without those that have run out. */
+  #listInvites(): RawInvite[] {
+    return [...this.#invites.values()].filter(({ expires_at: end, channel }) => (!end || Date.parse(end) > Date.now()) && this.channels.has(channel!.id));
+  }
+
+  #invite(code: string): RawInvite {
+    return this.#listInvites().find((invite) => invite.code === code) ?? this.#fail("Invite", 10006);
+  }
+
+  #manageInvite(code: string): RawInvite {
+    const invite = this.#invite(code);
+    // One of these is enough.
+    if (!(this.permissionsOf(this.botUser.id) & Permissions.ManageGuild)) this.#need(["ManageChannels"], this.#channel(invite.channel!.id));
+    return invite;
+  }
+
+  /** Returns the ID of this one, and not of the app. */
+  addActivity(channelId: string, users: string[]): string {
+    const { guild_id } = this.#channel(channelId);
+    const id = `i-${this.id()}-${guild_id ? "gc" : "pc"}-${channelId}`;
+    const location = { id: `${guild_id ? "gc" : "pc"}-${channelId}`, kind: guild_id ? "gc" : "pc", channel_id: channelId, guild_id: guild_id ?? null };
+    this.activities.set(id, { application_id: this.botUser.id, instance_id: id, launch_id: this.id(), location, users });
+    return id;
+  }
+
   // Messages and channels
 
-  #create(channelId: string, body: RawMessageBody, files: SentFile[], empty = false): StoredMessage {
+  #create(channelId: string, body: RawMessageBody, files: SentFile[], empty = false, id = this.id()): StoredMessage {
     if (!empty) checkMessage(body, files, true);
     const { content, embeds, components, flags = 0, message_reference: reference, poll, shared_client_theme: theme } = body;
     const replied = reference && this.messages.get(reference.message_id);
     return this.addMessage(
       {
+        id,
         channel_id: channelId,
         author: this.botUser,
         content: content ?? "",
@@ -588,9 +762,9 @@ export class FakeDiscord {
     return message;
   }
 
-  #edit(message: StoredMessage, body: RawMessageBody, files: SentFile[]): RawMessage {
+  #edit(message: StoredMessage, body: RawMessageBody, files: SentFile[], byWebhook = false): RawMessage {
     const { raw } = message;
-    if (raw.author.id !== this.botUser.id) {
+    if (raw.author.id !== this.botUser.id && !byWebhook) {
       const onlyPreviews = Object.keys(body).join() === "flags" && !((body.flags! ^ (raw.flags ?? 0)) & ~NO_PREVIEWS);
       if (!onlyPreviews) refuse(50005, "Cannot edit a message authored by another user", 403);
       this.#need(["ManageMessages"], this.#channel(raw.channel_id));
@@ -614,10 +788,10 @@ export class FakeDiscord {
   }
 
   /** The link holds the file itself, so that a bot can download it without the internet. */
-  attachment({ name, data }: SentFile, ephemeral = false): RawMessage["attachments"][number] {
+  attachment({ name, data, description }: SentFile, ephemeral = false): RawMessage["attachments"][number] {
     const bytes = data instanceof Blob ? undefined : Buffer.from(data as Uint8Array);
     const url = `data:application/octet-stream;base64,${bytes?.toString("base64") ?? ""}`;
-    return { id: this.id(), filename: name, size: data instanceof Blob ? data.size : bytes!.length, url, proxy_url: url, ephemeral };
+    return { id: this.id(), filename: name, ...(description !== undefined && { description }), size: data instanceof Blob ? data.size : bytes!.length, url, proxy_url: url, ephemeral };
   }
 
   #message(channelId: string, id: string): StoredMessage {
@@ -657,7 +831,12 @@ export class FakeDiscord {
 
   #pin(channelId: string, id: string, pinned: boolean): void {
     this.#need(["PinMessages"], this.#channel(channelId));
-    this.#message(channelId, id).raw.pinned = pinned;
+    const { raw } = this.#message(channelId, id);
+    if (pinned && !raw.pinned) {
+      const { guild_id } = this.#channel(channelId);
+      this.addMessage({ channel_id: channelId, author: this.botUser, type: PIN_NOTICE, message_reference: { type: 0, channel_id: channelId, message_id: id, ...(guild_id && { guild_id }) } });
+    }
+    raw.pinned = pinned;
   }
 
   #listMessages(channelId: string, { limit = 50, before, after }: TestRequest["query"]): RawMessage[] {
@@ -735,14 +914,14 @@ export class FakeDiscord {
     return channel;
   }
 
-  #thread(parentId: string, body: { name: string; type?: number; message?: RawMessageBody; auto_archive_duration?: number; rate_limit_per_user?: number; invitable?: boolean }, id = this.id()): RawChannel {
+  #thread(parentId: string, body: { name: string; type?: number; message?: RawMessageBody; auto_archive_duration?: number; rate_limit_per_user?: number; invitable?: boolean }, id = this.id(), files: SentFile[] = []): RawChannel {
     const { name, type = 11, message } = body;
     const parent = this.#channel(parentId);
     const isForum = FORUM_TYPES.includes(parent.type);
     this.#need([isForum ? "SendMessages" : type === 12 ? "CreatePrivateThreads" : "CreatePublicThreads"], parent);
     checkLimits(body, CHANNEL);
     if (isForum && !message) invalid("message", "This field is required");
-    if (message) checkMessage(message, [], true);
+    if (message) checkMessage(message, files, true);
     const metadata = {
       archived: false,
       auto_archive_duration: body.auto_archive_duration ?? 1440,
@@ -752,7 +931,7 @@ export class FakeDiscord {
     };
     const thread = this.addChannel({ rate_limit_per_user: body.rate_limit_per_user ?? parent.default_thread_rate_limit_per_user ?? 0, id, name, type, parent_id: parentId, owner_id: this.botUser.id, thread_metadata: metadata, member_count: 1, message_count: 0 });
     // Discord gives the first message the ID of its post.
-    if (message) this.#create(id, message, []);
+    if (message) this.#create(id, message, files, false, id);
     return this.#cacheChannel(thread);
   }
 
@@ -926,6 +1105,16 @@ export function pattern(path: string): RegExp {
   if (!path.startsWith("/")) throw new AypaError(`API paths must start with "/", got "${path}"`);
   const parts = path.split("/").map((part) => (part === "*" ? "([^/]+)" : part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
   return new RegExp(`^${parts.join("/")}$`);
+}
+
+async function sentFile(file: FileUpload | LocalFile): Promise<SentFile> {
+  if (!("path" in file)) return file;
+  const { path, ...details } = file;
+  try {
+    return { ...details, name: fileName(file), data: await readFile(path) };
+  } catch (cause) {
+    throw new AypaError(`Cannot read the file "${path}"`, { cause });
+  }
 }
 
 /** What arrives after something was sent as JSON. */

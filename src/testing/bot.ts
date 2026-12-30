@@ -11,10 +11,11 @@ import { Message } from "../structures/message.js";
 import { type PermissionInput, Permissions, resolvePermissions } from "../structures/permissions.js";
 import { Role } from "../structures/role.js";
 import type { User } from "../structures/user.js";
+import { Webhook } from "../structures/webhook.js";
 import type { ClientAccess } from "../test-mode.js";
 import type { GatewayEvents, GatewayPacket, RawCommandOption, RawInteraction, RawMessage, RawResolved, RawSelect, RawSubmittedField } from "../types/index.js";
 import type { Method } from "../rest/rest.js";
-import { copy, FakeDiscord, pattern, type TestAnswer, type TestRequest } from "./discord.js";
+import { copy, FakeDiscord, pattern, PIN_NOTICE, type TestAnswer, type TestRequest } from "./discord.js";
 import { checkCommand, Refusal } from "./rules.js";
 import { type SentFile, selectsOf, type StoredMessage, TestMessage, TestReply } from "./messages.js";
 
@@ -229,6 +230,21 @@ export class TestBot {
     return this.client.cache.setChannel(copy(raw));
   }
 
+  /** Makes a webhook, without telling the bot. For a bot that has the address of one: `new Webhook(bot.addWebhook().url!)`. */
+  addWebhook({ name = "webhook", channel = this.channel }: { name?: string; channel?: Channel } = {}): Webhook {
+    return new Webhook(copy(this.#discord.addWebhook(channel.id, name)), this.client);
+  }
+
+  /** Starts an Activity of the bot's app, and returns its ID for `client.fetchActivity()`. */
+  addActivity({ members = [this.tester], channel = this.channel }: { members?: readonly Member[]; channel?: Channel } = {}): string {
+    return this.#discord.addActivity(channel.id, members.map(({ id }) => id));
+  }
+
+  /** Ends an Activity, because everyone has left it. */
+  endActivity(id: string): void {
+    this.#discord.activities.delete(id);
+  }
+
   // What people do
 
   /** Someone joins the server. */
@@ -399,10 +415,13 @@ export class TestBot {
 
   // What the bot did
 
-  /** All messages the bot sent, the oldest first. Includes replies, and leaves out deleted ones. */
+  /**
+   * All messages the bot sent, the oldest first. Includes replies and those of webhooks, and leaves out deleted ones and
+   * the notices that Discord writes when the bot pins something.
+   */
   get messages(): TestMessage[] {
     return [...this.#discord.messages.values()]
-      .filter(({ raw, deleted }) => raw.author.id === this.#discord.botUser.id && !deleted)
+      .filter(({ raw, deleted }) => (raw.author.id === this.#discord.botUser.id || this.#discord.webhooks.has(raw.author.id)) && raw.type !== PIN_NOTICE && !deleted)
       .map((message) => new TestMessage(message))
       .filter(({ raw }) => !this.#isThinking(raw));
   }

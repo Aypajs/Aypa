@@ -199,6 +199,10 @@ export interface RawActivity {
   details?: string | null;
   created_at: number;
   timestamps?: { start?: number; end?: number };
+  application_id?: string | null;
+  /** The current and the largest size. */
+  party?: { id?: string; size?: [current: number, max: number] };
+  assets?: { large_image?: string; large_text?: string; small_image?: string; small_text?: string };
 }
 
 export interface RawPresence {

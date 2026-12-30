@@ -1,6 +1,6 @@
 {
   "name": "aypa",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "description": "A fast, lightweight and fully typed Discord API library for Node.js",
   "type": "module",
   "main": "./dist/index.js",
@@ -50,7 +50,7 @@
   "packageManager": "yarn@1.22.22",
   "scripts": {
     "clean": "node -e \"require('fs').rmSync('dist', { recursive: true, force: true })\"",
-    "build": "node --run clean && tsc",
+    "build": "node --run clean && tsc --declaration false --removeComments && tsc --emitDeclarationOnly",
     "prepack": "node --run build",
     "test": "node --run build && node --test \"test/*.test.js\"",
     "test:types": "node --run build && node test/types/docs.mjs && tsc -p test/types",

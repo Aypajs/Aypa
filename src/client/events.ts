@@ -30,6 +30,8 @@ export const NEEDED_INTENTS: { [K in keyof ClientEvents]?: readonly IntentName[]
   messageDelete: ["guildMessages", "directMessages"],
   guildAdd: ["guilds"],
   guildUpdate: ["guilds"],
+  guildUnavailable: ["guilds"],
+  guildAvailable: ["guilds"],
   guildRemove: ["guilds"],
   channelCreate: ["guilds"],
   channelUpdate: ["guilds"],
@@ -166,6 +168,14 @@ export interface RemovedGuild {
   guild: Guild | undefined;
 }
 
+/** A server that Discord has a problem with. */
+export interface UnavailableGuild {
+  /** The ID of the server. */
+  id: string;
+  /** How it was before. Undefined if it was not cached. */
+  guild: Guild | undefined;
+}
+
 /** A role that was deleted. */
 export interface DeletedRole {
   /** The ID of the role. */
@@ -254,6 +264,10 @@ export interface ClientEvents {
   guildAdd: [guild: Guild];
   /** `old` is undefined if the server was not cached. */
   guildUpdate: [guild: Guild, old: Guild | undefined];
+  /** Discord has a problem with a server, so nothing works there for a while. The bot is still in it. */
+  guildUnavailable: [guild: UnavailableGuild];
+  /** The problem from `guildUnavailable` is over, or one from before the bot started. */
+  guildAvailable: [guild: Guild];
   /** The bot was removed from a server, or the server was deleted. */
   guildRemove: [guild: RemovedGuild];
   /** Someone joined a server. Needs the `guildMembers` intent. */

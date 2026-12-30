@@ -195,6 +195,9 @@ test("who is online, and what they do", async (t) => {
     url: null,
     startedAt: new Date(1000),
     endsAt: new Date(2000),
+    largeImage: null,
+    smallImage: null,
+    party: null,
   });
   assert.equal(online.activities[1].type, null);
 

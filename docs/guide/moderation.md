@@ -13,6 +13,9 @@ A `Member` is a user in a server, with their nickname, roles and permissions the
 | `guild.loadMembers()` | [All members](#listing-members) |
 | `guild.members` | The ones your bot [remembers](./remembering#members) |
 
+`member.user` has what is the same everywhere: `user.badges` such as `"staff"` or `"earlySupporter"`, and `user.nameplate`, the background
+behind the name. `user.accentColor` and `user.bannerURL` only come with `client.fetchUser(id)`.
+
 ## A moderation command
 
 ```ts

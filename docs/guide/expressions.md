@@ -60,7 +60,7 @@ await sound.edit({ volume: 0.5 });
 for (const { name, emoji } of await guild.fetchSounds()) console.log(emoji, name);
 ```
 
-The audio is an MP3 or OGG file of up to 5.2 seconds and 512 KB. `soundCreate`, `soundUpdate` and
+`guild.fetchSound(id)` gets a single one. The audio is an MP3 or OGG file of up to 5.2 seconds and 512 KB. `soundCreate`, `soundUpdate` and
 `soundDelete` need the `guildExpressions` intent.
 
 ## Playing a sound

@@ -1,5 +1,5 @@
 import { AypaError } from "../errors.js";
-import type { FileUpload } from "../rest/rest.js";
+import type { FileUpload, LocalFile } from "../rest/rest.js";
 import { filesOf, Message } from "../structures/message.js";
 import type { Purchase } from "../structures/shop.js";
 import type { RawCommandInteraction, RawMessage, RawMessageBody } from "../types/index.js";
@@ -36,7 +36,7 @@ export class TypedInteraction extends CommandInteraction {
   }
 
   /** @internal */
-  protected override async deliver(type: number, data?: RawMessageBody, files?: readonly FileUpload[]): Promise<string | undefined> {
+  protected override async deliver(type: number, data?: RawMessageBody, files?: readonly (FileUpload | LocalFile)[]): Promise<string | undefined> {
     if (type === FORM) throw new AypaError("Discord cannot open a form after a typed command. Send a button that opens it, or turn off `typed` for this command");
     if (type === ACTIVITY) throw new AypaError("Discord cannot start an Activity after a typed command. Turn off `typed` for this command");
     refusePrivate(data?.flags);
@@ -94,7 +94,7 @@ export class TypedInteraction extends CommandInteraction {
     return `${this.#channel}/messages/${this.replyId}`;
   }
 
-  #send(body: RawMessageBody, files: readonly FileUpload[] | undefined): Promise<RawMessage> {
+  #send(body: RawMessageBody, files: readonly (FileUpload | LocalFile)[] | undefined): Promise<RawMessage> {
     return this.client.rest.post<RawMessage>(`${this.#channel}/messages`, { body, files });
   }
 }

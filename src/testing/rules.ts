@@ -80,6 +80,9 @@ export const BAN: Limits = { delete_message_seconds: [0, 604_800] };
 export const BULK_BAN: Limits = { ...BAN, user_ids: [1, 200] };
 export const EVENT: Limits = { "name": [1, 100], "description": [1, 1000], "entity_metadata.location": [1, 100] };
 
+export const WEBHOOK: Limits = { name: [1, 80] };
+export const INVITE: Limits = { max_age: [0, 604_800], max_uses: [0, 100] };
+
 export function refuse(code: number, message: string, status = 400): never {
   throw new Refusal(status, code, message);
 }

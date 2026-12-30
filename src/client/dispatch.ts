@@ -59,12 +59,17 @@ export function applyPacket(packet: GatewayPacket, shard: Shard, context: Dispat
     }
 
     case "GUILD_CREATE": {
-      if (packet.d.unavailable) return () => startup.arrived(packet.d.id);
+      if (packet.d.unavailable) {
+        startup.goDown(packet.d.id);
+        return () => startup.arrived(packet.d.id);
+      }
       const guild = cache.addGuild(packet.d);
       // Discord also sends this for every server at the start, and after an outage.
       const added = startup.add(guild.id);
+      const back = startup.comeBack(guild.id);
       return () => {
         if (added) emit("guildAdd", guild);
+        else if (back) emit("guildAvailable", guild);
         startup.arrived(guild.id);
       };
     }
@@ -76,7 +81,13 @@ export function applyPacket(packet: GatewayPacket, shard: Shard, context: Dispat
     case "GUILD_DELETE": {
       const { id, unavailable } = packet.d;
       // An outage: the bot is still in the server.
-      if (unavailable) return () => startup.arrived(id);
+      if (unavailable) {
+        const news = startup.goDown(id);
+        return () => {
+          if (news) emit("guildUnavailable", { id, guild: cache.guilds.get(id) });
+          startup.arrived(id);
+        };
+      }
       startup.remove(id);
       const guild = cache.removeGuild(id);
       return () => {

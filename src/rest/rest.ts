@@ -1,22 +1,45 @@
+import { openAsBlob } from "node:fs";
+import { basename } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { AypaError, DiscordAPIError, RateLimitError } from "../errors.js";
 import { RequestLimit } from "../limits.js";
 import type { ProcessLink } from "../processes/link.js";
 import { type Simulation, testMode } from "../test-mode.js";
-import { openConnections } from "./connection.js";
+import { type Answer, send } from "./connection.js";
 import { parseRoute } from "./route.js";
 
 /** Keep in sync with package.json. */
-const VERSION = "1.8.0";
+const VERSION = "1.9.0";
 const USER_AGENT = `DiscordBot (https://github.com/Aypajs/Aypa, ${VERSION})`;
 const MAX_TIMER = 2 ** 31 - 1;
 
+/** What people see of a file. */
+export interface FileDetails {
+  /** What is in the picture, for people who cannot see it. Up to 1024 characters. */
+  description?: string;
+  /** Hide it until someone clicks on it. Default: false. */
+  spoiler?: boolean;
+}
+
 /** A file to send. */
-export interface FileUpload {
+export interface FileUpload extends FileDetails {
   /** The name of the file. */
   name: string;
   /** The content of the file. */
   data: Uint8Array | Blob | string;
+}
+
+/** A file on the bot's computer to send. It is read while it is sent, so even large ones need little memory. */
+export interface LocalFile extends FileDetails {
+  /** Where the file is, such as `"./pictures/cat.png"`. Never use a path that people can choose. */
+  path: string;
+  /** The name that people see. Default: the name of the file. */
+  name?: string;
+}
+
+/** The name that people see. */
+export function fileName(file: FileUpload | LocalFile): string {
+  return "path" in file ? (file.name ?? basename(file.path)) : file.name;
 }
 
 export interface RequestOptions {
@@ -25,7 +48,7 @@ export interface RequestOptions {
   /** Lists are sent as several values with the same name. */
   query?: Record<string, string | number | boolean | readonly string[] | undefined>;
   /** Files to send with it. */
-  files?: readonly FileUpload[];
+  files?: readonly (FileUpload | LocalFile)[];
   /** Shown in the server's audit log. */
   reason?: string;
   /** Acts for a person who logged in with Discord, instead of the bot. */
@@ -53,7 +76,9 @@ interface Job {
   major: string;
   /** Whether the request counts towards the bot-wide limit. */
   global: boolean;
-  init: RequestInit;
+  headers: Record<string, string>;
+  body: string | FormData | undefined;
+  files: readonly (FileUpload | LocalFile)[] | undefined;
   failures: number;
   resolve(value: unknown): void;
   reject(error: Error): void;
@@ -140,7 +165,8 @@ export class Rest {
   async request<T = unknown>(method: Method, path: string, options: RequestOptions = {}): Promise<T> {
     if (!path.startsWith("/")) throw new AypaError(`API paths must start with "/", got "${path}"`);
     if (testMode.simulate) {
-      if (this.#simulation) return this.#simulation.request(method, path, options) as Promise<T>;
+      const simulation = this.#simulation ?? testMode.ownerOfWebhook?.(path);
+      if (simulation) return simulation.request(method, path, options) as Promise<T>;
       throw new AypaError(`${method} ${path} was not sent, because this is a test. Only clients that are made after importing "aypa/testing" can be tested`);
     }
 
@@ -154,17 +180,11 @@ export class Rest {
     if (options.reason) headers["x-audit-log-reason"] = encodeURIComponent(options.reason);
     if (options.accessToken !== undefined) headers.authorization = `Bearer ${options.accessToken}`;
     let body: string | FormData | undefined;
-    if (options.files?.length) {
-      const form = new FormData();
-      if (options.body !== undefined) form.set("payload_json", JSON.stringify(options.body));
-      options.files.forEach((file, i) => {
-        form.set(`files[${i}]`, file.data instanceof Blob ? file.data : new Blob([file.data]), file.name);
-      });
-      body = form;
-    } else if (options.body instanceof FormData) {
+    const files = options.files?.length ? options.files : undefined;
+    if (options.body instanceof FormData) {
       body = options.body;
     } else if (options.body !== undefined) {
-      headers["content-type"] = "application/json";
+      if (!files) headers["content-type"] = "application/json";
       body = JSON.stringify(options.body);
     }
 
@@ -177,7 +197,9 @@ export class Rest {
         route,
         major,
         global: !path.startsWith("/interactions/"),
-        init: { method, headers, body },
+        headers,
+        body,
+        files,
         failures: 0,
         resolve,
         reject,
@@ -256,23 +278,25 @@ export class Rest {
   }
 
   async #send(lane: Lane, job: Job): Promise<void> {
-    let response: Response | undefined;
+    let response: Answer | undefined;
     let data: unknown;
     let failure: unknown;
     try {
-      response = await fetch(job.url, { ...job.init, dispatcher: openConnections(), signal: AbortSignal.timeout(this.#timeout) });
-      data = await parseBody(response);
+      // Here and not earlier, because opening a file takes a moment, and later messages would overtake this one.
+      if (job.files) [job.body, job.files] = [await formOf(job.files, job.body), undefined];
+      response = await send(job, this.#timeout);
+      data = parseBody(response.text);
     } catch (error) {
       failure = error;
     }
 
     lane.inflight--;
-    if (response) lane = this.#sync(lane, job, response.headers);
+    if (response) lane = this.#sync(lane, job, response);
 
     if (response?.status === 429) {
       const body = data as { retry_after?: number; global?: boolean } | string | undefined;
       const json = typeof body === "object" ? body : undefined;
-      const seconds = json?.retry_after ?? Number(response.headers.get("retry-after") ?? 1);
+      const seconds = json?.retry_after ?? Number(response.header("retry-after") ?? 1);
       const wait = (Number.isFinite(seconds) ? seconds : 1) * 1000;
       // A 429 without Discord's JSON body comes from Cloudflare and covers everything.
       if (json?.global || !json) {
@@ -284,6 +308,8 @@ export class Rest {
         lane.fresh = false;
       }
       lane.queue.unshift(job);
+    } else if (failure instanceof AypaError) {
+      job.reject(failure);
     } else if (failure !== undefined || response!.status >= 500) {
       if (job.method !== "POST" && job.failures < this.#retries) {
         this.#drain(lane);
@@ -295,7 +321,7 @@ export class Rest {
       } else {
         job.reject(apiError(job, response!.status, data));
       }
-    } else if (response!.ok) {
+    } else if (response!.status < 300) {
       job.resolve(data);
     } else {
       job.reject(apiError(job, response!.status, data));
@@ -304,8 +330,8 @@ export class Rest {
   }
 
   /** Applies rate limit headers, moving the lane if Discord reports a different bucket. */
-  #sync(lane: Lane, job: Job, headers: Headers): Lane {
-    const bucket = headers.get("x-ratelimit-bucket");
+  #sync(lane: Lane, job: Job, response: Answer): Lane {
+    const bucket = response.header("x-ratelimit-bucket");
     if (!bucket) return lane;
 
     this.#buckets.set(`${job.method} ${job.route}`, bucket);
@@ -322,9 +348,9 @@ export class Rest {
       }
     }
 
-    const remaining = Number(headers.get("x-ratelimit-remaining"));
-    const resetAt = performance.now() + Number(headers.get("x-ratelimit-reset-after")) * 1000;
-    lane.limit = Number(headers.get("x-ratelimit-limit")) || 1;
+    const remaining = Number(response.header("x-ratelimit-remaining"));
+    const resetAt = performance.now() + Number(response.header("x-ratelimit-reset-after")) * 1000;
+    lane.limit = Number(response.header("x-ratelimit-limit")) || 1;
     if (lane.fresh) {
       // Requests still in flight may not be counted in this response yet.
       lane.remaining = remaining - lane.inflight;
@@ -339,8 +365,24 @@ export class Rest {
   }
 }
 
-async function parseBody(response: Response): Promise<unknown> {
-  const text = await response.text();
+/** Files go together with the JSON in one form. */
+async function formOf(files: readonly (FileUpload | LocalFile)[], json: Job["body"]): Promise<FormData> {
+  const form = new FormData();
+  if (typeof json === "string") form.set("payload_json", json);
+  for (const [i, file] of files.entries()) form.set(`files[${i}]`, await contentOf(file), fileName(file));
+  return form;
+}
+
+async function contentOf(file: FileUpload | LocalFile): Promise<Blob> {
+  if (!("path" in file)) return file.data instanceof Blob ? file.data : new Blob([file.data]);
+  try {
+    return await openAsBlob(file.path);
+  } catch (cause) {
+    throw new AypaError(`Cannot read the file "${file.path}"`, { cause });
+  }
+}
+
+function parseBody(text: string): unknown {
   if (!text) return undefined;
   try {
     return JSON.parse(text);

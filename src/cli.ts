@@ -22,6 +22,8 @@ const EVENTS: Record<keyof ClientEvents, string> = {
   guildAdd: "guild",
   guildUpdate: "guild, old",
   guildRemove: "guild",
+  guildUnavailable: "guild",
+  guildAvailable: "guild",
   reactionAdd: "reaction",
   reactionRemove: "reaction",
   reactionsClear: "reactions",

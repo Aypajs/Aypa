@@ -85,7 +85,12 @@ Discord's and only sends changes.
 | Discord.js | Aypa |
 | --- | --- |
 | `new EmbedBuilder()` | A plain object in `embeds`, with [Discord's field names](https://docs.discord.com/developers/resources/message#embed-object) |
-| `new AttachmentBuilder()` | `files: [{ name, data }]` |
+| `new AttachmentBuilder()` | [`files: [{ path }]`](./messages#sending), or `{ name, data }` |
+| `bold()`, `codeBlock()`, `hyperlink()`, `escapeMarkdown()` | [`bold()`, `codeBlock()`, `link()`, `escapeText()`](./messages#bold-text-code-and-links) |
+| `message.cleanContent` | `message.cleanText` |
+| `message.interactionMetadata.user` | `message.usedBy` |
+| `channel.createMessageCollector()` | [`channel.collectMessages()`](./waiting#many-messages) |
+| `message.createReactionCollector()` | [`message.collectReactions()`](./waiting#reactions) |
 | `ContainerBuilder` and other layout builders | [`container()`, `text()`, …](./layouts) |
 | `channel.messages.fetch(id)` | `channel.fetchMessage(id)` |
 | `channel.bulkDelete(messages)` | `channel.deleteMessages(ids)` |
@@ -118,6 +123,9 @@ Discord's and only sends changes.
 | `guild.requestChannelInfo()` | [`guild.fetchVoiceInfo()`](./voice#channel-status) |
 | `channel.lockPermissions()` | `channel.syncPermissions()` |
 | `channel.clone()` | [`channel.clone()`](./servers#copies-of-a-channel) |
+| `guild.setSystemChannelFlags()` | `guild.edit({ systemMessages: { boosts: false } })` |
+| `user.flags` | `user.badges` |
+| `thread.fetchStarterMessage()` | [`thread.fetchFirstMessage()`](./forums#the-first-message) |
 | `member.roles.highest` | `member.roles[0]` |
 | `guild.premiumTier` | `guild.boostLevel` |
 | `member.premiumSince` | `member.boostingSince` |

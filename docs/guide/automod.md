@@ -52,6 +52,8 @@ for (const rule of await guild.fetchAutoModRules()) {
 }
 ```
 
+`guild.fetchAutoModRule(id)` gets a single one.
+
 `edit()` changes only what you pass. Lists such as `keywords` are replaced, and `null` turns
 `alertChannelId` or `timeoutMinutes` off. The trigger of a rule cannot be changed.
 

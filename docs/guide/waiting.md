@@ -129,7 +129,8 @@ client.command({
 });
 ```
 
-It ends after `seconds`, 60 by default, or when you call `stop()`. Then you get a list of all clicks. Without `anyone`, only the person
+It ends after `seconds`, 60 by default, or when you call `stop()`. With `idle: 20`, it also ends once nobody clicked for 20 seconds.
+Then you get a list of all clicks. Without `anyone`, only the person
 who used the command counts. `message.collectClicks()` does the same for any message, and accepts everyone unless you set `userId`.
 
 If your function fails, the person gets a short reply and the error goes to [`error`](./errors), as with other buttons. The
@@ -160,6 +161,29 @@ Messages from bots never count.
 This needs the `guildMessages` intent, and `messageContent` to read what people write. The channel
 has to be [remembered](./servers#what-aypa-remembers), which is not the case in direct messages.
 
+### Many messages
+
+`collectMessages()` runs a function for every message:
+
+```ts
+client.command({
+  name: "story",
+  description: "Write a story together",
+  async run(interaction) {
+    await interaction.reply('Add a sentence each. Write "The end" to stop.');
+    const messages = await interaction.channel?.collectMessages(
+      (message, stop) => {
+        if (message.content === "The end") stop();
+      },
+      { seconds: 600, idle: 60 },
+    );
+    await interaction.followUp(`Your story has ${messages?.length ?? 0} sentences.`);
+  },
+});
+```
+
+This story ends after 10 minutes, after a minute in which nobody wrote, or with `stop()`. `userId` and `filter` work as above.
+
 ## Reactions
 
 ```ts
@@ -172,6 +196,15 @@ if (reaction) await message.reply(`<@${reaction.userId}> is ready!`);
 
 Leave out `emoji` to accept all of them, and set `userId` to wait for one person. Reactions from bots never count. This needs the
 `guildMessageReactions` intent, or `directMessageReactions` in direct messages.
+
+`collectReactions()` runs a function for every reaction, and ends like `collectMessages()`:
+
+```ts
+const message = await client.sendMessage("CHANNEL_ID", "Who comes to the party? 🎉");
+
+const reactions = await message.collectReactions((reaction) => console.log(reaction.userId), { emoji: "🎉", seconds: 300 });
+console.log(`${reactions.length} people`);
+```
 
 ## Forms
 

@@ -94,6 +94,7 @@ await client.syncCommands();
 
 | Eris | Aypa |
 | --- | --- |
+| `aliases` of a command | [`aliases`](./typed-commands#other-names) |
 | `new Eris.CommandClient()` and `registerCommand()` | [`typed: true`](./typed-commands) and `prefix`. The same command also works as a slash command |
 | `client.createCommand()`, `client.bulkEditCommands()` | `client.command({ … })` and `client.syncCommands()` |
 | `interaction.createMessage()` | `interaction.reply()` |
@@ -112,7 +113,8 @@ await client.syncCommands();
 | --- | --- |
 | `client.createMessage(id, …)` | `client.sendMessage(id, …)` |
 | `message.channel.createMessage()` | `message.channel?.send()` |
-| The second value, `{ file, name }` | `files: [{ name, data }]` |
+| The second value, `{ file, name }` | `files: [{ name, data }]`, or [`{ path }`](./messages#sending) |
+| `message.cleanContent` | `message.cleanText` |
 | `messageReference: { messageID }` | `message.reply()`, or `replyTo` |
 | `message.jumpLink` | `message.url` |
 | `message.referencedMessage` | `message.repliedTo` |
@@ -144,6 +146,7 @@ await client.syncCommands();
 | Eris | Aypa |
 | --- | --- |
 | `guildCreate`, `guildDelete` | `guildAdd`, `guildRemove` |
+| `guildUnavailable`, `guildAvailable` | `guildUnavailable`, `guildAvailable` |
 | `guildMemberAdd (guild, member)` | `memberAdd (member)`, with `member.guildId` |
 | `guildMemberRemove (guild, member)` | `memberRemove ({ guildId, user, member })` |
 | `messageReactionAdd (message, emoji, reactor)` | `reactionAdd ({ emoji, messageId, channelId, userId, member })` |
