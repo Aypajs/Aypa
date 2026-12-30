@@ -259,7 +259,7 @@ export abstract class ReplyableInteraction<Raw extends RawInteraction = RawInter
     await this.context.client.rest.delete(`${this.webhook}/messages/@original`);
   }
 
-  /** Sends another message after the first reply. Works for 15 minutes. */
+  /** Sends another message after the first reply. Works for 15 minutes. Right after `defer()`, Discord makes it the first reply. */
   async followUp(message: string | ReplyOptions): Promise<Message> {
     this.requireResponse();
     const raw = await this.context.client.rest.post<RawMessage>(this.webhook, {

@@ -157,7 +157,10 @@ export class Handlers {
 
   /** Hands an event to everyone who collects it. */
   collected(source: string, item: unknown): void {
-    for (const collector of this.#collectors.get(source) ?? []) {
+    const group = this.#collectors.get(source);
+    if (!group) return;
+    // A copy, because one that starts to collect in here gets the next event and not this one again.
+    for (const collector of [...group]) {
       const run = async () => {
         if (collector.accepts(item)) await collector.run(item);
       };

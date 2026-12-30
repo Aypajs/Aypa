@@ -85,3 +85,23 @@ test("clicks have idle as well", async (t) => {
   await rest(1000);
   assert.deepEqual((await all).map(({ customId }) => customId), ["a"]);
 });
+
+test("collecting again from inside the function starts with the next message", async (t) => {
+  const { bot, channel } = await start(t);
+  const rounds = [];
+  const round = () => {
+    // Without this, a mistake would go on forever.
+    if (rounds.length === 5) return;
+    const seen = [];
+    rounds.push(seen);
+    void channel.collectMessages((message, stop) => {
+      seen.push(message.content);
+      stop();
+      round();
+    });
+  };
+  round();
+  await bot.message("one");
+  await bot.message("two");
+  assert.deepEqual(rounds, [["one"], ["two"], []]);
+});
