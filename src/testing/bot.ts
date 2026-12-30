@@ -646,11 +646,13 @@ export class TestBot {
     if (!this.#connected) throw new AypaError("Use testBot() first");
     const channel = this.#discord.channels.get(channelId);
     if (!channel) throw new AypaError(`The channel "${channelId}" does not exist anymore`);
-    const reply = this.#discord.addReply(token, channelId, { userId: by.id, thinking: false, followUps: [], message });
+    const id = this.#discord.id();
+    const metadata = { id, type: part.type, user: by.raw.user, authorizing_integration_owners: {} };
+    const reply = this.#discord.addReply(token, channelId, { metadata, userId: by.id, thinking: false, followUps: [], message });
     const botId = this.#discord.botUser.id;
     const raw = {
       ...part,
-      id: this.#discord.id(),
+      id,
       application_id: botId,
       token,
       version: 1,

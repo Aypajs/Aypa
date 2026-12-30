@@ -27,6 +27,9 @@ test("a message as people see it, and whose command it answers", async (t) => {
   client.command({ name: "hi", description: "d", run: (i) => i.reply("hi") });
   const bot = await testBot(client);
   t.after(() => bot.close());
+  await bot.command("hi", { by: bot.owner });
+  const answer = await client.fetchMessage(bot.channel.id, bot.messages[0].id);
+  assert.equal(answer.usedBy.id, bot.owner.id);
   const role = bot.addRole({ name: "Helper" });
   const seen = client.waitFor("messageCreate");
   bot.event("MESSAGE_CREATE", {

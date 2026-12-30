@@ -98,9 +98,9 @@ test("files by their path arrive with their content", async (t) => {
   const folder = mkdtempSync(path.join(os.tmpdir(), "aypa-"));
   t.after(() => rmSync(folder, { recursive: true }));
   writeFileSync(path.join(folder, "a.txt"), "hello");
-  const message = await channel.send({ files: [{ path: path.join(folder, "a.txt"), description: "Words" }] });
+  const message = await channel.send({ files: [{ path: path.join(folder, "a.txt"), description: "Words", spoiler: true }] });
   const [file] = bot.messages[0].files;
   assert.deepEqual([file.name, String(file.data), file.description], ["a.txt", "hello", "Words"]);
-  assert.equal(message.raw.attachments[0].description, "Words");
+  assert.deepEqual([message.attachments[0].description, message.attachments[0].flags], ["Words", 8]);
   await assert.rejects(channel.send({ files: [{ path: path.join(folder, "none") }] }), /Cannot read the file/);
 });

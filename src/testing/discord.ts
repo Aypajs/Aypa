@@ -20,6 +20,8 @@ const HOUR = 3_600_000;
 const FORUM_TYPES = [15, 16];
 /** Only the flag for the previews of links can be changed on messages of others. */
 const NO_PREVIEWS = 1 << 2;
+/** The flag of a file that is hidden until someone clicks on it. */
+const SPOILER = 1 << 3;
 /** The type of the message that Discord writes when something was pinned. */
 export const PIN_NOTICE = 6;
 const NOT_DELETABLE = [1, 2, 3, 4, 5, 21];
@@ -559,7 +561,7 @@ export class FakeDiscord {
     const channel = reply.message?.raw.channel_id ?? this.#replyChannels.get(reply)!;
     const message = this.#create(channel, body, files, empty);
     // Discord sends answers to commands through a webhook of the app.
-    Object.assign(message.raw, { webhook_id: this.botUser.id, application_id: this.botUser.id });
+    Object.assign(message.raw, { webhook_id: this.botUser.id, application_id: this.botUser.id, interaction_metadata: reply.metadata });
     message.userId = reply.userId;
     return message;
   }
@@ -788,10 +790,10 @@ export class FakeDiscord {
   }
 
   /** The link holds the file itself, so that a bot can download it without the internet. */
-  attachment({ name, data, description }: SentFile, ephemeral = false): RawMessage["attachments"][number] {
+  attachment({ name, data, description, spoiler }: SentFile, ephemeral = false): RawMessage["attachments"][number] {
     const bytes = data instanceof Blob ? undefined : Buffer.from(data as Uint8Array);
     const url = `data:application/octet-stream;base64,${bytes?.toString("base64") ?? ""}`;
-    return { id: this.id(), filename: name, ...(description !== undefined && { description }), size: data instanceof Blob ? data.size : bytes!.length, url, proxy_url: url, ephemeral };
+    return { id: this.id(), filename: name, ...(description !== undefined && { description }), ...(spoiler && { flags: SPOILER }), size: data instanceof Blob ? data.size : bytes!.length, url, proxy_url: url, ephemeral };
   }
 
   #message(channelId: string, id: string): StoredMessage {

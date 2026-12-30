@@ -59,6 +59,8 @@ export interface StoredMessage {
 
 /** What Discord knows about a command, click or form. */
 export interface StoredReply {
+  /** The interaction, as Discord describes it in the messages that answer it. */
+  metadata: NonNullable<RawMessage["interaction_metadata"]>;
   userId: string;
   message?: StoredMessage;
   /** Whether the person sees "thinking…". */
