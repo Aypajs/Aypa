@@ -160,8 +160,3 @@ See [all events](./events). For the old text of messages, let Aypa [remember the
 
 [Layouts](./layouts), [pages and confirmations](./extras), [waiting for a click or answer](./waiting),
 [saving](./saving), [tasks](./tasks), [several languages](./languages), and [tests without Discord](./testing).
-
-## What Eris does better
-
-Requests take less of your computer's time in Eris, because it uses an older and simpler part of Node.js. With the real Discord, the way
-there takes much longer than that. The [benchmark](./benchmark) has the numbers.
