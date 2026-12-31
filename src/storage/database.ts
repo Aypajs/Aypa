@@ -1,4 +1,4 @@
-import type { DatabaseSync } from "node:sqlite";
+import type { DatabaseSync, StatementSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { AypaError } from "../errors.js";
@@ -7,6 +7,8 @@ import { testMode } from "../test-mode.js";
 let file = "data/storage.sqlite";
 let current: DatabaseSync | undefined;
 let depth = 0;
+/** Preparing a statement takes longer than running it, so each is only prepared once. */
+const statements = new Map<string, StatementSync>();
 
 /** Where to keep everything. Default: `data/storage.sqlite` in the folder where the bot was started. Use this before anything is saved or read. */
 export function storageFile(path: string): void {
@@ -17,6 +19,7 @@ export function storageFile(path: string): void {
 /** Closes the file. It opens again when something is saved or read. */
 export function closeStorage(): void {
   process.off("exit", closeStorage);
+  statements.clear();
   current?.close();
   current = undefined;
 }
@@ -49,19 +52,26 @@ export function database(): DatabaseSync {
   return opened;
 }
 
+/** A statement for the open file. Never put values into the text: each text is kept until the file is closed. */
+export function prepared(sql: string): StatementSync {
+  const db = database();
+  let statement = statements.get(sql);
+  if (!statement) statements.set(sql, (statement = db.prepare(sql)));
+  return statement;
+}
+
 /** Runs several steps as one. Other processes wait until it is done, and nothing changes if it fails. */
 export function together<T>(run: () => T): T {
-  const db = database();
   if (depth) return run();
-  db.exec("BEGIN IMMEDIATE");
+  prepared("BEGIN IMMEDIATE").run();
   depth++;
   try {
     const result = run();
-    db.exec("COMMIT");
+    prepared("COMMIT").run();
     return result;
   } catch (error) {
     try {
-      db.exec("ROLLBACK");
+      prepared("ROLLBACK").run();
     } catch {
       // SQLite may have done that already.
     }

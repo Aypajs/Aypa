@@ -65,6 +65,30 @@ when("people in servers, and the best of them", () => {
   assert.equal(points.update(["1", "a"], ({ points }) => ({ points: points + 1 })).points, 6);
 });
 
+when("counting, and the place of someone", () => {
+  const points = storage("counted", { points: 3, voice: 0, name: "", 'odd "name': 1 });
+  assert.equal(points.count(), 0);
+  points.set(["1", "a"], { points: 5, voice: 1 });
+  points.set(["1", "b"], { points: 20 });
+  points.set(["1", "c"], { name: "has the 3 points of the defaults" });
+  points.set(["1", "d"], { points: -1.5, 'odd "name': 9 });
+  points.set(["10", "a"], { points: 99 });
+  points.set("1", { points: 7 });
+  assert.equal(points.count(), 6);
+  assert.equal(points.count({ within: "1" }), 4);
+  assert.equal(points.count({ within: "2" }), 0);
+  const place = (id) => points.count({ within: "1", above: { points: points.get(["1", id]).points } }) + 1;
+  assert.deepEqual(["b", "a", "c", "d", "nobody"].map(place), [1, 2, 3, 4, 3]);
+  assert.equal(points.count({ above: { points: 6 } }), 3);
+  assert.equal(points.count({ above: { points: 4, voice: 0 } }), 1);
+  assert.equal(points.count({ above: { points: undefined } }), 6);
+  assert.equal(points.count({ above: { 'odd "name': 1 } }), 1);
+  assert.throws(() => points.count({ above: { x: 1 } }), /has no "x"/);
+  assert.throws(() => points.count({ above: { name: 1 } }), /compares numbers/);
+  assert.throws(() => points.count({ above: { points: NaN } }), /compares numbers/);
+  assert.throws(() => points.count({ within: "a:b" }), /without a colon/);
+});
+
 when("mistakes", () => {
   const points = storage("points2", { points: 0 });
   assert.throws(() => points.set("1", { point: 1 }), /has no "point"/);

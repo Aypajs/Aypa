@@ -1,5 +1,5 @@
 import { AypaError } from "../errors.js";
-import { checkValue, database, together } from "./database.js";
+import { checkValue, prepared, together } from "./database.js";
 
 /** What something is saved for: the ID of a server or person, or several: `[guild.id, user.id]`. */
 export type StorageId = string | readonly string[];
@@ -11,6 +11,13 @@ export interface ListOptions<T> {
   sortBy?: keyof T & string;
   /** The most entries. Default: all. */
   limit?: number;
+}
+
+export interface CountOptions<T> {
+  /** Only what is saved under this ID: with `[guild.id, user.id]`, the ID of the server finds all of its people. */
+  within?: StorageId;
+  /** Only those with more than this: `{ points: 500 }`. */
+  above?: { [K in keyof T as T[K] extends number ? K : never]?: number };
 }
 
 /** One entry of a storage. */
@@ -38,6 +45,11 @@ export interface Storage<T extends object> {
   delete(id: StorageId): boolean;
   /** Everything that is saved, for example for a list of the best. */
   list(options?: ListOptions<T>): StorageEntry<T>[];
+  /**
+   * How many are saved. Much faster than `list()`, for example to find out someone's place:
+   * `count({ within: guild.id, above: { points } }) + 1`.
+   */
+  count(options?: CountOptions<T>): number;
   /** Forgets everything in this storage. */
   clear(): void;
 }
@@ -57,10 +69,15 @@ export function storage<T extends object>(name: string, defaults: T): Storage<T>
   checkValue(defaults, name);
 
   const read = (key: string): Partial<T> | undefined => {
-    const row = database().prepare("SELECT value FROM saved WHERE name = ? AND id = ?").get(name, key);
+    const row = prepared("SELECT value FROM saved WHERE name = ? AND id = ?").get(name, key);
     return row && (JSON.parse(row.value as string) as Partial<T>);
   };
-  const complete = (saved: Partial<T> = {}): T => ({ ...structuredClone(defaults), ...saved });
+  // Only lists and objects could be changed by accident, and copying takes a while.
+  const simple = Object.values(defaults).every((value) => typeof value !== "object" || value === null);
+  const complete = (saved: Partial<T> = {}): T => ({ ...(simple ? defaults : structuredClone(defaults)), ...saved });
+  const requireField = (field: string) => {
+    if (!Object.hasOwn(defaults, field)) throw new AypaError(`The storage "${name}" has no "${field}". It has ${Object.keys(defaults).join(", ")}`);
+  };
   const change = (id: StorageId, decide: (value: T) => object): T => {
     const key = keyOf(id);
     return together(() => {
@@ -70,12 +87,12 @@ export function storage<T extends object>(name: string, defaults: T): Storage<T>
         throw new AypaError(`update() of the storage "${name}" needs a function that returns the changes right away, not later`);
       }
       for (const [field, value] of Object.entries(changes)) {
-        if (!Object.hasOwn(defaults, field)) throw new AypaError(`The storage "${name}" has no "${field}". It has ${Object.keys(defaults).join(", ")}`);
+        requireField(field);
         if (value !== undefined) checkValue(value, field);
       }
       // Leaves out what is undefined, so that the default comes back.
       const value = JSON.stringify({ ...saved, ...changes });
-      database().prepare("INSERT INTO saved (name, id, value) VALUES (?, ?, ?) ON CONFLICT DO UPDATE SET value = excluded.value").run(name, key, value);
+      prepared("INSERT INTO saved (name, id, value) VALUES (?, ?, ?) ON CONFLICT DO UPDATE SET value = excluded.value").run(name, key, value);
       return complete(JSON.parse(value) as Partial<T>);
     });
   };
@@ -85,25 +102,44 @@ export function storage<T extends object>(name: string, defaults: T): Storage<T>
     has: (id) => read(keyOf(id)) !== undefined,
     set: (id, changes) => change(id, () => changes),
     update: change,
-    delete: (id) => database().prepare("DELETE FROM saved WHERE name = ? AND id = ?").run(name, keyOf(id)).changes > 0,
-    clear: () => void database().prepare("DELETE FROM saved WHERE name = ?").run(name),
+    delete: (id) => prepared("DELETE FROM saved WHERE name = ? AND id = ?").run(name, keyOf(id)).changes > 0,
+    clear: () => void prepared("DELETE FROM saved WHERE name = ?").run(name),
     list({ within, sortBy, limit = -1 } = {}) {
-      if (sortBy !== undefined && !Object.hasOwn(defaults, sortBy)) throw new AypaError(`The storage "${name}" has no "${sortBy}". It has ${Object.keys(defaults).join(", ")}`);
+      if (sortBy !== undefined) requireField(sortBy);
       if (!Number.isInteger(limit)) throw new AypaError(`"limit" has to be a whole number, got ${limit}`);
-      const start = within === undefined ? "" : `${keyOf(within)}:`;
       const initial = sortBy === undefined ? null : (defaults[sortBy] as unknown);
       const fallback = typeof initial === "number" || typeof initial === "string" ? initial : null;
-      // ";" comes right after ":", so this finds everything that starts with the ID.
-      const rows = database()
-        .prepare(
-          `SELECT id, value FROM saved WHERE name = :name AND id >= :start AND (:end = '' OR id < :end)
-           ORDER BY ${sortBy === undefined ? "" : "coalesce(json_extract(value, :field), :fallback) DESC, "}id LIMIT :limit`,
-        )
-        .all({ name, start, end: start && `${start.slice(0, -1)};`, limit, ...(sortBy !== undefined && { field: `$.${JSON.stringify(sortBy)}`, fallback }) });
+      const rows = prepared(
+        `SELECT id, value FROM saved WHERE ${WITHIN}
+         ORDER BY ${sortBy === undefined ? "" : "coalesce(json_extract(value, :field), :fallback) DESC, "}id LIMIT :limit`,
+      ).all({ name, ...range(within), limit, ...(sortBy !== undefined && { field: pathOf(sortBy), fallback }) });
       return rows.map(({ id, value }) => ({ ids: (id as string).split(":"), value: complete(JSON.parse(value as string) as Partial<T>) }));
+    },
+    count({ within, above = {} } = {}) {
+      const values: Record<string, string | number> = { name, ...range(within) };
+      const conditions = Object.entries<number | undefined>(above).filter(([, least]) => least !== undefined).map(([field, least], i) => {
+        requireField(field);
+        const initial = (defaults as Record<string, unknown>)[field];
+        if (typeof initial !== "number" || !Number.isFinite(least)) throw new AypaError(`"above" compares numbers, such as { points: 500 }. "${field}" cannot be more than ${least}`);
+        Object.assign(values, { [`field${i}`]: pathOf(field), [`fallback${i}`]: initial, [`least${i}`]: least });
+        return ` AND coalesce(json_extract(value, :field${i}), :fallback${i}) > :least${i}`;
+      });
+      return Number(prepared(`SELECT count(*) AS count FROM saved WHERE ${WITHIN}${conditions.join("")}`).get(values)!.count);
     },
   };
 }
+
+/** Finds everything that starts with an ID. */
+const WITHIN = "name = :name AND id >= :start AND (:end = '' OR id < :end)";
+
+/** ";" comes right after ":", so it is the end of everything that starts with the ID. */
+function range(within?: StorageId): { start: string; end: string } {
+  const id = within === undefined ? "" : keyOf(within);
+  return { start: id && `${id}:`, end: id && `${id};` };
+}
+
+/** Where SQLite finds a value. */
+const pathOf = (field: string) => `$.${JSON.stringify(field)}`;
 
 function keyOf(id: StorageId): string {
   const parts = typeof id === "string" ? [id] : id;

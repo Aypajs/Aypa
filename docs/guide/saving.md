@@ -23,6 +23,7 @@ there. When a new version of your bot needs one more setting, add it to the defa
 | `has(id)` | Whether something is saved |
 | `delete(id)` | Forgets it |
 | `list(options)` | Everything that is saved |
+| `count(options)` | How many are saved |
 | `clear()` | Forgets everything in this storage |
 
 Nothing here needs `await`. Everything is saved when the line is done.
@@ -59,6 +60,16 @@ export default [
     },
   }),
 ];
+```
+
+To tell someone their place, count who has more. This is much faster than reading everyone with `list()`:
+
+```ts
+import { storage } from "aypa/storage";
+
+const points = storage("points", { points: 0 });
+const own = points.get(["SERVER_ID", "USER_ID"]).points;
+const place = points.count({ within: "SERVER_ID", above: { points: own } }) + 1;
 ```
 
 Use `update()` for points and not `get()` with `set()`. Then no point is lost if two people thank someone at the same time, also with
