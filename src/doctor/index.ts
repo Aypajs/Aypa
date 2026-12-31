@@ -32,7 +32,8 @@ function checkNode(file: string): Finding {
 /** Starts the bot, which answers with what it finds instead of connecting. */
 function askBot(file: string): Promise<Finding[]> {
   return new Promise((done) => {
-    const bot = fork(file, { execArgv: ["--import", new URL("./preload.js", import.meta.url).href, ENV_OPTION] });
+    // From dist/cli.js, where the build puts this code.
+    const bot = fork(file, { execArgv: ["--import", new URL("./doctor/preload.js", import.meta.url).href, ENV_OPTION] });
     const end = (findings: Finding[]) => {
       clearTimeout(timer);
       done(findings);

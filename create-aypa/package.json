@@ -12,7 +12,7 @@
     "template"
   ],
   "scripts": {
-    "prepack": "yarn --cwd .. -s build && node -e \"require('fs').copyFileSync('../dist/prompts.js', 'prompts.js')\""
+    "prepack": "yarn --cwd .. -s build"
   },
   "engines": {
     "node": ">=22.12"

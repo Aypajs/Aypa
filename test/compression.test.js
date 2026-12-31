@@ -3,8 +3,10 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import { constants, createDeflate } from "node:zlib";
 import { Client } from "../dist/index.js";
-import { Inflater } from "../dist/gateway/inflater.js";
 import { fake, until } from "./fake.js";
+import { internal } from "./internal.js";
+
+const { Inflater } = await internal("gateway/inflater");
 
 /** Compresses packets like Discord does: as one stream, with every packet flushed. */
 async function compress(packets) {

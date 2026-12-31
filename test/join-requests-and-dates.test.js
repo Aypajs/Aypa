@@ -3,7 +3,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { testBot } from "../dist/testing/index.js";
 import { Client, JoinRequest, ScheduledEvent } from "../dist/index.js";
-import { datesOf, isOnRule, repeatRule } from "../dist/structures/repeat.js";
+import { internal } from "./internal.js";
+
+const { datesOf, isOnRule, repeatRule } = await internal("structures/repeat");
 
 const start = () => testBot(new Client(undefined, { intents: ["guilds"] }));
 const user = { id: "5", username: "anna", global_name: null, avatar: null, discriminator: "0" };

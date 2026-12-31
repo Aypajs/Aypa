@@ -7,8 +7,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { Client, task } from "../dist/index.js";
-import { nextRun } from "../dist/tasks/schedule.js";
-import { Scheduler } from "../dist/tasks/scheduler.js";
+import { internal } from "./internal.js";
+
+const { nextRun } = await internal("tasks/schedule");
+const { Scheduler } = await internal("tasks/scheduler");
 
 const next = (schedule, after) => new Date(nextRun(schedule, Date.parse(after))).toISOString().replace(":00.000Z", "Z");
 const berlin = { timeZone: "Europe/Berlin" };

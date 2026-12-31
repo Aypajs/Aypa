@@ -4,7 +4,9 @@ import assert from "node:assert/strict";
 import { generateKeyPairSync, sign } from "node:crypto";
 import { testBot } from "../dist/testing/index.js";
 import { Client, Guild, ScheduledEvent } from "../dist/index.js";
-import { repeatRule } from "../dist/structures/repeat.js";
+import { internal } from "./internal.js";
+
+const { repeatRule } = await internal("structures/repeat");
 
 const { publicKey, privateKey } = generateKeyPairSync("ed25519");
 const KEY = Buffer.from(publicKey.export({ format: "jwk" }).x, "base64url").toString("hex");

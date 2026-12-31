@@ -9,7 +9,7 @@ import { type Answer, send } from "./connection.js";
 import { parseRoute } from "./route.js";
 
 /** Keep in sync with package.json. */
-const VERSION = "1.9.0";
+const VERSION = "1.10.0";
 const USER_AGENT = `DiscordBot (https://github.com/Aypajs/Aypa, ${VERSION})`;
 const MAX_TIMER = 2 ** 31 - 1;
 

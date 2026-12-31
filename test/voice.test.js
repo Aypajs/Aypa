@@ -10,9 +10,11 @@ import { Readable } from "node:stream";
 import { createCipheriv } from "node:crypto";
 import { Client } from "../dist/index.js";
 import { voice } from "../dist/voice/index.js";
-import { createCipher, chooseMode } from "../dist/voice/cipher.js";
-import { OggWriter, readOgg, samplesOf, SILENCE } from "../dist/voice/opus.js";
 import { fake, until } from "./fake.js";
+import { internal } from "./internal.js";
+
+const { createCipher, chooseMode } = await internal("voice/cipher");
+const { OggWriter, readOgg, samplesOf, SILENCE } = await internal("voice/opus");
 const G = "900",
   BOT = "80351110224678912",
   VC = "9",

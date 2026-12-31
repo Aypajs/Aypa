@@ -7,8 +7,6 @@ import { join, resolve } from "node:path";
 const root = resolve(import.meta.dirname, "../..");
 const temp = mkdtempSync(join(tmpdir(), "aypa-"));
 const tsc = join(root, "node_modules/typescript/bin/tsc");
-// The package is published with this copy.
-copyFileSync(join(root, "dist/prompts.js"), join(root, "create-aypa/prompts.js"));
 
 function run(cwd, ...args) {
   return new Promise((done, fail) => {
@@ -32,7 +30,7 @@ async function check(name, language, extras) {
 
   // After that, because these files only print something.
   const cli = join(root, "dist/cli.js");
-  const events = [...readFileSync(cli, "utf8").split("const EVENT_NAMES")[0].matchAll(/^ {4}(\w+): "/gm)].map(([, event]) => event);
+  const events = [...readFileSync(join(root, "src/cli.ts"), "utf8").split("const EVENT_NAMES")[0].matchAll(/^ {2}(\w+): "/gm)].map(([, event]) => event);
   await run(folder, cli, "add", "command", "tag add", "--category", "fun");
   await run(folder, cli, "add", "button", "press me", "--category", "fun");
   await run(folder, cli, "add", "form", "feedback", "--category", "fun");

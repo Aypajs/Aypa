@@ -47,6 +47,7 @@ class Runner {
   start(): void {
     if (this.#bot) return;
     const bot = fork(this.#file, {
+      // From dist/cli.js, where the build puts this code.
       execArgv: ["--import", new URL("./reload/index.js", import.meta.url).href, ENV_OPTION],
       env: { ...process.env, [DEV]: "1" },
     });
