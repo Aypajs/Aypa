@@ -21,7 +21,7 @@ yarn test
 
 | Command | What it does |
 | --- | --- |
-| `yarn build` | Builds the package into `dist` |
+| `yarn build` | Builds the package into `dist`, with the code of all files in a few large ones, because they load faster |
 | `yarn test` | Runs all tests. They use an imitation of Discord, so they need no token |
 | `yarn test:types` | Checks the types, and every example in the documentation |
 | `yarn test:bots` | Tries the example bots and the bots from `create-aypa` |

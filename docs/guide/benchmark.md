@@ -1,13 +1,14 @@
 # Benchmark
 
 How Aypa compares with other packages for Discord bots. The same small bot runs with each of them, on the same computer, one after
-another. The numbers are from GitHub's computers on 29 December 2026, with Node.js 24.24.
+another. The numbers are from GitHub's computers on 31 December 2026, with Node.js 24.24.
 
 ## In short
 
 - **Memory:** by default, Aypa needs the least, because it only keeps [members and messages](./remembering) if you ask for them. If it
   keeps the same as the others, it needs as much as Eris and Seyfert, and about half as much as Discord.js.
-- **Start:** Aypa is ready first, but with a file it is slower than Eris and Seyfert. Loading the package takes a little longer than with Eris, and much less than with the others.
+- **Loading:** Aypa loads the fastest, in about half the time of Eris and less than a tenth of Discord.js.
+- **Start:** Aypa is ready first. If it saves everything in a file, it needs longer than Eris and Seyfert, and on Linux the longest of all.
 - **Messages:** Aypa and Eris need about the same processor time, and less than the others. If Aypa saves everything in a file, it needs the most of all.
 - **Requests:** Aypa and Eris are about equally fast, and faster than the others. The difference is less than half a millisecond, and a
   request to the real Discord takes far longer than that.
@@ -18,27 +19,27 @@ In the tables, ✅ marks the best number of a column where Aypa has it, also tog
 
 | | Loading (ms) | Start (ms) | Memory (MB) | CPU per message (ms) | One request (ms) |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| **Aypa** | 51 | ✅ 187 | ✅ 16 | ✅ 0.018 | ✅ 0.40 |
-| **Aypa**, with members and messages | 51 | 212 | 51 | 0.022 | 0.41 |
-| **Aypa**, [with a file](./remembering#after-a-restart) | 51 | 362 | 21 | 0.080 | 0.42 |
-| Discord.js | 225 | 390 | 96 | 0.031 | 0.52 |
-| Discord.js, without members and messages | 225 | 381 | 31 | 0.024 | 0.52 |
-| Eris | 37 | 259 | 50 | 0.019 | 0.40 |
-| Oceanic.js | 99 | 396 | 81 | 0.025 | 0.76 |
-| Seyfert | 96 | 265 | 51 | 0.050 | 0.77 |
+| **Aypa** | ✅ 15 | ✅ 148 | ✅ 16 | ✅ 0.013 | 0.32 |
+| **Aypa**, with members and messages | ✅ 15 | 165 | 51 | 0.021 | ✅ 0.30 |
+| **Aypa**, [with a file](./remembering#after-a-restart) | ✅ 15 | 380 | 21 | 0.056 | 0.31 |
+| Discord.js | 171 | 306 | 96 | 0.025 | 0.41 |
+| Discord.js, without members and messages | 172 | 300 | 31 | 0.017 | 0.41 |
+| Eris | 29 | 207 | 50 | 0.015 | 0.32 |
+| Oceanic.js | 77 | 304 | 81 | 0.020 | 0.58 |
+| Seyfert | 74 | 206 | 51 | 0.038 | 0.57 |
 
 ## Windows
 
 | | Loading (ms) | Start (ms) | Memory (MB) | CPU per message (ms) | One request (ms) |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| **Aypa** | 62 | ✅ 137 | ✅ 16 | 0.017 | 0.41 |
-| **Aypa**, with members and messages | 62 | 148 | 51 | 0.020 | 0.40 |
-| **Aypa**, [with a file](./remembering#after-a-restart) | 62 | 263 | 21 | 0.071 | 0.39 |
-| Discord.js | 326 | 320 | 96 | 0.030 | 0.52 |
-| Discord.js, without members and messages | 331 | 306 | 31 | 0.022 | 0.52 |
-| Eris | 55 | 232 | 50 | 0.016 | 0.38 |
-| Oceanic.js | 137 | 304 | 81 | 0.024 | 0.72 |
-| Seyfert | 135 | 191 | 51 | 0.043 | 0.75 |
+| **Aypa** | ✅ 16 | ✅ 104 | ✅ 16 | ✅ 0.011 | 0.37 |
+| **Aypa**, with members and messages | ✅ 16 | 121 | 51 | 0.015 | 0.35 |
+| **Aypa**, [with a file](./remembering#after-a-restart) | ✅ 16 | 201 | 21 | 0.062 | 0.35 |
+| Discord.js | 228 | 230 | 96 | 0.027 | 0.49 |
+| Discord.js, without members and messages | 226 | 221 | 31 | 0.014 | 0.49 |
+| Eris | 38 | 170 | 50 | 0.014 | 0.34 |
+| Oceanic.js | 101 | 220 | 81 | 0.019 | 0.71 |
+| Seyfert | 90 | 156 | 51 | 0.030 | 0.68 |
 
 GitHub gives each job another computer, so compare the packages within one table, and not the two tables.
 
@@ -46,7 +47,7 @@ GitHub gives each job another computer, so compare the packages within one table
 
 | | Version | Packages | Installed (MB) |
 | --- | --- | ---: | ---: |
-| **Aypa** | 1.9.0 | 1 | ✅ 1.0 |
+| **Aypa** | 1.10.0 | 1 | ✅ 0.9 |
 | Discord.js | 14.29.0 | 25 | 18.6 |
 | Eris | 0.18.0 | 2 | 1.2 |
 | Oceanic.js | 1.16.0 | 3 | 3.4 |
