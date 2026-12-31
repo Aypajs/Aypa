@@ -53,6 +53,8 @@ export interface RequestOptions {
   reason?: string;
   /** Acts for a person who logged in with Discord, instead of the bot. */
   accessToken?: string;
+  /** Whether this answers an interaction. Discord does not count these to the bot's 50 requests per second. @internal */
+  answer?: boolean;
 }
 
 export interface RestOptions {
@@ -196,7 +198,7 @@ export class Rest {
         url: url.href,
         route,
         major,
-        global: !path.startsWith("/interactions/"),
+        global: !options.answer && !path.startsWith("/interactions/"),
         headers,
         body,
         files,

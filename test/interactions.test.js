@@ -68,6 +68,31 @@ const run = (name, fn, handler, options = {}) =>
       s.close();
     }
   });
+run("a busy bot does not hold up answers, which Discord does not count to its 50 requests a second", async ({ s, c, push }) => {
+  const times = {};
+  c.command({
+    name: "busy",
+    description: "d",
+    run: async (command) => {
+      const start = performance.now();
+      // The last of these have to wait for a second.
+      const others = Promise.all(Array.from({ length: 60 }, (_, i) => c.rest.get(`/users/${i}`)));
+      await command.reply("a");
+      await command.editReply("b");
+      await command.followUp("c");
+      await command.deleteReply();
+      times.answers = performance.now() - start;
+      await others;
+      times.others = performance.now() - start;
+    },
+  });
+  await c.connect();
+  push(ix(2, { id: "1", name: "busy", type: 1 }));
+  await until(() => times.others);
+  assert.ok(times.others > 700, `the bot was not busy: ${times.others} ms`);
+  assert.ok(times.answers < times.others - 300, `${times.answers} of ${times.others} ms`);
+  assert.equal(s.requests.filter(({ url }) => url.startsWith("/webhooks/")).length, 3);
+});
 run("slash command: options, reply, defaults", async ({ c, push, reqs }) => {
   let got;
   c.command({

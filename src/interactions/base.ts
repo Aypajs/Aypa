@@ -201,6 +201,7 @@ export abstract class ReplyableInteraction<Raw extends RawInteraction = RawInter
     const raw = await this.context.client.rest.patch<RawMessage>(`${this.webhook}/messages/@original`, {
       body: this.body(message, true),
       files: filesOf(message),
+      answer: true,
     });
     this.replyId = raw.id;
     return this.wrap(raw);
@@ -234,7 +235,7 @@ export abstract class ReplyableInteraction<Raw extends RawInteraction = RawInter
   /** The ID of the message with the buttons. @internal */
   protected async replyToClick(): Promise<string> {
     this.requireReply();
-    return (this.replyId ??= (await this.context.client.rest.get<RawMessage>(`${this.webhook}/messages/@original`)).id);
+    return (this.replyId ??= (await this.context.client.rest.get<RawMessage>(`${this.webhook}/messages/@original`, { answer: true })).id);
   }
 
   /**
@@ -256,7 +257,7 @@ export abstract class ReplyableInteraction<Raw extends RawInteraction = RawInter
   /** Deletes the reply. */
   async deleteReply(): Promise<void> {
     this.requireResponse();
-    await this.context.client.rest.delete(`${this.webhook}/messages/@original`);
+    await this.context.client.rest.delete(`${this.webhook}/messages/@original`, { answer: true });
   }
 
   /** Sends another message after the first reply. Works for 15 minutes. Right after `defer()`, Discord makes it the first reply. */
@@ -265,6 +266,7 @@ export abstract class ReplyableInteraction<Raw extends RawInteraction = RawInter
     const raw = await this.context.client.rest.post<RawMessage>(this.webhook, {
       body: this.body(message),
       files: filesOf(message),
+      answer: true,
     });
     return this.wrap(raw);
   }
